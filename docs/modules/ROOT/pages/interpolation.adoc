@@ -1,6 +1,6 @@
 = Interpolation and keyframe tracks
-:description: Interpolate points, vectors, rotations, transformations and pinhole cameras in irurueta-geometry, between two values with GeometryInterpolator or along step, linear, cubic Hermite and cubic Bezier keyframe tracks with KeyframeTrack.
-:keywords: interpolation, keyframe animation, slerp, cubic Hermite spline, cubic Bezier, glTF animation, COLLADA, camera path, GeometryInterpolator, KeyframeTrack, KeyframeType
+:description: Interpolate points, vectors, rotations, transformations, pinhole cameras and lens distortions in irurueta-geometry, between two values with GeometryInterpolator or along step, linear, cubic Hermite and cubic Bezier keyframe tracks with KeyframeTrack.
+:keywords: interpolation, keyframe animation, slerp, cubic Hermite spline, cubic Bezier, glTF animation, COLLADA, camera path, lens distortion, zoom lens, GeometryInterpolator, KeyframeTrack, KeyframeType
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -52,22 +52,29 @@ Arguments do not need to be unit quaternions, and the result is one.
 
 |`EuclideanTransformation3D`
 |Translation linearly and rotation with slerp, independently of each other (it is not a screw motion). The rotation of
-the result is a `Quaternion`.
+the result is a `Quaternion`. A `MetricTransformation3D` in any argument is rejected, so that a scale is never ignored
+silently.
 
 |`MetricTransformation3D`
-|As above, and the scale linearly. The three transformations must be metric, or none of them, so that a scale is never
-lost silently.
+|As above, and the scale linearly, through its own overload.
 
 |`PinholeCamera`
 |Center, focal lengths, principal point and skewness linearly, and rotation with slerp. See <<cameras>>.
+
+|`Distortion`
+|Each parameter linearly, for two distortions of the same model. See <<distortions>>.
+
+|`DistortedPinholeCamera`
+|Its camera as a `PinholeCamera` and its distortion as a `Distortion`. See <<distorted-cameras>>.
 |===
 
 The result can be one of the arguments. Every argument is validated before anything is written.
 
 For a transformation, the rotation of the result is written in place when it already is a `Quaternion` that neither `a`
 nor `b` share with it; otherwise a new `Quaternion` is set into the result once. The translation is written into the
-translation array of the result. Hence a result must not share its rotation or its translation array with other
-objects, because they are modified.
+translation array of the result; if that array is also the one of `a` or `b` (other than the result itself), a new
+array is set into the result first. Hence arguments are never modified, but any other object sharing the rotation or
+the translation array of the result is. Translations and scales must be finite.
 
 [#cameras]
 === Cameras
@@ -93,6 +100,39 @@ where the five entries of stem:[\mathbf{K}(t)] are interpolated linearly.
 * The cached parameters of an argument are used when all of them are available and they still correspond to its matrix.
   Otherwise (a camera that was not decomposed, or whose matrix was modified afterwards) a copy is decomposed. Arguments
   are not modified.
+
+[#distortions]
+=== Distortions
+
+`interpolate(a, b, t, result)` for a `Distortion` interpolates the parameters of a
+xref:lens-distortion.adoc[lens distortion model], in the order of `getParameters()`:
+
+[stem]
+++++
+\boldsymbol{\theta}(t) = (1 - t)\,\boldsymbol{\theta}_a + t\,\boldsymbol{\theta}_b
+++++
+
+* `a`, `b` and `result` must have the same concrete class, the same kind and the same number of parameters.
+* Three `InverseDistortion` instances are interpolated through the distortions that they wrap, to which the same rules
+  apply. An inverse distortion cannot be mixed with one that is not.
+* For a `RadialDistortion` the center stem:[(c_x, c_y)], the horizontal and vertical focal lengths and the skew are
+  interpolated too. A `null` center is the origin, as in that class; the result keeps a `null` center only if it had
+  one and the interpolated center is the origin, and otherwise receives a new point.
+* Values that are not finite are rejected, as are intrinsic parameters of a radial distortion that cannot be inverted
+  (for instance an interpolated focal length of zero).
+* Arguments are not modified. An inverse result wrapping the same instance as an argument receives its own copy first.
+
+Interpolating parameters does not interpolate the mapping of points: except for models that are linear in their
+parameters, the distorted point of an intermediate model is not the interpolation of the distorted points of the two
+arguments.
+
+[#distorted-cameras]
+=== Distorted cameras
+
+For a xref:distorted-pinhole-camera.adoc[`DistortedPinholeCamera`], the camera is interpolated into the camera of the
+result as in <<cameras>>, and the distortion into the distortion of the result as above. Both are validated before
+anything is written. If the result is not `a` (or `b`) but shares its camera or its distortion instance with it, it
+receives its own instance first, so arguments are never modified.
 
 [#tracks]
 == Keyframe tracks
@@ -129,7 +169,16 @@ the track is created, so changing the original lists, objects or arrays afterwar
 |`METRIC_TRANSFORMATION_3D` |`MetricTransformation3D` |8 |translation (x, y, z), rotation (a, b, c, d), scale
 |`PINHOLE_CAMERA` |`PinholeCamera` |12 |center (x, y, z), rotation (a, b, c, d), horizontal focal length, vertical
 focal length, horizontal principal point, vertical principal point, skewness
+|`distortion(template)` |`Distortion` |number of parameters |parameters in the order of `getParameters()`
+|`distortion(template)`, radial |`RadialDistortion` |number of coefficients + 5 |coefficients, center (x, y),
+horizontal focal length, vertical focal length, skew
+|`distortedPinholeCamera(template)` |`DistortedPinholeCamera` |12 + the ones of the distortion |the 12 of
+`PINHOLE_CAMERA`, followed by the ones of `distortion(template)`
 |===
+
+The `template` of the last three says which model the values have: the concrete class, kind and number of parameters,
+also of the distortion wrapped by an inverse one. Keyframes and results of another model are rejected. The template is
+only read when the type is created. These types are immutable, as the others.
 
 This order applies to packed values, tangents and control points. glTF stores quaternions with the scalar *last*, as
 (x, y, z, w): reorder them as (w, x, y, z), including their tangents.
@@ -208,6 +257,16 @@ together with the rotation components of its two tangents (Hermite), or the valu
 * glTF interpolates the components as they are stored. Results differ from it only in *cubic* tracks having such
   consecutive keyframes, where glTF takes the long path and this library the short one.
 
+[#model-range]
+=== Parameters outside the range of a model
+
+Some models restrict their parameters, for instance the xref:distortion-field-of-view.adoc[field of view model]
+needs stem:[0 \le \omega < \pi]. Keyframes outside the range are rejected when the track is created. Step and linear
+tracks stay within that range, but a cubic curve can overshoot it: `evaluate` then throws
+`IllegalArgumentException` and does not modify the result, rather than clamping or replacing calibration values.
+Flatten the tangents or control points of such a segment to avoid it. Ranges in which a model is merely not
+invertible (xref:lens-distortion.adoc#fold[the fold]) are not checked.
+
 [#out-of-range]
 === Times out of range
 
@@ -234,14 +293,21 @@ consecutive times faster without changing the results.
 
 Evaluating a track creates no objects after the first call with a given result, whatever the class of the rotations of
 the keyframes, which are converted when the track is created. A transformation result whose rotation is not a
-`Quaternion` receives a new one on that first call.
+`Quaternion` receives a new one on that first call. The exception are distortions: tracks of a `RadialDistortion`, or
+of a distortion not defined in this library, create objects on every evaluation, also inside a distorted camera.
 
 `GeometryInterpolator` creates no objects for points and vectors, nor when:
 
 * rotations are `Quaternion` instances. `MatrixRotation3D` and `AxisRotation3D` are converted into temporary
   quaternions *on every call*;
 * cameras have their parameters available, matching their matrix, with `Quaternion` rotations (after the first call
-  with a result). A camera that has to be decomposed is copied on every call.
+  with a result). A camera that has to be decomposed is copied on every call;
+* distortions are normalised models (`NormalizedDistortion`, that is all the models of the library but
+  `RadialDistortion`), or inverses of them, after the first call with a result. A `RadialDistortion` creates objects on
+  every call, as does a distortion not defined in this library;
+* a result does not share an instance with an argument. The first call that separates them creates it.
+
+A subclass of a model that refreshes cached values when its parameters are set can create objects while doing so.
 
 [IMPORTANT]
 ====
@@ -263,18 +329,20 @@ Invalid arguments throw `IllegalArgumentException`:
 * quaternions with a zero or non-finite norm;
 * vectors of different lengths, negative offsets or counts, ranges exceeding their array, partially overlapping result
   ranges, and `vector(length)` or `floatVector(length)` with a length below 1;
-* mixing metric and non-metric transformations;
+* a metric transformation given to the Euclidean overload, and translations or scales that are not finite;
+* distortions of different classes, kinds or numbers of parameters, non-finite distortion values, and values outside
+  the range of a model;
 * cameras that cannot be decomposed, have their center at infinity or have non-finite parameters;
 * for tracks: no keyframes, a number of values different from the number of times, wrong lengths of packed values,
   tangents or control points, times that are not finite and strictly increasing, non-finite keyframe components (vector
   types accept any value);
 * `evaluate`: a `NaN` time, or a result that cannot receive the value (a vector with a wrong length, or a metric
-  transformation in a Euclidean track).
+  transformation in a Euclidean track, or a distortion of another model).
 
 [#examples]
 == Examples
 
-Both examples were compiled and run against the classes of this repository.
+All examples were compiled and run against the classes of this repository.
 
 === A camera between two poses
 
@@ -375,6 +443,64 @@ time=2.0 translation=(2.00, 2.00, 0.00) angle=180.0 scale=1.00
 time=2.5 translation=(2.00, 2.00, 0.00) angle=180.0 scale=1.00
 ----
 
+=== A zoom lens with distortion
+
+[source,java]
+----
+import com.irurueta.geometry.InhomogeneousPoint3D;
+import com.irurueta.geometry.KeyframeTrack;
+import com.irurueta.geometry.KeyframeType;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Quaternion;
+import com.irurueta.geometry.distortion.BrownConradyDistortion;
+import com.irurueta.geometry.distortion.DistortedPinholeCamera;
+
+import java.util.List;
+import java.util.Locale;
+
+public class ZoomingLens {
+    public static void main(final String[] args) throws Exception {
+        final var axis = new double[]{0.0, 1.0, 0.0};
+        final var wide = new DistortedPinholeCamera(
+                new PinholeCamera(new PinholeCameraIntrinsicParameters(600.0, 600.0, 320.0, 240.0, 0.0),
+                        new Quaternion(axis, 0.0), new InhomogeneousPoint3D(0.0, 0.0, -5.0)),
+                new BrownConradyDistortion(-0.30, 0.10, 0.0, 0.0, 0.0));
+        final var tele = new DistortedPinholeCamera(
+                new PinholeCamera(new PinholeCameraIntrinsicParameters(1200.0, 1200.0, 320.0, 240.0, 0.0),
+                        new Quaternion(axis, 0.2), new InhomogeneousPoint3D(0.0, 0.0, -5.0)),
+                new BrownConradyDistortion(-0.02, 0.0, 0.0, 0.0, 0.0));
+
+        // the template says which model of distortion the values of the track have
+        final var track = KeyframeTrack.linear(KeyframeType.distortedPinholeCamera(wide.getDistortion()),
+                new double[]{0.0, 2.0}, List.of(wide, tele));
+        final var evaluator = track.createEvaluator();
+        final var camera = new DistortedPinholeCamera(new PinholeCamera(), new BrownConradyDistortion());
+
+        for (var frame = 0; frame <= 4; frame++) {
+            final var time = frame * 0.5;
+            evaluator.evaluate(time, camera);
+
+            final var focal = camera.getCamera().getIntrinsicParameters().getHorizontalFocalLength();
+            final var distortion = (BrownConradyDistortion) camera.getDistortion();
+            final var pixel = camera.project(new InhomogeneousPoint3D(1.0, 0.5, 0.0));
+            System.out.printf(Locale.ROOT, "time=%.1f focal=%.0f k1=%.3f k2=%.3f pixel=(%.1f, %.1f)%n", time,
+                    focal, distortion.getK1(), distortion.getK2(), pixel.getInhomX(), pixel.getInhomY());
+        }
+    }
+}
+----
+
+It prints:
+
+----
+time=0.0 focal=600 k1=-0.300 k2=0.100 pixel=(438.2, 299.1)
+time=0.5 focal=750 k1=-0.230 k2=0.075 pixel=(506.3, 314.6)
+time=1.0 focal=900 k1=-0.160 k2=0.050 pixel=(591.4, 330.8)
+time=1.5 focal=1050 k1=-0.090 k2=0.025 pixel=(695.5, 348.2)
+time=2.0 focal=1200 k1=-0.020 k2=0.000 pixel=(821.8, 367.1)
+----
+
 [#key-classes]
 == Key classes
 
@@ -400,6 +526,8 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 * xref:rotations.adoc#interpolation[Spherical interpolation (slerp)] -- the formula and guards used for rotations.
 * xref:transformations.adoc[] -- the Euclidean and metric transformations interpolated here.
 * xref:pinhole-camera.adoc[] -- the camera model and its decomposition.
+* xref:lens-distortion.adoc[] -- the lens distortion models.
+* xref:distorted-pinhole-camera.adoc[] -- the camera that applies a distortion.
 * xref:transform-arrays.adoc[] -- `Transform4x4`, to turn an interpolated transformation into a matrix on arrays.
 * xref:reference.adoc#bib-gltf-interpolation[glTF 2.0, interpolation] -- the specification followed by the cubic
   Hermite mode.

@@ -88,6 +88,7 @@ import java.util.ArrayList;
 @SuppressWarnings("DuplicatedCode")
 public class RadialDistortion extends Distortion implements Serializable {
 
+
     /**
      * Defines default focal length if none is defined.
      */
@@ -108,6 +109,12 @@ public class RadialDistortion extends Distortion implements Serializable {
      * Default tolerance to consider point convergence when un-distorting a point.
      */
     public static final double DEFAULT_TOLERANCE = 1e-5;
+
+    /**
+     * Serialization version. It is the value that was computed for the class before it declared one, so that
+     * previously serialized instances can still be read.
+     */
+    private static final long serialVersionUID = 3906481192689087797L;
 
     /**
      * Message of the exception raised when a coordinate of the input point is not finite.
@@ -898,6 +905,32 @@ public class RadialDistortion extends Distortion implements Serializable {
             throw new IllegalArgumentException();
         }
         kParams = parameters.clone();
+    }
+
+    /**
+     * Gets the number of parameters of this distortion, without creating objects.
+     *
+     * @return number of radial coefficients, zero if none have been set.
+     */
+    @Override
+    public int getNumberOfParameters() {
+        return kParams != null ? kParams.length : 0;
+    }
+
+    /**
+     * Copies the radial coefficients into a range of an array, without creating objects.
+     *
+     * @param result array where {@link #getNumberOfParameters()} values are stored.
+     * @param offset position of the first coefficient in the array.
+     * @throws IllegalArgumentException if result is null or the range does not fit in it (result is not modified).
+     */
+    @Override
+    public void parameters(final double[] result, final int offset) {
+        final var length = getNumberOfParameters();
+        checkRange(result, offset, length);
+        if (length > 0) {
+            System.arraycopy(kParams, 0, result, offset, length);
+        }
     }
 
     /**

@@ -15,13 +15,21 @@
  */
 package com.irurueta.geometry;
 
+import com.irurueta.geometry.distortion.DistortedPinholeCamera;
+import com.irurueta.geometry.distortion.Distortion;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.InverseDistortion;
+import com.irurueta.geometry.distortion.RadialDistortion;
+
+import java.util.ArrayList;
+
 /**
  * Describes how the values of a {@link KeyframeTrack} are stored as a fixed number of components in a
  * {@code double} array, which is the layout of the tangents and control points of its cubic modes.
  * <p>
- * Instances are the constants of this class and the ones returned by {@link #vector(int)} and
- * {@link #floatVector(int)}; this class cannot be extended. Instances are immutable, hence they can be shared by any
- * number of threads.
+ * Instances are the constants of this class and the ones returned by {@link #vector(int)},
+ * {@link #floatVector(int)}, {@link #distortion(Distortion)} and {@link #distortedPinholeCamera(Distortion)}; this
+ * class cannot be extended. Instances are immutable, hence they can be shared by any number of threads.
  * <p>
  * Rotations are stored as quaternions (a, b, c, d), with the scalar part first, whatever the class of the rotation
  * of the value. Note that glTF stores the scalar part last, hence its values must be reordered.
@@ -101,6 +109,21 @@ public abstract class KeyframeType<T> {
     private static final int QUATERNION_COMPONENTS = Quaternion.N_PARAMS;
 
     /**
+     * Position of the rotation within the components of a camera, after the center.
+     */
+    private static final int CAMERA_ROTATION = 3;
+
+    /**
+     * Position of the intrinsic parameters within the components of a camera, after the rotation.
+     */
+    private static final int CAMERA_INTRINSICS = CAMERA_ROTATION + QUATERNION_COMPONENTS;
+
+    /**
+     * Number of components of a camera, including its five intrinsic parameters.
+     */
+    private static final int CAMERA_COMPONENTS = CAMERA_INTRINSICS + 5;
+
+    /**
      * Number of components of each value.
      */
     private final int numberOfComponents;
@@ -145,6 +168,51 @@ public abstract class KeyframeType<T> {
     public static KeyframeType<float[]> floatVector(final int length) {
         checkLength(length);
         return new FloatVectorType(length);
+    }
+
+    /**
+     * Gets the type of lens distortions having the model of a template.
+     * <p>
+     * Components are the parameters of the distortion, in the order of {@link Distortion#getParameters()}. For a
+     * {@link RadialDistortion} they are followed by the x and y coordinates of the center (a null one being the
+     * origin), the horizontal focal length, the vertical focal length and the skew. An {@link InverseDistortion} has
+     * the components of the distortion that it wraps.
+     * <p>
+     * Values read and results written must have the concrete class, kind and number of parameters of the template,
+     * and, for an inverse distortion, the wrapped distortion must have them too. The template is only used to create
+     * the type: later changes to it have no effect.
+     * <p>
+     * The components of keyframes must be valid for the model. Interpolated values that are not (for instance a cubic
+     * curve overshooting the range of the field of view model) make the evaluation throw
+     * {@link IllegalArgumentException}, without modifying the result.
+     * <p>
+     * Evaluating a track creates no objects after the first call with a result for
+     * {@link com.irurueta.geometry.distortion.NormalizedDistortion} instances, except for what a subclass needs to
+     * refresh its own cached values. Every evaluation creates objects for a {@link RadialDistortion} and for
+     * distortions not defined in this library. Results must not share their wrapped distortion or their parameters
+     * with other objects, since they are modified.
+     *
+     * @param template distortion having the model of the values.
+     * @return the type.
+     * @throws IllegalArgumentException if template is null.
+     */
+    public static KeyframeType<Distortion> distortion(final Distortion template) {
+        return new DistortionType(new DistortionModel(template));
+    }
+
+    /**
+     * Gets the type of distorted pinhole cameras whose distortion has the model of a template.
+     * <p>
+     * Components are the 12 ones of {@link #PINHOLE_CAMERA}, in the same order, followed by the ones of
+     * {@link #distortion(Distortion)}. Cameras and distortions follow the rules of those types. The camera and the
+     * distortion of a result are written in place, hence they must not be shared with other objects.
+     *
+     * @param template distortion having the model of the distortions of the values.
+     * @return the type.
+     * @throws IllegalArgumentException if template is null.
+     */
+    public static KeyframeType<DistortedPinholeCamera> distortedPinholeCamera(final Distortion template) {
+        return new DistortedCameraType(new DistortionModel(template));
     }
 
     /**
@@ -256,6 +324,54 @@ public abstract class KeyframeType<T> {
         result.setB(values[offset + 1]);
         result.setC(values[offset + 2]);
         result.setD(values[offset + 3]);
+    }
+
+    /**
+     * Stores the components of a camera into an array. The camera is not modified.
+     *
+     * @param value  camera to be read.
+     * @param result array where components are stored.
+     * @param offset position of the first component in the array.
+     * @throws IllegalArgumentException if the camera cannot be interpolated.
+     */
+    private static void readCamera(final PinholeCamera value, final double[] result, final int offset) {
+        final var camera = GeometryInterpolator.toDecomposed(value, new PinholeCamera());
+        try {
+            final var rotation = GeometryInterpolator.toQuaternion(camera.getCameraRotation());
+            final var intrinsics = camera.getIntrinsicParameters();
+            final var center = camera.getCameraCenter();
+            GeometryInterpolator.checkQuaternion(rotation);
+            GeometryInterpolator.checkPoint(center);
+            GeometryInterpolator.checkIntrinsicParameters(intrinsics);
+
+            result[offset] = center.getInhomX();
+            result[offset + 1] = center.getInhomY();
+            result[offset + 2] = center.getInhomZ();
+            readQuaternion(rotation, result, offset + CAMERA_ROTATION);
+            result[offset + CAMERA_INTRINSICS] = intrinsics.getHorizontalFocalLength();
+            result[offset + CAMERA_INTRINSICS + 1] = intrinsics.getVerticalFocalLength();
+            result[offset + CAMERA_INTRINSICS + 2] = intrinsics.getHorizontalPrincipalPoint();
+            result[offset + CAMERA_INTRINSICS + 3] = intrinsics.getVerticalPrincipalPoint();
+            result[offset + CAMERA_INTRINSICS + 4] = intrinsics.getSkewness();
+        } catch (final NotAvailableException e) {
+            throw new IllegalArgumentException(GeometryInterpolator.CAMERA_CANNOT_BE_DECOMPOSED, e);
+        }
+    }
+
+    /**
+     * Sets a camera from its components.
+     *
+     * @param values array containing the components.
+     * @param offset position of the first component in the array.
+     * @param result camera to be set.
+     */
+    private static void writeCamera(final double[] values, final int offset, final PinholeCamera result) {
+        final var rotation = offset + CAMERA_ROTATION;
+        final var intrinsics = offset + CAMERA_INTRINSICS;
+        result.setParameters(values[intrinsics], values[intrinsics + 1], values[intrinsics + 2],
+                values[intrinsics + 3], values[intrinsics + 4], values[rotation], values[rotation + 1],
+                values[rotation + 2], values[rotation + 3], values[offset], values[offset + 1],
+                values[offset + 2]);
     }
 
     /**
@@ -516,62 +632,252 @@ public abstract class KeyframeType<T> {
     private static final class CameraType extends KeyframeType<PinholeCamera> {
 
         /**
-         * Position of the rotation, after the center.
-         */
-        private static final int ROTATION = 3;
-
-        /**
-         * Position of the intrinsic parameters, after the rotation.
-         */
-        private static final int INTRINSICS = ROTATION + QUATERNION_COMPONENTS;
-
-        /**
-         * Number of intrinsic parameters.
-         */
-        private static final int INTRINSIC_COMPONENTS = 5;
-
-        /**
          * Creates the type.
          */
         private CameraType() {
-            super(INTRINSICS + INTRINSIC_COMPONENTS, ROTATION);
+            super(CAMERA_COMPONENTS, CAMERA_ROTATION);
         }
 
         @Override
         void read(final PinholeCamera value, final double[] result, final int offset) {
             checkNotNull(value);
-            final var camera = GeometryInterpolator.toDecomposed(value, new PinholeCamera());
-            try {
-                final var rotation = GeometryInterpolator.toQuaternion(camera.getCameraRotation());
-                final var intrinsics = camera.getIntrinsicParameters();
-                final var center = camera.getCameraCenter();
-                GeometryInterpolator.checkQuaternion(rotation);
-                GeometryInterpolator.checkPoint(center);
-                GeometryInterpolator.checkIntrinsicParameters(intrinsics);
-
-                result[offset] = center.getInhomX();
-                result[offset + 1] = center.getInhomY();
-                result[offset + 2] = center.getInhomZ();
-                readQuaternion(rotation, result, offset + ROTATION);
-                result[offset + INTRINSICS] = intrinsics.getHorizontalFocalLength();
-                result[offset + INTRINSICS + 1] = intrinsics.getVerticalFocalLength();
-                result[offset + INTRINSICS + 2] = intrinsics.getHorizontalPrincipalPoint();
-                result[offset + INTRINSICS + 3] = intrinsics.getVerticalPrincipalPoint();
-                result[offset + INTRINSICS + 4] = intrinsics.getSkewness();
-            } catch (final NotAvailableException e) {
-                throw new IllegalArgumentException(GeometryInterpolator.CAMERA_CANNOT_BE_DECOMPOSED, e);
-            }
+            readCamera(value, result, offset);
         }
 
         @Override
         void write(final double[] values, final int offset, final PinholeCamera result) {
             checkNotNull(result);
-            final var rotation = offset + ROTATION;
-            final var intrinsics = offset + INTRINSICS;
-            result.setParameters(values[intrinsics], values[intrinsics + 1], values[intrinsics + 2],
-                    values[intrinsics + 3], values[intrinsics + 4], values[rotation], values[rotation + 1],
-                    values[rotation + 2], values[rotation + 3], values[offset], values[offset + 1],
-                    values[offset + 2]);
+            writeCamera(values, offset, result);
+        }
+    }
+
+    /**
+     * Immutable description of the model of a distortion.
+     */
+    private static final class DistortionModel {
+
+        /**
+         * Number of components of a radial distortion besides its parameters: center, focal lengths and skew.
+         */
+        private static final int RADIAL_INTRINSIC_COMPONENTS = 5;
+
+        /**
+         * Concrete classes of the template and of the distortions that it wraps, from the outer one.
+         */
+        private final Class<?>[] classes;
+
+        /**
+         * Kind of the distortion.
+         */
+        private final DistortionKind kind;
+
+        /**
+         * Number of parameters of the distortion.
+         */
+        private final int numberOfParameters;
+
+        /**
+         * Number of components of the distortion.
+         */
+        private final int numberOfComponents;
+
+        /**
+         * Copy of the template, which is never modified: it is only copied to check components.
+         */
+        private final Distortion prototype;
+
+        /**
+         * Creates the description of a template.
+         *
+         * @param template distortion.
+         * @throws IllegalArgumentException if template is null.
+         */
+        private DistortionModel(final Distortion template) {
+            checkNotNull(template);
+            final var chain = new ArrayList<Class<?>>();
+            var current = template;
+            while (current instanceof InverseDistortion inverse) {
+                chain.add(current.getClass());
+                current = inverse.getDistortion();
+            }
+            chain.add(current.getClass());
+            classes = chain.toArray(new Class<?>[0]);
+            kind = current.getKind();
+            numberOfParameters = current.getNumberOfParameters();
+            numberOfComponents = current instanceof RadialDistortion
+                    ? numberOfParameters + RADIAL_INTRINSIC_COMPONENTS : numberOfParameters;
+            prototype = template.copy();
+        }
+
+        /**
+         * Gets the distortion holding the parameters of a distortion of this model.
+         *
+         * @param distortion distortion.
+         * @return the distortion itself, or the one wrapped by its inverses.
+         * @throws IllegalArgumentException if the distortion is null or does not have this model.
+         */
+        private Distortion unwrap(final Distortion distortion) {
+            checkNotNull(distortion);
+            var current = distortion;
+            for (var i = 0; i < classes.length; i++) {
+                if (current.getClass() != classes[i]) {
+                    throw new IllegalArgumentException("wrong class of distortion");
+                }
+                if (i < classes.length - 1) {
+                    current = ((InverseDistortion) current).getDistortion();
+                }
+            }
+            if (current.getKind() != kind || current.getNumberOfParameters() != numberOfParameters) {
+                throw new IllegalArgumentException("wrong kind or number of parameters of distortion");
+            }
+            return current;
+        }
+
+        /**
+         * Stores the components of a distortion into an array.
+         *
+         * @param value  distortion.
+         * @param result array where components are stored.
+         * @param offset position of the first component in the array.
+         * @throws IllegalArgumentException if the distortion does not have this model.
+         */
+        private void read(final Distortion value, final double[] result, final int offset) {
+            final var distortion = unwrap(value);
+            distortion.parameters(result, offset);
+            if (distortion instanceof RadialDistortion radial) {
+                final var center = radial.getCenter();
+                final var position = offset + numberOfParameters;
+                result[position] = center != null ? center.getInhomX() : 0.0;
+                result[position + 1] = center != null ? center.getInhomY() : 0.0;
+                result[position + 2] = radial.getHorizontalFocalLength();
+                result[position + 3] = radial.getVerticalFocalLength();
+                result[position + 4] = radial.getSkew();
+            }
+        }
+
+        /**
+         * Sets a distortion from its components.
+         *
+         * @param values array containing the components.
+         * @param offset position of the first component in the array.
+         * @param result distortion to be set.
+         * @throws IllegalArgumentException if the distortion does not have this model or the components are not valid
+         *                                  for it (the distortion is not modified).
+         */
+        private void write(final double[] values, final int offset, final Distortion result) {
+            apply(values, offset, unwrap(result));
+        }
+
+        /**
+         * Checks that components are valid for the model, by setting them into a copy of the template.
+         *
+         * @param values array containing the components.
+         * @param offset position of the first component in the array.
+         * @throws IllegalArgumentException if the components are not valid.
+         */
+        private void validate(final double[] values, final int offset) {
+            var distortion = prototype.copy();
+            while (distortion instanceof InverseDistortion inverse) {
+                distortion = inverse.getDistortion();
+            }
+            apply(values, offset, distortion);
+        }
+
+        /**
+         * Sets the components into a distortion that holds its own parameters.
+         *
+         * @param values     array containing the components.
+         * @param offset     position of the first component in the array.
+         * @param distortion distortion to be set.
+         * @throws IllegalArgumentException if the components are not valid (the distortion is not modified).
+         */
+        private void apply(final double[] values, final int offset, final Distortion distortion) {
+            if (distortion instanceof RadialDistortion radial) {
+                // intrinsic parameters are set first, since they are the ones that can be rejected
+                final var position = offset + numberOfParameters;
+                GeometryInterpolator.setRadialIntrinsics(radial, values[position], values[position + 1],
+                        values[position + 2], values[position + 3], values[position + 4]);
+            }
+            distortion.setParameters(values, offset);
+        }
+    }
+
+    /**
+     * Type of distortions.
+     */
+    private static final class DistortionType extends KeyframeType<Distortion> {
+
+        /**
+         * Model of the distortions.
+         */
+        private final DistortionModel model;
+
+        /**
+         * Creates the type.
+         *
+         * @param model model of the distortions.
+         */
+        private DistortionType(final DistortionModel model) {
+            super(model.numberOfComponents, -1);
+            this.model = model;
+        }
+
+        @Override
+        void read(final Distortion value, final double[] result, final int offset) {
+            model.read(value, result, offset);
+        }
+
+        @Override
+        void write(final double[] values, final int offset, final Distortion result) {
+            model.write(values, offset, result);
+        }
+
+        @Override
+        void check(final double[] values, final int offset) {
+            super.check(values, offset);
+            model.validate(values, offset);
+        }
+    }
+
+    /**
+     * Type of distorted pinhole cameras.
+     */
+    private static final class DistortedCameraType extends KeyframeType<DistortedPinholeCamera> {
+
+        /**
+         * Model of the distortions.
+         */
+        private final DistortionModel model;
+
+        /**
+         * Creates the type.
+         *
+         * @param model model of the distortions.
+         */
+        private DistortedCameraType(final DistortionModel model) {
+            super(CAMERA_COMPONENTS + model.numberOfComponents, CAMERA_ROTATION);
+            this.model = model;
+        }
+
+        @Override
+        void read(final DistortedPinholeCamera value, final double[] result, final int offset) {
+            checkNotNull(value);
+            model.read(value.getDistortion(), result, offset + CAMERA_COMPONENTS);
+            readCamera(value.getCamera(), result, offset);
+        }
+
+        @Override
+        void write(final double[] values, final int offset, final DistortedPinholeCamera result) {
+            checkNotNull(result);
+            // the distortion is written first, since it is the only part that can be rejected
+            model.write(values, offset + CAMERA_COMPONENTS, result.getDistortion());
+            writeCamera(values, offset, result.getCamera());
+        }
+
+        @Override
+        void check(final double[] values, final int offset) {
+            super.check(values, offset);
+            model.validate(values, offset + CAMERA_COMPONENTS);
         }
     }
 }

@@ -498,4 +498,5 @@ approximate. The library has no estimator of the camera and the distortion toget
   xref:distortion-thin-prism-fisheye.adoc[] and xref:distortion-division.adoc[] -- the models.
 * xref:pinhole-camera-estimators.adoc[] -- estimators of the linear camera.
 * xref:distortion-estimators.adoc[] -- estimation of the coefficients from point correspondences.
+* xref:interpolation.adoc#distortions[Interpolation of distortions] -- between two models or along keyframe tracks, also for xref:interpolation.adoc#distorted-cameras[distorted cameras].
 * xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

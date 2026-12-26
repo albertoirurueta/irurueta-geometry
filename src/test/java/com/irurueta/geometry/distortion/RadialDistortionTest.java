@@ -56,6 +56,44 @@ class RadialDistortionTest {
             {0.09877, -0.19754}, {0.28912065, 0.240933875}, {-0.41724, 0.32452}, {0.4475, -0.4475},
             {-0.5349792, -0.3566528}};
 
+    /**
+     * The offset methods read and set the radial coefficients, never writing into an array given to setKParams.
+     */
+    @Test
+    void setParameters_whenTakenFromARange_replacesCoefficients() {
+        final var shared = new double[]{0.1, 0.2};
+        final var distortion = new RadialDistortion();
+        assertEquals(0, distortion.getNumberOfParameters());
+        distortion.parameters(new double[0], 0);
+        distortion.setKParams(shared);
+
+        distortion.setParameters(new double[]{9.0, 0.3, 0.4}, 1);
+
+        assertArrayEquals(new double[]{0.1, 0.2}, shared);
+        assertArrayEquals(new double[]{0.3, 0.4}, distortion.getParameters());
+        assertEquals(2, distortion.getNumberOfParameters());
+        final var result = new double[3];
+        distortion.parameters(result, 1);
+        assertArrayEquals(new double[]{0.0, 0.3, 0.4}, result);
+    }
+
+    /**
+     * Ranges that do not fit are rejected without modifying anything.
+     */
+    @Test
+    void setParameters_whenRangeIsInvalid_throwsIllegalArgumentException() {
+        final var distortion = new RadialDistortion(0.1, 0.2);
+        final var array = new double[2];
+
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(array, 1));
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(null, 0));
+        assertThrows(IllegalArgumentException.class, () -> distortion.parameters(array, -1));
+        assertThrows(IllegalArgumentException.class, () -> distortion.parameters(null, 0));
+
+        assertArrayEquals(new double[]{0.1, 0.2}, distortion.getParameters());
+        assertArrayEquals(new double[2], array);
+    }
+
     @Test
     void constants_whenDefined_haveExpectedValues() {
         assertEquals(1.0, RadialDistortion.DEFAULT_FOCAL_LENGTH, 0.0);

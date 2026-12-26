@@ -43,6 +43,12 @@ import java.util.List;
 public abstract class Distortion implements Serializable, Copyable<Distortion> {
 
     /**
+     * Serialization version. It is the value that was computed for the class before it declared one, so that
+     * previously serialized instances can still be read.
+     */
+    private static final long serialVersionUID = 6564731538586836869L;
+
+    /**
      * Constructor.
      */
     protected Distortion() {
@@ -282,6 +288,56 @@ public abstract class Distortion implements Serializable, Copyable<Distortion> {
     public abstract void setParameters(double[] parameters);
 
     /**
+     * Gets the number of parameters of this distortion, which is the length of the array returned by
+     * {@link #getParameters()}.
+     * <p>
+     * This implementation calls {@link #getParameters()}, which creates an array. The distortions of this library
+     * create no objects.
+     *
+     * @return number of parameters.
+     */
+    public int getNumberOfParameters() {
+        return getParameters().length;
+    }
+
+    /**
+     * Copies the parameters of this distortion into a range of an array, in the order of {@link #getParameters()}.
+     * <p>
+     * This implementation calls {@link #getParameters()}, which creates an array. The distortions of this library
+     * create no objects.
+     *
+     * @param result array where {@link #getNumberOfParameters()} values are stored.
+     * @param offset position of the first parameter in the array.
+     * @throws IllegalArgumentException if result is null or the range does not fit in it (result is not modified).
+     */
+    public void parameters(final double[] result, final int offset) {
+        final var values = getParameters();
+        checkRange(result, offset, values.length);
+        System.arraycopy(values, 0, result, offset, values.length);
+    }
+
+    /**
+     * Sets the parameters of this distortion from a range of an array, in the order of {@link #getParameters()}.
+     * The values are copied, so later changes to the array do not affect this instance.
+     * <p>
+     * The values are validated as in {@link #setParameters(double[])}. This implementation copies them into a new
+     * array and calls that method. {@link NormalizedDistortion} and an {@link InverseDistortion} wrapping one
+     * create no objects after the first call, except for what a subclass needs to refresh its own cached values.
+     *
+     * @param parameters array containing {@link #getNumberOfParameters()} values.
+     * @param offset     position of the first parameter in the array.
+     * @throws IllegalArgumentException if parameters is null, the range does not fit in it or the values are not
+     *                                  valid for this distortion (this instance is not modified).
+     */
+    public void setParameters(final double[] parameters, final int offset) {
+        final var length = getNumberOfParameters();
+        checkRange(parameters, offset, length);
+        final var values = new double[length];
+        System.arraycopy(parameters, offset, values, 0, length);
+        setParameters(values);
+    }
+
+    /**
      * Indicates whether {@link #distort(Point2D, Point2D)} is computed with a closed form expression
      * (true) or with an iterative method (false).
      *
@@ -296,4 +352,19 @@ public abstract class Distortion implements Serializable, Copyable<Distortion> {
      * @return true if un-distorting a point has a closed form, false otherwise.
      */
     public abstract boolean isUndistortClosedForm();
+
+    /**
+     * Checks that a range is contained in an array.
+     *
+     * @param array  array.
+     * @param offset start of the range.
+     * @param length number of values of the range.
+     * @throws IllegalArgumentException if the array is null or the range does not fit in it.
+     */
+    static void checkRange(final double[] array, final int offset, final int length) {
+        // array.length - length cannot overflow, unlike offset + length
+        if (array == null || offset < 0 || offset > array.length - length) {
+            throw new IllegalArgumentException("range does not fit in the array");
+        }
+    }
 }

@@ -43,6 +43,10 @@ import java.util.List;
  * Before the first keyframe the first value is held, and after the last keyframe the last one is held, also for
  * infinite times. A track with a single keyframe has the same value at any time.
  * <p>
+ * Interpolated values that a result cannot receive because they are outside the valid range of its model (only
+ * possible for the distortion types, in the cubic modes) make the evaluation fail, as described in
+ * {@link KeyframeType#distortion}.
+ * <p>
  * Tangents and control points are packed arrays using the component order of the {@link KeyframeType} of the track.
  * Tangents are derivatives per unit of time, as in glTF.
  * <p>
@@ -624,12 +628,19 @@ public final class KeyframeTrack<T> {
 
         /**
          * Evaluates the track at a given time, storing the value into an instance that can be reused in following
-         * calls. No objects are created after the first call with a result.
+         * calls. No objects are created after the first call with a result, except for the distortions described in
+         * {@link KeyframeType#distortion}.
+         * <p>
+         * The result is written in place: in particular, the rotation and the translation array of a transformation,
+         * and the camera and the distortion of a distorted camera, are modified, so they must not be shared with other
+         * objects. Keyframes are copied when the track is created, hence they are never affected.
          *
          * @param time   time. Before the first keyframe or after the last one, their values are used.
          * @param result instance where the value is stored.
          * @throws IllegalArgumentException if time is NaN, if result is null or cannot receive the value (a vector
-         *                                  with a wrong length, or a metric transformation in a euclidean track).
+         *                                  with a wrong length, a metric transformation in a euclidean track or a
+         *                                  distortion of another model), or if the interpolated value is not valid
+         *                                  for the model of a distortion. The result is not modified.
          */
         public void evaluate(final double time, final T result) {
             // the interpolator rejects NaN times, and the type rejects invalid results before writing them

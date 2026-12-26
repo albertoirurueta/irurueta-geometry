@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   and `KeyframeType`, which describes the components of each value (quaternions are (a, b, c, d), scalar first).
   Rotation keyframes are sign aligned when a track is created, which differs from glTF only in cubic tracks with
   consecutive quaternions having a negative dot product (#153).
+- Added interpolation of lens distortions and distorted pinhole cameras: `GeometryInterpolator.interpolate` overloads for
+  `Distortion` and `DistortedPinholeCamera`, and the `KeyframeType.distortion(template)` and
+  `KeyframeType.distortedPinholeCamera(template)` factories. `Distortion` has three new non-abstract methods,
+  `getNumberOfParameters()`, `parameters(double[], int)` and `setParameters(double[], int)`, which create no objects in the
+  normalised models (`RadialDistortion.setParameters(double[], int)` does), and `NormalizedDistortion` has
+  `setInterpolatedParameters` (#153).
 - Added `Transform4x4`, with static operations on 4x4 transformation matrices stored in `double[]` or `float[]` arrays with
   offsets that create no objects: `compose`, `multiply`, `invert`, `normalMatrix`, `decompose`, `transformPoints`,
   `transformVectors`, `perspective`, `orthographic` and conversions from and to `Matrix` and the 3D transformation

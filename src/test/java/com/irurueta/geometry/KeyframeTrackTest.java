@@ -15,6 +15,12 @@
  */
 package com.irurueta.geometry;
 
+import com.irurueta.geometry.distortion.BrownConradyDistortion;
+import com.irurueta.geometry.distortion.DistortedPinholeCamera;
+import com.irurueta.geometry.distortion.Distortion;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.InverseDistortion;
+import com.irurueta.geometry.distortion.RadialDistortion;
 import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,6 +32,7 @@ import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -579,6 +586,8 @@ class KeyframeTrackTest {
     @ParameterizedTest
     @MethodSource("fixtures")
     <T> void evaluate_whenRepeated_allocatesNoMemory(final Fixture<T> fixture) {
+        // radial distortions create objects whenever their intrinsic parameters are set
+        assumeTrue(!fixture.name().toLowerCase(Locale.ROOT).contains("radial"));
         final var times = sampleTimes();
 
         for (final var mode : Mode.values()) {
@@ -766,7 +775,7 @@ class KeyframeTrackTest {
 
     /**
      * Provides keyframes of every type. Rotations of transformations and cameras are of the three classes, and
-     * cameras are not decomposed.
+     * cameras are not decomposed. There are keyframes of every model of distortion, and of distorted cameras.
      *
      * @return the fixtures.
      */
@@ -794,7 +803,7 @@ class KeyframeTrackTest {
             }
         }
 
-        return List.of(
+        final var result = new ArrayList<Fixture<?>>(List.of(
                 fixture("point2D", KeyframeType.POINT_2D, points2D, InhomogeneousPoint2D::new, ERROR),
                 fixture("point3D", KeyframeType.POINT_3D, points3D, HomogeneousPoint3D::new, ERROR),
                 fixture("vector", KeyframeType.vector(6), vectors, () -> new double[6], ERROR),
@@ -804,7 +813,85 @@ class KeyframeTrackTest {
                         EuclideanTransformation3D::new, ERROR),
                 fixture("metric", KeyframeType.METRIC_TRANSFORMATION_3D, metricTransformations(),
                         MetricTransformation3D::new, ERROR),
-                fixture("camera", KeyframeType.PINHOLE_CAMERA, cameras, PinholeCamera::new, CAMERA_ERROR));
+                fixture("camera", KeyframeType.PINHOLE_CAMERA, cameras, PinholeCamera::new, CAMERA_ERROR)));
+        for (final var kind : DistortionKind.values()) {
+            result.add(distortionFixture(kind.name(), kind, false));
+            result.add(distortedCameraFixture("distortedCamera " + kind.name(), kind, false, cameras));
+        }
+        result.add(distortionFixture("inverse", DistortionKind.BROWN_CONRADY_DISTORTION, true));
+        result.add(distortionFixture("inverse radial", DistortionKind.BROWN_RADIAL_DISTORTION, true));
+        result.add(distortedCameraFixture("distortedCamera inverse", DistortionKind.DIVISION_DISTORTION, true,
+                cameras));
+        return result;
+    }
+
+    /**
+     * Creates the fixture of a model of distortion.
+     *
+     * @param name    name of the fixture.
+     * @param kind    kind of distortion.
+     * @param inverse true to wrap distortions into inverse ones.
+     * @return the fixture.
+     */
+    private static Fixture<Distortion> distortionFixture(final String name, final DistortionKind kind,
+                                                         final boolean inverse) {
+        final var keyframes = new ArrayList<Distortion>();
+        for (var k = 0; k < KEYFRAMES; k++) {
+            keyframes.add(distortion(kind, inverse, k));
+        }
+        return new Fixture<>(name, KeyframeType.distortion(distortion(kind, inverse, 0)), keyframes,
+                () -> distortion(kind, inverse, 0), KeyframeTrackTest::state, ERROR);
+    }
+
+    /**
+     * Creates the fixture of distorted cameras of a model of distortion.
+     *
+     * @param name    name of the fixture.
+     * @param kind    kind of distortion.
+     * @param inverse true to wrap distortions into inverse ones.
+     * @param cameras cameras of the keyframes.
+     * @return the fixture.
+     */
+    private static Fixture<DistortedPinholeCamera> distortedCameraFixture(
+            final String name, final DistortionKind kind, final boolean inverse,
+            final List<PinholeCamera> cameras) {
+        final var keyframes = new ArrayList<DistortedPinholeCamera>();
+        for (var k = 0; k < KEYFRAMES; k++) {
+            keyframes.add(new DistortedPinholeCamera(cameras.get(k), distortion(kind, inverse, k)));
+        }
+        return new Fixture<>(name, KeyframeType.distortedPinholeCamera(distortion(kind, inverse, 0)), keyframes,
+                () -> new DistortedPinholeCamera(new PinholeCamera(), distortion(kind, inverse, 0)),
+                KeyframeTrackTest::state, CAMERA_ERROR);
+    }
+
+    /**
+     * Creates the distortion of a keyframe.
+     *
+     * @param kind     kind of distortion.
+     * @param inverse  true to wrap it into an inverse one.
+     * @param keyframe index of the keyframe.
+     * @return the distortion.
+     */
+    private static Distortion distortion(final DistortionKind kind, final boolean inverse, final int keyframe) {
+        final var length = switch (kind) {
+            case BROWN_RADIAL_DISTORTION -> 3;
+            default -> kind.getNumParameters();
+        };
+        final var parameters = new double[length];
+        for (var i = 0; i < length; i++) {
+            // within the valid range of every model, the field of view one included
+            parameters[i] = 0.5 + 0.1 * keyframe + 0.01 * i;
+        }
+        final var result = Distortion.create(kind, parameters);
+        if (result instanceof RadialDistortion radial) {
+            try {
+                radial.setIntrinsic(new InhomogeneousPoint2D(1.0 + keyframe, 2.0 - keyframe), 100.0 + keyframe,
+                        110.0 - keyframe, 0.1 * keyframe);
+            } catch (final Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return inverse ? new InverseDistortion(result) : result;
     }
 
     /**
@@ -849,8 +936,37 @@ class KeyframeTrackTest {
                         || c.isCameraCenterAvailable() || c.isNormalized() ? 1.0 : 0.0;
                 yield result;
             }
+            case Distortion d -> distortionState(d);
+            case DistortedPinholeCamera c -> {
+                final var camera = state(c.getCamera());
+                final var distortion = distortionState(c.getDistortion());
+                final var result = Arrays.copyOf(camera, camera.length + distortion.length);
+                System.arraycopy(distortion, 0, result, camera.length, distortion.length);
+                yield result;
+            }
             default -> throw new IllegalStateException();
         };
+    }
+
+    /**
+     * Gets the whole state of a distortion.
+     *
+     * @param value distortion.
+     * @return the state.
+     */
+    private static double[] distortionState(final Distortion value) {
+        final var inner = value instanceof InverseDistortion inverse ? inverse.getDistortion() : value;
+        final var parameters = inner.getParameters();
+        if (inner instanceof RadialDistortion radial) {
+            final var result = Arrays.copyOf(parameters, parameters.length + 5);
+            result[parameters.length] = radial.getCenter().getInhomX();
+            result[parameters.length + 1] = radial.getCenter().getInhomY();
+            result[parameters.length + 2] = radial.getHorizontalFocalLength();
+            result[parameters.length + 3] = radial.getVerticalFocalLength();
+            result[parameters.length + 4] = radial.getSkew();
+            return result;
+        }
+        return parameters;
     }
 
     /**
@@ -1176,9 +1292,14 @@ class KeyframeTrackTest {
             case double[] v -> GeometryInterpolator.interpolate((double[]) a, (double[]) b, t, v);
             case float[] v -> GeometryInterpolator.interpolate((float[]) a, (float[]) b, t, v);
             case Quaternion q -> GeometryInterpolator.interpolate((Quaternion) a, (Quaternion) b, t, q);
+            case MetricTransformation3D m -> GeometryInterpolator.interpolate((MetricTransformation3D) a,
+                    (MetricTransformation3D) b, t, m);
             case EuclideanTransformation3D e -> GeometryInterpolator.interpolate((EuclideanTransformation3D) a,
                     (EuclideanTransformation3D) b, t, e);
             case PinholeCamera c -> GeometryInterpolator.interpolate((PinholeCamera) a, (PinholeCamera) b, t, c);
+            case Distortion d -> GeometryInterpolator.interpolate((Distortion) a, (Distortion) b, t, d);
+            case DistortedPinholeCamera c -> GeometryInterpolator.interpolate((DistortedPinholeCamera) a,
+                    (DistortedPinholeCamera) b, t, c);
             default -> throw new IllegalStateException();
         }
     }

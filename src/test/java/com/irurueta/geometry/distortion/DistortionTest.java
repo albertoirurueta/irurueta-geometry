@@ -18,6 +18,7 @@ package com.irurueta.geometry.distortion;
 import com.irurueta.geometry.InhomogeneousPoint2D;
 import com.irurueta.geometry.NotSupportedException;
 import com.irurueta.geometry.Point2D;
+import java.io.ObjectStreamClass;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -34,6 +35,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DistortionTest {
 
     private static final double ABSOLUTE_ERROR = 1e-9;
+
+    /**
+     * A distortion not defined in this library inherits the offset methods, which use its getter and setter.
+     */
+    @Test
+    void parameters_whenNotOverridden_usesGetterAndSetter() {
+        final var distortion = new ExternalDistortion();
+        final var result = new double[3];
+
+        distortion.setParameters(new double[]{0.0, 3.0, 4.0}, 1);
+        distortion.parameters(result, 1);
+
+        assertEquals(2, distortion.getNumberOfParameters());
+        assertArrayEquals(new double[]{0.0, 3.0, 4.0}, result);
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(result, 2));
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(null, 0));
+        assertThrows(IllegalArgumentException.class, () -> distortion.parameters(result, 2));
+        assertThrows(IllegalArgumentException.class, () -> distortion.parameters(null, 0));
+        assertArrayEquals(new double[]{3.0, 4.0}, distortion.getParameters());
+    }
+
+    /**
+     * Serialization versions are the ones that the classes had before declaring them, so that instances serialized
+     * by previous releases can still be read.
+     */
+    @Test
+    void constants_whenSerializationVersions_keepPreviousValues() {
+        assertEquals(6564731538586836869L,
+                ObjectStreamClass.lookup(Distortion.class).getSerialVersionUID());
+        assertEquals(3906481192689087797L,
+                ObjectStreamClass.lookup(RadialDistortion.class).getSerialVersionUID());
+        assertEquals(-2090752702515849555L,
+                ObjectStreamClass.lookup(InverseDistortion.class).getSerialVersionUID());
+    }
 
     @Test
     void distort_whenSinglePoint_returnsDistortedPoint() throws NotSupportedException, DistortionException {
@@ -210,5 +245,73 @@ class DistortionTest {
             case THIN_PRISM_FISHEYE_DISTORTION -> ThinPrismFisheyeDistortion.class;
             case DIVISION_DISTORTION -> DivisionDistortion.class;
         };
+    }
+
+    /**
+     * Distortion implementing only the abstract methods, which does nothing to points.
+     */
+    private static class ExternalDistortion extends Distortion {
+
+        /**
+         * Parameters.
+         */
+        private double[] values = new double[2];
+
+        @Override
+        public ExternalDistortion copy() {
+            final var result = new ExternalDistortion();
+            result.copyFrom(this);
+            return result;
+        }
+
+        @Override
+        public void copyFrom(final Distortion other) {
+            values = other.getParameters();
+        }
+
+        @Override
+        public void distort(final Point2D undistortedPoint, final Point2D distortedPoint) {
+            distortedPoint.copyFrom(undistortedPoint);
+        }
+
+        @Override
+        public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint) {
+            undistortedPoint.copyFrom(distortedPoint);
+        }
+
+        @Override
+        public boolean canDistort() {
+            return true;
+        }
+
+        @Override
+        public boolean canUndistort() {
+            return true;
+        }
+
+        @Override
+        public DistortionKind getKind() {
+            return DistortionKind.BROWN_RADIAL_DISTORTION;
+        }
+
+        @Override
+        public double[] getParameters() {
+            return values.clone();
+        }
+
+        @Override
+        public void setParameters(final double[] parameters) {
+            values = parameters.clone();
+        }
+
+        @Override
+        public boolean isDistortClosedForm() {
+            return true;
+        }
+
+        @Override
+        public boolean isUndistortClosedForm() {
+            return true;
+        }
     }
 }

@@ -476,24 +476,21 @@ class GeometryInterpolatorTest {
     }
 
     /**
-     * Metric transformations also interpolate the scale, whichever overload is used.
+     * Metric transformations also interpolate the scale.
      */
     @Test
     void interpolate_whenMetricTransformations_interpolatesScale() {
         final var a = new MetricTransformation3D(new Quaternion(axisA(), THETA_A), new double[]{1.0, 2.0, 3.0}, 2.0);
         final var b = new MetricTransformation3D(new Quaternion(axisB(), THETA_B), new double[]{3.0, 4.0, 5.0}, 4.0);
         final var result = new MetricTransformation3D();
-        final EuclideanTransformation3D euclideanView = new MetricTransformation3D();
 
         GeometryInterpolator.interpolate(a, b, 0.0, result);
         assertEquals(2.0, result.getScale());
         GeometryInterpolator.interpolate(a, b, 1.0, result);
         assertEquals(4.0, result.getScale());
         GeometryInterpolator.interpolate(a, b, HALF, result);
-        GeometryInterpolator.interpolate((EuclideanTransformation3D) a, b, HALF, euclideanView);
 
         assertEquals(3.0, result.getScale(), ERROR);
-        assertEquals(3.0, ((MetricTransformation3D) euclideanView).getScale(), ERROR);
         assertArrayEquals(new double[]{2.0, 3.0, 4.0}, result.getTranslation(), ERROR);
         assertEquals(2.0, a.getScale());
         assertEquals(4.0, b.getScale());
@@ -574,25 +571,137 @@ class GeometryInterpolatorTest {
     }
 
     /**
-     * Mixing euclidean and metric transformations is rejected, without modifying the result.
+     * The euclidean overload rejects metric transformations in any argument, so that no scale is ignored, without
+     * modifying the result.
      */
     @Test
-    void interpolate_whenOnlySomeTransformationsAreMetric_throwsIllegalArgumentException() {
+    void interpolate_whenMetricTransformationGivenAsEuclidean_throwsIllegalArgumentException() {
         final var euclidean = transformation(axisA(), THETA_A);
         final EuclideanTransformation3D metric = new MetricTransformation3D(2.0);
         final var result = new EuclideanTransformation3D(new double[]{1.0, 1.0, 1.0});
+        final EuclideanTransformation3D metricResult = new MetricTransformation3D(5.0);
 
         assertThrows(IllegalArgumentException.class,
                 () -> GeometryInterpolator.interpolate(metric, euclidean, HALF, result));
         assertThrows(IllegalArgumentException.class,
                 () -> GeometryInterpolator.interpolate(euclidean, metric, HALF, result));
         assertThrows(IllegalArgumentException.class,
-                () -> GeometryInterpolator.interpolate(euclidean, euclidean, HALF, metric));
+                () -> GeometryInterpolator.interpolate(euclidean, euclidean, HALF, metricResult));
         assertThrows(IllegalArgumentException.class,
                 () -> GeometryInterpolator.interpolate(metric, metric, HALF, result));
+        assertThrows(IllegalArgumentException.class,
+                () -> GeometryInterpolator.interpolate(metric, metric, HALF, metricResult));
 
         assertArrayEquals(new double[]{1.0, 1.0, 1.0}, result.getTranslation());
-        assertArrayEquals(new double[3], metric.getTranslation());
+        assertArrayEquals(new double[3], metricResult.getTranslation());
+        assertEquals(5.0, ((MetricTransformation3D) metricResult).getScale());
+        assertSameRotation(new Quaternion(), metricResult.getRotation().toQuaternion());
+    }
+
+    /**
+     * A translation array shared by the result and an argument is not modified: the result receives a new one.
+     *
+     * @param sharedWithFirst true to share it with the first argument, false with the second one.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void interpolate_whenResultSharesTranslationWithArgument_doesNotModifyArgument(final boolean sharedWithFirst) {
+        final var a = transformation(axisA(), THETA_A);
+        final var b = transformation(axisB(), THETA_B);
+        final var shared = sharedWithFirst ? a : b;
+        final var translation = shared.getTranslation();
+        final var rotation = (Quaternion) shared.getRotation();
+        final var expectedTranslation = translation.clone();
+        final var expectedRotation = rotation.getValues();
+        final var result = new EuclideanTransformation3D(rotation, translation);
+
+        GeometryInterpolator.interpolate(a, b, HALF, result);
+
+        assertNotSame(translation, result.getTranslation());
+        assertNotSame(rotation, result.getRotation());
+        assertSame(translation, shared.getTranslation());
+        assertArrayEquals(expectedTranslation, translation);
+        assertArrayEquals(expectedRotation, rotation.getValues());
+        assertArrayEquals(new double[]{(THETA_A + THETA_B) / 2.0, 2.0, 3.0}, result.getTranslation(), ERROR);
+    }
+
+    /**
+     * A translation array shared by both arguments is not modified when the result is one of them.
+     *
+     * @param resultIsFirst true if the result is the first argument, false if it is the second one.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void interpolate_whenResultArgumentSharesTranslationWithTheOther_doesNotModifyTheOther(
+            final boolean resultIsFirst) {
+        final var translation = new double[]{1.0, 2.0, 3.0};
+        final var a = new MetricTransformation3D(new Quaternion(axisA(), THETA_A), translation, 2.0);
+        final var b = new MetricTransformation3D(new Quaternion(axisB(), THETA_B), translation, 4.0);
+        final var result = resultIsFirst ? a : b;
+        final var other = resultIsFirst ? b : a;
+
+        GeometryInterpolator.interpolate(a, b, HALF, result);
+
+        assertNotSame(translation, result.getTranslation());
+        assertSame(translation, other.getTranslation());
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0}, translation);
+        assertArrayEquals(new double[]{1.0, 2.0, 3.0}, result.getTranslation(), ERROR);
+        assertEquals(3.0, result.getScale(), ERROR);
+    }
+
+    /**
+     * Translations that are not finite are rejected without modifying the result.
+     *
+     * @param value invalid value.
+     */
+    @ParameterizedTest
+    @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+    void interpolate_whenTranslationIsNotFinite_throwsIllegalArgumentException(final double value) {
+        final var valid = transformation(axisA(), THETA_A);
+        final var metric = new MetricTransformation3D(2.0);
+        final var result = new EuclideanTransformation3D(new double[]{1.0, 1.0, 1.0});
+        final var metricResult = new MetricTransformation3D(5.0);
+
+        for (var i = 0; i < 3; i++) {
+            final var translation = new double[3];
+            translation[i] = value;
+            final var invalid = new EuclideanTransformation3D(translation);
+            final var invalidMetric = new MetricTransformation3D(new Quaternion(), translation, 2.0);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> GeometryInterpolator.interpolate(invalid, valid, HALF, result));
+            assertThrows(IllegalArgumentException.class,
+                    () -> GeometryInterpolator.interpolate(valid, invalid, HALF, result));
+            assertThrows(IllegalArgumentException.class,
+                    () -> GeometryInterpolator.interpolate(invalidMetric, metric, 0.0, metricResult));
+            assertThrows(IllegalArgumentException.class,
+                    () -> GeometryInterpolator.interpolate(metric, invalidMetric, 1.0, metricResult));
+        }
+
+        assertArrayEquals(new double[]{1.0, 1.0, 1.0}, result.getTranslation());
+        assertArrayEquals(new double[3], metricResult.getTranslation());
+        assertEquals(5.0, metricResult.getScale());
+    }
+
+    /**
+     * Scales that are not finite are rejected without modifying the result.
+     *
+     * @param value invalid value.
+     */
+    @ParameterizedTest
+    @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+    void interpolate_whenScaleIsNotFinite_throwsIllegalArgumentException(final double value) {
+        final var valid = new MetricTransformation3D(2.0);
+        final var invalid = new MetricTransformation3D(value);
+        final var result = new MetricTransformation3D(new Quaternion(), new double[]{1.0, 1.0, 1.0}, 5.0);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> GeometryInterpolator.interpolate(invalid, valid, HALF, result));
+        assertThrows(IllegalArgumentException.class,
+                () -> GeometryInterpolator.interpolate(valid, invalid, HALF, result));
+
+        assertArrayEquals(new double[]{1.0, 1.0, 1.0}, result.getTranslation());
+        assertEquals(5.0, result.getScale());
     }
 
     /**

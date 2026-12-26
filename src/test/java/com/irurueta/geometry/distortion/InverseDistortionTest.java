@@ -34,6 +34,27 @@ class InverseDistortionTest {
 
     private static final double ITERATIVE_ERROR = 1e-9;
 
+    /**
+     * The offset methods act on the parameters of the wrapped distortion.
+     */
+    @Test
+    void setParameters_whenTakenFromARange_setsWrappedParameters() {
+        final var wrapped = new BrownConradyDistortion();
+        final var distortion = new InverseDistortion(wrapped);
+        final var values = new double[]{0.0, 0.1, 0.2, 0.3, 0.4, 0.5};
+
+        distortion.setParameters(values, 1);
+
+        assertSame(wrapped, distortion.getDistortion());
+        assertEquals(5, distortion.getNumberOfParameters());
+        assertArrayEquals(new double[]{0.1, 0.2, 0.3, 0.4, 0.5}, wrapped.getParameters());
+        final var result = new double[6];
+        distortion.parameters(result, 1);
+        assertArrayEquals(values, result);
+        assertThrows(IllegalArgumentException.class, () -> distortion.setParameters(values, 2));
+        assertThrows(IllegalArgumentException.class, () -> distortion.parameters(result, -1));
+    }
+
     @Test
     void constructor_whenNull_throwsIllegalArgumentException() {
         assertThrows(IllegalArgumentException.class, () -> new InverseDistortion(null));

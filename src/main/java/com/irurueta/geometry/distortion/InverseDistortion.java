@@ -49,6 +49,12 @@ import com.irurueta.geometry.Point2D;
 public class InverseDistortion extends Distortion {
 
     /**
+     * Serialization version. It is the value that was computed for the class before it declared one, so that
+     * previously serialized instances can still be read.
+     */
+    private static final long serialVersionUID = -2090752702515849555L;
+
+    /**
      * Wrapped distortion whose direction is inverted.
      */
     private Distortion distortion;
@@ -184,6 +190,41 @@ public class InverseDistortion extends Distortion {
     @Override
     public void setParameters(final double[] parameters) {
         distortion.setParameters(parameters);
+    }
+
+    /**
+     * Gets the number of parameters of the wrapped distortion.
+     *
+     * @return number of parameters.
+     */
+    @Override
+    public int getNumberOfParameters() {
+        return distortion.getNumberOfParameters();
+    }
+
+    /**
+     * Copies the parameters of the wrapped distortion into a range of an array.
+     *
+     * @param result array where the values are stored.
+     * @param offset position of the first parameter in the array.
+     * @throws IllegalArgumentException if result is null or the range does not fit in it.
+     */
+    @Override
+    public void parameters(final double[] result, final int offset) {
+        distortion.parameters(result, offset);
+    }
+
+    /**
+     * Sets the parameters of the wrapped distortion from a range of an array.
+     *
+     * @param parameters array containing the values.
+     * @param offset     position of the first parameter in the array.
+     * @throws IllegalArgumentException if parameters is null, the range does not fit in it or the values are not
+     *                                  valid for the wrapped distortion.
+     */
+    @Override
+    public void setParameters(final double[] parameters, final int offset) {
+        distortion.setParameters(parameters, offset);
     }
 
     /**
