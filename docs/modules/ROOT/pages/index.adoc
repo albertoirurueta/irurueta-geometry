@@ -67,6 +67,9 @@ Cocone and an automatic choice.
 |`Quaternion` / `MatrixRotation3D` / `Rotation3D`
 |3D rotation representations.
 
+|`Transform4x4`
+|Operations on 4x4 transforms stored in `double[]` or `float[]` arrays that create no objects, for per-frame use.
+
 |`*RobustEstimator` classes
 |Robust fitting of cameras, transformations, or conics from noisy correspondences (e.g.
 `RANSACDLTPointCorrespondencePinholeCameraRobustEstimator`, `EPnPPointCorrespondencePinholeCameraEstimator`).
@@ -91,6 +94,8 @@ flowchart LR
   transforms points, lines, planes, conics and quadrics.
 * xref:rotations.adoc[] -- 2D rotations and the three interchangeable 3D representations (matrix, axis-angle,
   quaternion).
+* xref:transform-arrays.adoc[] -- `Transform4x4`: compose, multiply, invert, decompose and apply 4x4 transforms stored
+  in column-major arrays without creating objects, with normal and projection matrices.
 * xref:points-lines-planes.adoc[] -- homogeneous vs. inhomogeneous points, `Line2D`/`Line3D`, `Plane`, and
   point-line-plane duality.
 * xref:conics-quadrics.adoc[] -- conics/quadrics, their duals, and the `Circle`/`Ellipse`/`Sphere`/`Ellipsoid`

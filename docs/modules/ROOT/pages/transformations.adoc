@@ -112,6 +112,9 @@ RQ decomposition (`getRotation()`, `getParameters()` / `AffineParameters2D`/`3D`
 stem:[\mathbf{p}' = \mathbf{T}\,\mathbf{p}] directly, with no separate translation step.
 |===
 
+To work with 4&#215;4 transforms stored in `double[]` or `float[]` arrays without creating objects, for instance on
+every drawn frame, see xref:transform-arrays.adoc[].
+
 [#composition-inverse]
 == Composition and inverse
 
@@ -888,4 +891,6 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
   transformations.
 * xref:notation.adoc[] -- symbols and the section template used on this page.
 * xref:transformation-estimators.adoc[] -- how these transformations are estimated from correspondences.
+* xref:transform-arrays.adoc[] -- `Transform4x4`: 3D transforms on primitive arrays, and conversions from and to
+  these classes.
 * xref:copying-entities.adoc[] -- copying these entities with `Copyable`: `copy()`, `copyFrom()`, `copyTo()` and copy constructors.

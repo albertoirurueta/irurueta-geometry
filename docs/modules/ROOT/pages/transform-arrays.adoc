@@ -1,0 +1,264 @@
+= Transforms on arrays
+:description: Transform4x4 in irurueta-geometry: compose, multiply, invert, decompose and apply 4x4 transforms stored in column-major double[] or float[] arrays without creating objects, with normal and projection matrices and conversions from and to the transformation classes.
+:keywords: Transform4x4, column-major matrix, glUniformMatrix4fv, glTF, normal matrix, perspective projection, orthographic projection, decompose matrix, allocation-free, quaternion
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`com.irurueta.geometry.Transform4x4` is a set of static operations on 4x4 transformation matrices stored in `double[]`
+or `float[]` arrays, such as the ones an animated scene evaluates on every drawn frame. The classes of
+xref:transformations.adoc[] work with `Matrix` instances and create objects in most operations. `Transform4x4` creates
+none: the only objects are the exceptions thrown for invalid arguments.
+
+[#layout]
+== Data layout and conventions
+
+[cols="1,1,3",options="header"]
+|===
+|Data |Values |Order
+
+|4x4 matrix |16 (`MATRIX_LENGTH`) |column-major, the order expected by `glUniformMatrix4fv`
+|normal matrix |9 (`NORMAL_MATRIX_LENGTH`) |3x3, column-major
+|point, vector, translation, scale |3 (`VECTOR_LENGTH`) |x, y, z
+|rotation |4 |quaternion (a, b, c, d), *scalar first*
+|===
+
+Every range starts at an offset. The element at (row, column) of a matrix is at position
+`offset + 4 * column + row`, hence the translation of an affine matrix is at positions `offset + 12` to
+`offset + 14`.
+
+Quaternions have the order of `Quaternion.getValues()` and of the xref:rotations.adoc#interpolation-arrays[array
+overloads of `Quaternion.slerp`]. glTF stores the scalar part *last*, as (x, y, z, w), so those values must be
+reordered as (w, x, y, z).
+
+[#methods]
+== Methods
+
+Each method has a `double[]` and a `float[]` version. The `float[]` versions compute in `double` precision and round
+only when values are stored. Projection parameters are always `double`.
+
+[cols="2,3,2",options="header"]
+|===
+|Method |Result |Returns
+
+|`compose` |stem:[\mathbf{T}\mathbf{R}\mathbf{S}] from a translation, a quaternion and a scale |nothing
+|`multiply` |stem:[\mathbf{A}\mathbf{B}] of any two 4x4 matrices |nothing
+|`invert` |inverse of an affine matrix |`boolean`
+|`normalMatrix` |inverse transpose of the upper 3x3 part |`boolean`
+|`decompose` |translation, quaternion and scale of an affine matrix without shear |`boolean`
+|`transformPoints` |strided array of transformed points |nothing
+|`transformVectors` |strided array of directions, using only the upper 3x3 part |nothing
+|`perspective` |perspective projection matrix |nothing
+|`orthographic` |orthographic projection matrix |nothing
+|`fromMatrix`, `toMatrix` |copies from and to a 4x4 `com.irurueta.algebra.Matrix` |nothing
+|`fromTransformation` |matrix of a projective, affine, metric or Euclidean transformation |nothing
+|`toTransformation` |sets a `ProjectiveTransformation3D` or an `AffineTransformation3D` |nothing for the projective one,
+`boolean` for the affine one
+|===
+
+[#formulas]
+== Formulas
+
+=== Composition
+
+`compose` scales first, then rotates and then translates:
+
+[stem]
+++++
+\mathbf{M}=\mathbf{T}\,\mathbf{R}\,\mathbf{S}=
+\begin{bmatrix}\mathbf{R}(\mathbf{q})\,\operatorname{diag}(s_x,s_y,s_z)&\mathbf{t}\\\mathbf{0}^{\mathsf T}&1\end{bmatrix}
+++++
+
+stem:[\mathbf{R}(\mathbf{q})] is the rotation matrix of the xref:rotations.adoc#quaternions[unit quaternion]. The
+quaternion is normalised during the computation and is not modified. A quaternion with zero norm produces `NaN`
+values.
+
+=== Inverse and normal matrix
+
+With stem:[\mathbf{A}] the upper 3x3 part and stem:[\mathbf{t}] the translation:
+
+[stem]
+++++
+\mathbf{M}^{-1}=\begin{bmatrix}\mathbf{A}^{-1}&-\mathbf{A}^{-1}\mathbf{t}\\\mathbf{0}^{\mathsf T}&1\end{bmatrix},
+\qquad
+\mathbf{N}=\mathbf{A}^{-\mathsf T}=\frac{\operatorname{cof}\mathbf{A}}{\det\mathbf{A}}
+++++
+
+The normal matrix keeps normals perpendicular to the transformed surface also with non-uniform scales. It ignores the
+translation and the last row, and its result is not normalised, so transformed normals usually need to be normalised.
+
+=== Projections
+
+Both projections are right handed, look towards -Z and give depth -1 to points on the near plane and 1 to points on
+the far plane. They are the ones of the section "Projection Matrices" of the
+xref:reference.adoc#bib-gltf[glTF 2.0 specification]. For a vertical field of view stem:[\theta] (radians), an aspect
+ratio stem:[a] (width divided by height), and near and far distances stem:[n] and stem:[f]:
+
+[stem]
+++++
+\mathbf{P}=\begin{bmatrix}
+\frac{1}{a\tan(\theta/2)}&0&0&0\\
+0&\frac{1}{\tan(\theta/2)}&0&0\\
+0&0&\frac{f+n}{n-f}&\frac{2fn}{n-f}\\
+0&0&-1&0
+\end{bmatrix}
+++++
+
+The far plane can be `Double.POSITIVE_INFINITY`. The third row is then stem:[(0,0,-1,-2n)], the limit of the finite
+one.
+
+For an orthographic view volume of half width stem:[w] and half height stem:[h]:
+
+[stem]
+++++
+\mathbf{P}=\begin{bmatrix}
+\frac{1}{w}&0&0&0\\
+0&\frac{1}{h}&0&0\\
+0&0&\frac{2}{n-f}&\frac{f+n}{n-f}\\
+0&0&0&1
+\end{bmatrix}
+++++
+
+[#decompose]
+== Decomposition and its sign convention
+
+`decompose` returns a translation, a unit quaternion and a scale whose composition is the given matrix. The scale of
+each axis is the length of the corresponding column. The signs of a scale cannot all be known from a matrix, so this
+convention is used (the one of three.js): when the determinant is negative, that is, the matrix mirrors, *the X scale
+is negative* and the other two are positive.
+
+* The original values are recovered for positive scales and for a scale that is negative only in X.
+* Any other combination of signs gives a different rotation and scale that compose the same matrix. For instance, two
+  negative scales are equivalent to two positive ones and a rotation of 180 degrees around the remaining axis.
+* The rotation is recovered up to its sign, since stem:[\mathbf{q}] and stem:[-\mathbf{q}] are the same rotation.
+
+A matrix has shear when the cosine of the angle between two of its columns exceeds 1e-9 for `double` values or 1e-5 for
+`float` values.
+
+[#points]
+== Transforming points and vectors
+
+`transformPoints` and `transformVectors` work on strided arrays, such as interleaved vertex buffers: `count` elements,
+each one `stride` values after the previous one (at least 3). Only the three coordinates of each element are written.
+Points are divided by stem:[w] when the last row of the matrix is not exactly `0 0 0 1`, so projection matrices can also
+be used. A `count` of 0 does nothing.
+
+[#aliasing]
+== Operands and results in the same array
+
+* `compose`, `multiply`, `invert` and `normalMatrix` read their operands before writing, so the result range can be the
+  same as, or overlap, any operand. For instance, `multiply(a, 0, b, 0, a, 0)` is valid.
+* The result ranges of `decompose` can overlap the matrix, but must not overlap each other.
+* For `transformPoints` and `transformVectors` input and output must either be the same range with the same stride, or
+  not overlap. This is not checked. The matrix can overlap the result.
+
+[#failures]
+== Reported failures
+
+What cannot be computed is reported by returning `false`, leaving the results unmodified:
+
+[cols="1,3",options="header"]
+|===
+|Method |Returns `false` when
+
+|`invert` |the last row is not exactly `0 0 0 1`, a value is not finite, the matrix is singular or its inverse is too large to be stored
+|`normalMatrix` |a value of the upper 3x3 part is not finite, that part is singular or the result is too large to be stored
+|`decompose` |the last row is not exactly `0 0 0 1`, a value is not finite, a column has zero length or there is shear
+|`toTransformation` (affine) |the last row is not exactly `0 0 0 1`
+|===
+
+A matrix is singular when stem:[|\det\mathbf{A}|] is not greater than 16 units in the last place of 1 (of the type of
+the array) times the product of the lengths of its columns. The test is relative, so tiny or very different scales are
+still inverted.
+
+`IllegalArgumentException` is thrown, and nothing is written, for ranges that do not fit in their arrays, a negative
+`count`, a stride less than 3, a `Matrix` that is not 4x4, a `null` or unsupported transformation or rotation class,
+and invalid projection parameters (also `NaN`):
+
+* `perspective`: the field of view must be in stem:[(0,\pi)], the aspect ratio positive and finite, `near` positive and
+  `far` greater than `near`.
+* `orthographic`: the half sizes must be positive and finite, `near` and `far` finite and `far` greater than `near`.
+
+[#conversions]
+== Conversions from and to the transformation classes
+
+`fromTransformation` neither modifies nor normalises the transformation:
+
+* For a `ProjectiveTransformation3D` whose last row has affine form up to a relative tolerance, the values are divided
+  by the last element and the last row is exactly `0 0 0 1`. Otherwise they are copied as stored, because dividing them
+  could change the sign of stem:[w].
+* For affine, metric and Euclidean transformations the values are the ones of their `asMatrix()` method.
+
+`toTransformation` writes the internal state of the transformation in place, so a matrix or array given to its
+constructor or setters and still shared with it is modified too. To set a metric or Euclidean transformation, which
+must be a similarity or a rigid motion, copy the values with `toMatrix` and use their `fromMatrix(Matrix)` method (see
+xref:transformations.adoc#converting-transformations[Converting between transformations]).
+
+[#threads]
+== Threads
+
+`Transform4x4` keeps no state, so its methods can be called from several threads at the same time on different arrays.
+
+[#transform-arrays-example]
+== Example: the matrices of a frame
+
+The global, normal and model-view-projection matrices of a node of a scene graph. The arrays are allocated once and
+reused on every frame.
+
+[source,java]
+----
+// allocated once
+final var translation = new float[]{1.0f, 0.0f, 0.0f};
+final var rotation = new float[]{0.70710677f, 0.0f, 0.70710677f, 0.0f}; // a, b, c, d: 90 degrees about Y
+final var scale = new float[]{2.0f, 2.0f, 2.0f};
+final var parentGlobal = new float[Transform4x4.MATRIX_LENGTH];
+final var cameraGlobal = new float[Transform4x4.MATRIX_LENGTH];
+final var local = new float[Transform4x4.MATRIX_LENGTH];
+final var global = new float[Transform4x4.MATRIX_LENGTH];
+final var view = new float[Transform4x4.MATRIX_LENGTH];
+final var projection = new float[Transform4x4.MATRIX_LENGTH];
+final var modelViewProjection = new float[Transform4x4.MATRIX_LENGTH];
+final var normalMatrix = new float[Transform4x4.NORMAL_MATRIX_LENGTH];
+
+// the parent is at the origin and the camera is 5 units away along +Z
+Transform4x4.compose(new float[]{0.0f, 0.0f, 0.0f}, 0, new float[]{1.0f, 0.0f, 0.0f, 0.0f}, 0,
+        new float[]{1.0f, 1.0f, 1.0f}, 0, parentGlobal, 0);
+Transform4x4.compose(new float[]{0.0f, 0.0f, 5.0f}, 0, new float[]{1.0f, 0.0f, 0.0f, 0.0f}, 0,
+        new float[]{1.0f, 1.0f, 1.0f}, 0, cameraGlobal, 0);
+
+// on every frame
+Transform4x4.compose(translation, 0, rotation, 0, scale, 0, local, 0);
+Transform4x4.multiply(parentGlobal, 0, local, 0, global, 0);
+if (!Transform4x4.normalMatrix(global, 0, normalMatrix, 0)) {
+    return; // the node has a zero scale: nothing to draw
+}
+if (!Transform4x4.invert(cameraGlobal, 0, view, 0)) {
+    return;
+}
+Transform4x4.perspective(Math.toRadians(60.0), 16.0 / 9.0, 0.1, Double.POSITIVE_INFINITY, projection, 0);
+Transform4x4.multiply(view, 0, global, 0, modelViewProjection, 0);
+Transform4x4.multiply(projection, 0, modelViewProjection, 0, modelViewProjection, 0);
+----
+
+`global`, `normalMatrix` and `modelViewProjection` can be passed to `glUniformMatrix4fv` and `glUniformMatrix3fv`
+without transposing them.
+
+[#key-classes]
+== Key classes
+
+[cols="1,3",options="header"]
+|===
+|Class |Links
+
+|`Transform4x4`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/Transform4x4.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/Transform4x4.html[Javadoc]
+|===
+
+The `Matrix` classes of irurueta-algebra are not used for these operations, because `Matrix.multiply`, `Utils.inverse`
+and `Utils.det` require `Matrix` instances and create objects.
+
+== Related pages
+
+* xref:transformations.adoc[] -- the Euclidean, metric, affine and projective transformation classes.
+* xref:rotations.adoc[] -- quaternions and the other rotation representations.
+* xref:meshes.adoc[] -- `TriangleMesh3D`, whose vertices are stored in primitive arrays.
