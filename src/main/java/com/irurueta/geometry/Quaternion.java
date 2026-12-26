@@ -60,6 +60,15 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     public static final double TRACE_THRESHOLD = 1e-8;
 
     /**
+     * Value of the absolute dot product between two unit quaternions above which spherical linear interpolation
+     * is replaced by normalized linear interpolation.
+     * It corresponds to an angle between both quaternions (seen as vectors of 4 components) of about 4.5e-5
+     * radians. Below that angle both interpolations differ by less than double precision, hence the result is
+     * continuous across the threshold, while the sine of the angle is too close to zero to divide by it safely.
+     */
+    private static final double SLERP_LINEAR_THRESHOLD = 1.0 - 1e-9;
+
+    /**
      * Value corresponding to real numbers basis.
      */
     private double a;
@@ -2305,6 +2314,11 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     /**
      * Computes a spherical linear interpolation (slerp) between this quaternion and provided quaternion using
      * provided value as the interpolation ratio.
+     * <p>
+     * Arguments are not modified and do not need to be unit quaternions: they are only read. Interpolation
+     * follows the shortest path between both rotations, and quaternions that are very close to each other are
+     * interpolated using normalized linear interpolation.
+     * Several threads can share the arguments as long as no thread modifies them.
      *
      * @param q quaternion to interpolate.
      * @param t interpolation ratio. Must be a value between 0.0 and 1.0, both
@@ -2324,6 +2338,11 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     /**
      * Computes a spherical linear interpolation (slerp) between provided quaternions using provided value
      * as the interpolation ratio.
+     * <p>
+     * Arguments are not modified and do not need to be unit quaternions: they are only read. Interpolation
+     * follows the shortest path between both rotations, and quaternions that are very close to each other are
+     * interpolated using normalized linear interpolation.
+     * Several threads can share the arguments as long as no thread modifies them.
      *
      * @param q1 1st quaternion to interpolate.
      * @param q2 2nd quaternion to interpolate.
@@ -2345,6 +2364,13 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
      * Computes a spherical linear interpolation (slerp) between this quaternion and provided quaternion using
      * provided value as the interpolation ratio and stores the result into provided result
      * quaternion.
+     * <p>
+     * Arguments are not modified and do not need to be unit quaternions: they are only read,
+     * and either this instance or q can be used as the result instance.
+     * Interpolation follows the shortest path between both rotations, and quaternions that are very
+     * close to each other are interpolated using normalized linear interpolation. No objects are
+     * created. Several threads can share the arguments as long as no thread modifies them and each
+     * one uses its own result instance.
      *
      * @param q      quaternion to interpolate.
      * @param t      interpolation ratio. Must be a value between 0.0 and 1.0, both
@@ -2362,6 +2388,13 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
     /**
      * Computes a spherical linear interpolation (slerp) between provided quaternions using provided value
      * as the interpolation ratio, and stores the result into provided result quaternion.
+     * <p>
+     * Arguments are not modified and do not need to be unit quaternions: they are only read,
+     * and either q1 or q2 can be used as the result instance.
+     * Interpolation follows the shortest path between both rotations, and quaternions that are very
+     * close to each other are interpolated using normalized linear interpolation. No objects are
+     * created. Several threads can share the arguments as long as no thread modifies them and each
+     * one uses its own result instance.
      *
      * @param q1     1st quaternion to interpolate.
      * @param q2     2nd quaternion to interpolate.
@@ -2378,49 +2411,181 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
             throw new IllegalArgumentException();
         }
 
-        // only unit quaternions are valid rotations.
-        // normalize to avoid undefined behavior.
-        q1.normalize();
-        q2.normalize();
+        // read all values before writing the result, which can be one of the arguments
+        final var a1 = q1.a;
+        final var b1 = q1.b;
+        final var c1 = q1.c;
+        final var d1 = q1.d;
+        final var a2 = q2.a;
+        final var b2 = q2.b;
+        final var c2 = q2.c;
+        final var d2 = q2.d;
 
-        // calculate angle between input quaternions
-        var dot = q1.a * q2.a + q1.b * q2.b + q1.c * q2.c + q1.d * q2.d;
+        // only unit quaternions are valid rotations, hence arguments are normalized through their weights
+        final var norm1 = norm(a1, b1, c1, d1);
+        final var norm2 = norm(a2, b2, c2, d2);
+        final var dot = (a1 * a2 + b1 * b2 + c1 * c2 + d1 * d2) / (norm1 * norm2);
+        final var theta = slerpAngle(dot);
 
-        // if q1 = q2 or q1 = -q2 (both quaternions are equal), then the angle
-        // between input quaternions is theta0 = 0.
-        // To avoid singularity caused by sinTheta0, we return q1
-        if (Math.abs(dot) >= 1.0) {
-            result.a = q1.a;
-            result.b = q1.b;
-            result.c = q1.c;
-            result.d = q1.d;
-            return;
+        // q2 and -q2 are the same rotation: a negative dot product is reversed to take the shortest path
+        final var s1 = slerpWeight(1.0 - t, theta) / norm1;
+        final var s2 = (dot < 0.0 ? -slerpWeight(t, theta) : slerpWeight(t, theta)) / norm2;
+
+        final var a = s1 * a1 + s2 * a2;
+        final var b = s1 * b1 + s2 * b2;
+        final var c = s1 * c1 + s2 * c2;
+        final var d = s1 * d1 + s2 * d2;
+
+        // linear interpolation does not preserve the norm
+        final var scale = theta == 0.0 ? norm(a, b, c, d) : 1.0;
+
+        result.a = a / scale;
+        result.b = b / scale;
+        result.c = c / scale;
+        result.d = d / scale;
+        result.normalized = false;
+    }
+
+    /**
+     * Computes a spherical linear interpolation (slerp) between two quaternions stored in double arrays, using
+     * provided value as the interpolation ratio, and stores the result into provided result array.
+     * <p>
+     * Each quaternion takes {@value #N_PARAMS} consecutive values starting at its offset, in the order (a, b, c, d),
+     * with the scalar part first, as in {@link #getValues()}. Note that glTF and other formats store the scalar
+     * part last, hence their values must be reordered.
+     * <p>
+     * Values are computed as in {@link #slerp(Quaternion, Quaternion, double, Quaternion)}: quaternions do not
+     * need to be unit, the shortest path is taken, and very close quaternions are interpolated using
+     * normalized linear interpolation. No objects are created.
+     * <p>
+     * All values are read before any is written, hence the three arrays can be the same one and their ranges
+     * can overlap. Several threads can share the arrays of the quaternions as long as no thread modifies them
+     * and each one uses its own result range.
+     *
+     * @param q1           array containing the 1st quaternion to interpolate.
+     * @param offset1      position of the 1st quaternion in q1.
+     * @param q2           array containing the 2nd quaternion to interpolate.
+     * @param offset2      position of the 2nd quaternion in q2.
+     * @param t            interpolation ratio. Must be a value between 0.0 and 1.0, both included. The closer
+     *                     the value is to 0.0, the more similar result will be to the 1st quaternion.
+     *                     Conversely, the closer the value is to 1.0, the more similar result will be to the
+     *                     2nd one.
+     * @param result       array where interpolated quaternion will be stored.
+     * @param resultOffset position in result where interpolated quaternion will be stored.
+     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0 and 1.0, both
+     *                                  included, or if any offset is negative or has less than {@value #N_PARAMS}
+     *                                  values after it in its array. In such case result is not modified.
+     */
+    public static void slerp(final double[] q1, final int offset1, final double[] q2, final int offset2, final double t,
+                             final double[] result, final int resultOffset) {
+        if (t < 0.0 || t > 1.0) {
+            throw new IllegalArgumentException();
         }
+        checkRange(offset1, q1.length);
+        checkRange(offset2, q2.length);
+        checkRange(resultOffset, result.length);
 
-        // if the dot product is negative, slerp won't take the shorter path.
-        // note that q2 and -q2 are equivalent when the negation is applied to all four
-        // components. Fix by reversing one quaternion.
-        Quaternion q2b;
-        if (dot < 0.0) {
-            q2b = new Quaternion(-q2.a, -q2.b, -q2.c, -q2.d);
-            dot = -dot;
-        } else {
-            q2b = q2;
+        // read all values before writing the result, whose range can overlap the arguments
+        final var a1 = q1[offset1];
+        final var b1 = q1[offset1 + 1];
+        final var c1 = q1[offset1 + 2];
+        final var d1 = q1[offset1 + 3];
+        final var a2 = q2[offset2];
+        final var b2 = q2[offset2 + 1];
+        final var c2 = q2[offset2 + 2];
+        final var d2 = q2[offset2 + 3];
+
+        final var norm1 = norm(a1, b1, c1, d1);
+        final var norm2 = norm(a2, b2, c2, d2);
+        final var dot = (a1 * a2 + b1 * b2 + c1 * c2 + d1 * d2) / (norm1 * norm2);
+        final var theta = slerpAngle(dot);
+
+        final var s1 = slerpWeight(1.0 - t, theta) / norm1;
+        final var s2 = (dot < 0.0 ? -slerpWeight(t, theta) : slerpWeight(t, theta)) / norm2;
+
+        final var a = s1 * a1 + s2 * a2;
+        final var b = s1 * b1 + s2 * b2;
+        final var c = s1 * c1 + s2 * c2;
+        final var d = s1 * d1 + s2 * d2;
+
+        final var scale = theta == 0.0 ? norm(a, b, c, d) : 1.0;
+
+        result[resultOffset] = a / scale;
+        result[resultOffset + 1] = b / scale;
+        result[resultOffset + 2] = c / scale;
+        result[resultOffset + 3] = d / scale;
+    }
+
+    /**
+     * Computes a spherical linear interpolation (slerp) between two quaternions stored in float arrays, using
+     * provided value as the interpolation ratio, and stores the result into provided result array.
+     * <p>
+     * Each quaternion takes {@value #N_PARAMS} consecutive values starting at its offset, in the order (a, b, c, d),
+     * with the scalar part first, as in {@link #getValues()}. Note that glTF and other formats store the scalar
+     * part last, hence their values must be reordered.
+     * <p>
+     * Values are computed as in {@link #slerp(Quaternion, Quaternion, double, Quaternion)}: quaternions do not
+     * need to be unit, the shortest path is taken, and very close quaternions are interpolated using
+     * normalized linear interpolation. No objects are created.
+     * Interpolation is computed in double precision and values are only rounded when they are stored.
+     * <p>
+     * All values are read before any is written, hence the three arrays can be the same one and their ranges
+     * can overlap. Several threads can share the arrays of the quaternions as long as no thread modifies them
+     * and each one uses its own result range.
+     *
+     * @param q1           array containing the 1st quaternion to interpolate.
+     * @param offset1      position of the 1st quaternion in q1.
+     * @param q2           array containing the 2nd quaternion to interpolate.
+     * @param offset2      position of the 2nd quaternion in q2.
+     * @param t            interpolation ratio. Must be a value between 0.0 and 1.0, both included. The closer
+     *                     the value is to 0.0, the more similar result will be to the 1st quaternion.
+     *                     Conversely, the closer the value is to 1.0, the more similar result will be to the
+     *                     2nd one.
+     * @param result       array where interpolated quaternion will be stored.
+     * @param resultOffset position in result where interpolated quaternion will be stored.
+     * @throws IllegalArgumentException if provided interpolation ratio is not between 0.0 and 1.0, both
+     *                                  included, or if any offset is negative or has less than {@value #N_PARAMS}
+     *                                  values after it in its array. In such case result is not modified.
+     */
+    public static void slerp(final float[] q1, final int offset1, final float[] q2, final int offset2, final double t,
+                             final float[] result, final int resultOffset) {
+        if (t < 0.0 || t > 1.0) {
+            throw new IllegalArgumentException();
         }
+        checkRange(offset1, q1.length);
+        checkRange(offset2, q2.length);
+        checkRange(resultOffset, result.length);
 
-        final var theta0 = Math.acos(dot);
-        final var theta = theta0 * t;
-        final var sinTheta = Math.sin(theta);
-        final var sinTheta0 = Math.sin(theta0);
+        // read all values before writing the result, whose range can overlap the arguments. Values are widened
+        // to double, hence the explicit types
+        final double a1 = q1[offset1];
+        final double b1 = q1[offset1 + 1];
+        final double c1 = q1[offset1 + 2];
+        final double d1 = q1[offset1 + 3];
+        final double a2 = q2[offset2];
+        final double b2 = q2[offset2 + 1];
+        final double c2 = q2[offset2 + 2];
+        final double d2 = q2[offset2 + 3];
 
-        final var s2 = sinTheta / sinTheta0;
-        // line below is equal to sin(theta0 - theta) / sinTheta0
-        final var s1 = Math.cos(theta) - dot * s2;
+        final var norm1 = norm(a1, b1, c1, d1);
+        final var norm2 = norm(a2, b2, c2, d2);
+        final var dot = (a1 * a2 + b1 * b2 + c1 * c2 + d1 * d2) / (norm1 * norm2);
+        final var theta = slerpAngle(dot);
 
-        result.a = s1 * q1.a + s2 * q2b.a;
-        result.b = s1 * q1.b + s2 * q2b.b;
-        result.c = s1 * q1.c + s2 * q2b.c;
-        result.d = s1 * q1.d + s2 * q2b.d;
+        final var s1 = slerpWeight(1.0 - t, theta) / norm1;
+        final var s2 = (dot < 0.0 ? -slerpWeight(t, theta) : slerpWeight(t, theta)) / norm2;
+
+        final var a = s1 * a1 + s2 * a2;
+        final var b = s1 * b1 + s2 * b2;
+        final var c = s1 * c1 + s2 * c2;
+        final var d = s1 * d1 + s2 * d2;
+
+        final var scale = theta == 0.0 ? norm(a, b, c, d) : 1.0;
+
+        result[resultOffset] = (float) (a / scale);
+        result[resultOffset + 1] = (float) (b / scale);
+        result[resultOffset + 2] = (float) (c / scale);
+        result[resultOffset + 3] = (float) (d / scale);
     }
 
     /**
@@ -2435,6 +2600,58 @@ public class Quaternion extends Rotation3D implements Serializable, Cloneable {
             c /= norm;
             d /= norm;
             normalized = true;
+        }
+    }
+
+    /**
+     * Computes the norm of a quaternion.
+     *
+     * @param a value corresponding to real numbers basis.
+     * @param b value corresponding to basis i.
+     * @param c value corresponding to basis j.
+     * @param d value corresponding to basis k.
+     * @return the norm.
+     */
+    private static double norm(final double a, final double b, final double c, final double d) {
+        return Math.sqrt(a * a + b * b + c * c + d * d);
+    }
+
+    /**
+     * Computes the angle between two quaternions taking the shortest path.
+     *
+     * @param dot dot product of both quaternions once normalized.
+     * @return the angle in radians, or 0.0 if both quaternions are so close that linear interpolation must be
+     * used.
+     */
+    private static double slerpAngle(final double dot) {
+        final var absDot = Math.abs(dot);
+        return absDot > SLERP_LINEAR_THRESHOLD ? 0.0 : Math.acos(absDot);
+    }
+
+    /**
+     * Computes the weight of one of the two quaternions being interpolated. The weight of the first one is
+     * obtained using 1.0 - t, and the weight of the second one using t.
+     *
+     * @param t     interpolation ratio.
+     * @param theta angle between both quaternions, or 0.0 for linear interpolation.
+     * @return the weight.
+     */
+    private static double slerpWeight(final double t, final double theta) {
+        return theta == 0.0 ? t : Math.sin(t * theta) / Math.sin(theta);
+    }
+
+    /**
+     * Checks that an array contains a whole quaternion at provided position.
+     *
+     * @param offset position of the quaternion.
+     * @param length length of the array.
+     * @throws IllegalArgumentException if offset is negative or there are less than {@value #N_PARAMS} values
+     *                                  after it.
+     */
+    private static void checkRange(final int offset, final int length) {
+        // length - N_PARAMS cannot overflow, unlike offset + N_PARAMS
+        if (offset < 0 || offset > length - N_PARAMS) {
+            throw new IllegalArgumentException();
         }
     }
 }
