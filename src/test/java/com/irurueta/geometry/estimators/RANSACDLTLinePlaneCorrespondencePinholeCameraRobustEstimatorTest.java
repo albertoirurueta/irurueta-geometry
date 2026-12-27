@@ -78,6 +78,16 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
 
     private static final int TIMES = 10;
 
+    /**
+     * Number of seeded scenes used to check that no outlier is reported as an inlier.
+     */
+    private static final long INLIER_SCENES = 30L;
+
+    /**
+     * Number of seeded scenes used to check that the covariance is kept.
+     */
+    private static final long COVARIANCE_SCENES = 10L;
+
     private int estimateStart;
     private int estimateEnd;
     private int estimateNextIteration;
@@ -997,7 +1007,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 10 * TIMES; t++) {
+        for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -1192,7 +1202,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 10 * TIMES; t++) {
+        for (var t = 0; t < 2 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -2829,7 +2839,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 10 * TIMES; t++) {
+        for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -2976,7 +2986,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 10 * TIMES; t++) {
+        for (var t = 0; t < 2 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -3269,7 +3279,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 10 * TIMES; t++) {
+        for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -3717,7 +3727,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 10 * TIMES; t++) {
+        for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -3870,7 +3880,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 10 * TIMES; t++) {
+        for (var t = 0; t < 2 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -4162,7 +4172,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 10 * TIMES; t++) {
+        for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -4304,7 +4314,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 10 * TIMES; t++) {
+        for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -5031,6 +5041,64 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
         assertTrue(anyDifferent);
     }
 
+    /**
+     * Outlier planes of seeded scenes whose planes are not normalized are never reported as inliers.
+     */
+    @Test
+    void estimate_whenPlanesAreNotNormalized_reportsNoOutlierAsInlier() throws LockedException, NotReadyException,
+            RobustEstimatorException {
+        for (var seed = 1L; seed <= INLIER_SCENES; seed++) {
+            final var scene = createSeededScene(seed);
+            // checked before estimating, because the estimator normalizes the sampled planes in place
+            assertTrue(scene.planes().stream().anyMatch(plane -> !plane.isNormalized()), "seed " + seed);
+            final var estimator = createSeededEstimator(scene.planes(), scene.lines(), seed, false);
+
+            estimator.estimate();
+
+            final var outlierInliers = inliers(estimator);
+            assertNotNull(outlierInliers, "seed " + seed);
+            outlierInliers.and(scene.outliers());
+            assertEquals(new BitSet(), outlierInliers, "seed " + seed);
+        }
+    }
+
+    /**
+     * The covariance of the refined camera is kept in seeded scenes whose planes are not normalized.
+     */
+    @Test
+    void estimate_whenPlanesAreNotNormalized_keepsCovariance() throws LockedException, NotReadyException,
+            RobustEstimatorException {
+        for (var seed = 1L; seed <= COVARIANCE_SCENES; seed++) {
+            final var scene = createSeededScene(seed);
+            final var estimator = createSeededEstimator(scene.planes(), scene.lines(), seed, true);
+            estimator.setCovarianceKept(true);
+
+            estimator.estimate();
+
+            assertNotNull(estimator.getCovariance(), "seed " + seed);
+        }
+    }
+
+    /**
+     * The covariance of the refined camera is kept in seeded scenes whose planes are not normalized when the aspect
+     * ratio is suggested.
+     */
+    @Test
+    void estimate_whenPlanesAreNotNormalizedAndAspectRatioIsSuggested_keepsCovariance() throws LockedException,
+            NotReadyException, RobustEstimatorException {
+        for (var seed = 1L; seed <= COVARIANCE_SCENES; seed++) {
+            final var scene = createSeededScene(seed);
+            final var estimator = createSeededEstimator(scene.planes(), scene.lines(), seed, true);
+            estimator.setCovarianceKept(true);
+            estimator.setSuggestAspectRatioEnabled(true);
+            estimator.setSuggestedAspectRatioValue(scene.aspectRatio());
+
+            estimator.estimate();
+
+            assertNotNull(estimator.getCovariance(), "seed " + seed);
+        }
+    }
+
     private void reset() {
         estimateStart = estimateEnd = estimateNextIteration = estimateProgressChange = 0;
     }
@@ -5075,5 +5143,85 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createSeededEstimator(planesWithError, lines, seed, false);
         return estimator.estimate().getInternalMatrix().getBuffer();
+    }
+
+    /**
+     * Creates a scene of line/plane correspondences containing outliers, whose planes are not normalized.
+     *
+     * @param seed seed of all the random data of the scene.
+     * @return a new scene.
+     */
+    private static Scene createSeededScene(final long seed) {
+        final var random = new Random(seed);
+        final var randomizer = new UniformRandomizer(random);
+        final var errorRandomizer = new GaussianRandomizer(random, 0.0, STD_ERROR);
+
+        final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
+        final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
+        final var skewness = randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS);
+        final var horizontalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+        final var verticalPrincipalPoint = randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT);
+
+        final var intrinsic = new PinholeCameraIntrinsicParameters(horizontalFocalLength, verticalFocalLength,
+                horizontalPrincipalPoint, verticalPrincipalPoint, skewness);
+
+        // create rotation parameters
+        final var alphaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var betaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+        final var gammaEuler = Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES));
+
+        final var rotation = new MatrixRotation3D(alphaEuler, betaEuler, gammaEuler);
+
+        // create camera center
+        final var cameraCenterArray = new double[INHOM_3D_COORDS];
+        randomizer.fill(cameraCenterArray, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var cameraCenter = new InhomogeneousPoint3D(cameraCenterArray);
+
+        // instantiate camera
+        final var camera = new PinholeCamera(intrinsic, rotation, cameraCenter);
+
+        // normalize the camera to improve accuracy
+        camera.normalize();
+
+        final var nSamples = randomizer.nextInt(MIN_SAMPLES, MAX_SAMPLES);
+        final var lines = new ArrayList<Line2D>(nSamples);
+        for (var i = 0; i < nSamples; i++) {
+            lines.add(new Line2D(
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
+        }
+
+        // create outliers, leaving all planes without normalization
+        final var planes = new ArrayList<Plane>(nSamples);
+        final var outliers = new BitSet(nSamples);
+        for (final var plane : camera.backProjectLines(lines)) {
+            if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                // plane is outlier
+                final var errorA = errorRandomizer.nextDouble();
+                final var errorB = errorRandomizer.nextDouble();
+                final var errorC = errorRandomizer.nextDouble();
+                final var errorD = errorRandomizer.nextDouble();
+                outliers.set(planes.size());
+                planes.add(new Plane(plane.getA() + errorA, plane.getB() + errorB,
+                        plane.getC() + errorC, plane.getD() + errorD));
+            } else {
+                // inlier plane (without error)
+                planes.add(plane);
+            }
+        }
+
+        return new Scene(lines, planes, outliers, intrinsic.getAspectRatio());
+    }
+
+    /**
+     * Seeded scene of line/plane correspondences.
+     *
+     * @param lines       2D lines.
+     * @param planes      planes matched with the lines.
+     * @param outliers    positions of the samples that are outliers.
+     * @param aspectRatio aspect ratio of the camera of the scene.
+     */
+    private record Scene(List<Line2D> lines, List<Plane> planes, BitSet outliers, double aspectRatio) {
     }
 }

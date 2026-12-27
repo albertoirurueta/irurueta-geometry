@@ -535,11 +535,15 @@ public abstract class LinePlaneCorrespondencePinholeCameraRobustEstimator extend
 
     /**
      * Back-projection residual/error for a single line using provided camera.
+     * The residual is one minus the absolute value of the dot product between the normalized parameters of the
+     * back-projected line and of the provided plane. Hence, it is 0 for equal planes and 1 for orthogonal ones, and the
+     * sign and norm of the parameters of the provided plane are ignored. The provided plane is not modified.
      *
      * @param pinholeCamera camera ot be checked.
      * @param line          line to be back-projected.
      * @param plane         plane to check against.
-     * @return dot product distance between back-projected line and plane.
+     * @return dot product distance between back-projected line and plane, or 1 if all the parameters of the plane are
+     * zero.
      */
     protected double singleBackprojectionResidual(
             final PinholeCamera pinholeCamera, final Line2D line, final Plane plane) {
@@ -547,10 +551,17 @@ public abstract class LinePlaneCorrespondencePinholeCameraRobustEstimator extend
         pinholeCamera.backProject(line, residualTestPlane);
         residualTestPlane.normalize();
 
-        final var dotProduct = Math.abs(plane.getA() * residualTestPlane.getA()
-                + plane.getB() * residualTestPlane.getB() + plane.getC() * residualTestPlane.getC()
-                + plane.getD() * residualTestPlane.getD());
-        return 1.0 - dotProduct;
+        final var a = plane.getA();
+        final var b = plane.getB();
+        final var c = plane.getC();
+        final var d = plane.getD();
+
+        // the norm of the plane is removed here (instead of calling Plane#normalize) so that the provided instance is
+        // never modified
+        final var norm = Math.sqrt(a * a + b * b + c * c + d * d);
+        final var dotProduct = Math.abs(a * residualTestPlane.getA() + b * residualTestPlane.getB()
+                + c * residualTestPlane.getC() + d * residualTestPlane.getD());
+        return norm > 0.0 ? 1.0 - dotProduct / norm : 1.0;
     }
 
     /**
