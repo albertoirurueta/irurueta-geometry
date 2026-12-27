@@ -47,6 +47,11 @@ import java.util.List;
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-torr-zisserman-mlesac">bib-torr-zisserman-mlesac</a>
  * and
  * <a href="https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-chum-matas-prosac">bib-chum-matas-prosac</a>).
+ * <p>
+ * By default, the side of the camera where 3D points lie is checked (cheirality check): correspondences whose
+ * 3D point is behind a candidate camera are never its inliers, and candidates having more than half of all the
+ * 3D points behind are discarded. This check must be disabled with {@link #setCheiralityChecked(boolean)} when
+ * the y axis of the images points up.
  */
 @SuppressWarnings("DuplicatedCode")
 public abstract class EPnPPointCorrespondencePinholeCameraRobustEstimator
@@ -1153,6 +1158,11 @@ public abstract class EPnPPointCorrespondencePinholeCameraRobustEstimator
         protected final List<Point2D> subset2D = new ArrayList<>();
 
         /**
+         * Tells which 3D points are behind the camera being evaluated.
+         */
+        private final CameraSideChecker sideChecker = new CameraSideChecker();
+
+        /**
          * Non robust estimator used to estimate solutions for subsets of samples.
          */
         private final EPnPPointCorrespondencePinholeCameraEstimator nonRobustEstimator;
@@ -1198,7 +1208,9 @@ public abstract class EPnPPointCorrespondencePinholeCameraRobustEstimator
                 nonRobustEstimator.setLists(subset3D, subset2D);
 
                 final var cam = nonRobustEstimator.estimate();
-                solutions.add(cam);
+                if (isValidSolution(cam, sideChecker)) {
+                    solutions.add(cam);
+                }
             } catch (final GeometryEstimatorException | RuntimeException ignore) {
                 // if points configuration is degenerate, no solution is added
             }
@@ -1206,15 +1218,7 @@ public abstract class EPnPPointCorrespondencePinholeCameraRobustEstimator
 
         @Override
         public double computeResidual(final PinholeCamera currentEstimation, int i) {
-            // pick i-th points
-            final var point3D = points3D.get(i);
-            final var point2D = points2D.get(i);
-
-            // project point3D into test point
-            currentEstimation.project(point3D, testPoint);
-
-            // compare test point and 2D point
-            return testPoint.distanceTo(point2D);
+            return reprojectionResidual(currentEstimation, i, testPoint, sideChecker);
         }
 
         @Override

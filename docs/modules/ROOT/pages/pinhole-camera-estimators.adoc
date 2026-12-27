@@ -520,7 +520,7 @@ inlier only if the reprojection error is below the threshold *and* the point is 
 |Family |Residual of the correspondence stem:[i] for a candidate stem:[\mathbf{P}]
 
 |DLT, EPnP, UPnP (points)
-|`currentEstimation.project(point3D, testPoint)` and `testPoint.distanceTo(point2D)`: the Euclidean *reprojection error in pixels*. Default threshold `DEFAULT_THRESHOLD = 1.0` (LMedS: `DEFAULT_STOP_THRESHOLD = 1.0`). The code does not check cheirality (the thesis' Algorithm 2.1 does); `PinholeCamera.isPointInFrontOfCamera` is available to the caller.
+|`currentEstimation.project(point3D, testPoint)` and `testPoint.distanceTo(point2D)`: the Euclidean *reprojection error in pixels*. Default threshold `DEFAULT_THRESHOLD = 1.0` (LMedS: `DEFAULT_STOP_THRESHOLD = 1.0`). By default the residual is infinite when the 3D point is behind the candidate camera (see <<robust-cheirality>>).
 
 |DLT line/plane
 |`singleBackprojectionResidual`: back-project the line to a plane, normalize both planes and take stem:[1-\lvert\hat{\boldsymbol{\pi}}_{\text{obs}}\cdot\hat{\boldsymbol{\pi}}_{\text{bp}}\rvert]. The residual is 0 for identical planes (the sign is ignored) and 1 for orthogonal ones. `DEFAULT_THRESHOLD = 1e-6`.
@@ -533,6 +533,32 @@ stem:[\sum_id(\mathbf{x}_i,\mathbf{P}\mathbf{X}_i)^2] with Levenberg-Marquardt a
 difference is small: their own calibration example (Table 7.1, p.182, 197 points) shows a residual difference of about a
 thousandth of a pixel ("insignificant"). Scoring by the geometric residual means RANSAC picks the same consensus
 set that a refined fit would pick.
+
+[#robust-cheirality]
+*Cheirality check.* A projection does not tell whether a point is in front of the camera or behind it
+(xref:pinhole-camera.adoc#cheirality[]), so the reprojection error alone can favor a camera that has every point behind
+it. The robust point estimators (DLT, EPnP and UPnP, with any of the five robust methods) therefore check on which side
+of each candidate the 3D points lie:
+
+* A correspondence whose 3D point is behind the candidate has an infinite residual, so it is never one of its inliers.
+  This is the condition of the thesis' Algorithm 2.1.
+* A candidate with more than half of all the 3D points behind it, outliers included, is discarded.
+
+The second rule is needed because of MSAC, whose score is the median of the residuals truncated at the threshold
+(xref:estimators.adoc#msac[]). The score saturates at the threshold when more than half of the residuals reach it: if
+every candidate saturates, all of them tie and the first one is kept, whichever side of it the points are on. Infinite
+residuals are truncated like any other large residual, so the first rule alone does not prevent this.
+
+3D points at infinity (stem:[W=0]) have no side and are always accepted. The check does not apply to
+`DLTLinePlaneCorrespondencePinholeCameraRobustEstimator` nor to the non-robust estimators, where
+`PinholeCamera.isPointInFrontOfCamera` is available to the caller.
+
+The check is enabled by default (`DEFAULT_CHEIRALITY_CHECKED`), is read with `isCheiralityChecked()` and is changed with
+`setCheiralityChecked(boolean)`, which throws `LockedException` while an estimation is running.
+
+WARNING: Disable the check with `setCheiralityChecked(false)` when the y axis of the images points up. The correct
+camera of such images (with positive focal lengths and a proper rotation) has all the 3D points behind it, so with the
+check enabled the estimator rejects it and can return a wrong pose without throwing any exception.
 
 *Refinement in the robust estimators.* `PinholeCameraRobustEstimator` has `isResultRefined()` (default `true`),
 `isFastRefinementUsed()` (default `false`) and `isCovarianceKept()` (default `false`). After the consensus is found,

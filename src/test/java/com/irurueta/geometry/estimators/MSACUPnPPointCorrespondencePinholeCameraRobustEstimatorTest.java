@@ -950,10 +950,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
 
         final var points3D = new ArrayList<Point3D>(SEEDED_SAMPLES);
         for (var i = 0; i < SEEDED_SAMPLES; i++) {
-            final var point3D = new InhomogeneousPoint3D(
+            final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                     randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                    randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
             // samples are normalized, because refiners normalize them in place, so that all estimations of the test
             // use the very same data
             point3D.normalize();
@@ -1056,10 +1056,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                final var point3D = new InhomogeneousPoint3D(
+                final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
                 points3D.add(point3D);
             }
 
@@ -1254,10 +1254,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                final var point3D = new InhomogeneousPoint3D(
+                final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
                 points3D.add(point3D);
             }
 
@@ -1455,10 +1455,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                final var point3D = new InhomogeneousPoint3D(
+                final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
                 points3D.add(point3D);
             }
 
@@ -1654,10 +1654,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                final var point3D = new InhomogeneousPoint3D(
+                final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
                 points3D.add(point3D);
             }
 
@@ -1802,10 +1802,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                final var point3D = new InhomogeneousPoint3D(
+                final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
                 points3D.add(point3D);
             }
 
@@ -1960,10 +1960,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                final var point3D = new InhomogeneousPoint3D(
+                final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
                 points3D.add(point3D);
             }
 
@@ -2118,10 +2118,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                final var point3D = new InhomogeneousPoint3D(
+                final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
                 points3D.add(point3D);
             }
 
@@ -2258,10 +2258,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                final var point3D = new InhomogeneousPoint3D(
+                final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
                 points3D.add(point3D);
             }
 
@@ -2408,10 +2408,10 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             final var nPoints = randomizer.nextInt(MIN_POINTS, MAX_POINTS);
             final var points3D = new ArrayList<Point3D>(nPoints);
             for (var i = 0; i < nPoints; i++) {
-                final var point3D = new InhomogeneousPoint3D(
+                final var point3D = inFrontOf(camera, cameraCenter, new InhomogeneousPoint3D(
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
                         randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
-                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
                 points3D.add(point3D);
             }
 
@@ -2592,5 +2592,22 @@ class MSACUPnPPointCorrespondencePinholeCameraRobustEstimatorTest implements Pin
             throws LockedException, NotReadyException, RobustEstimatorException {
         final var estimator = createSeededEstimator(intrinsic, points3D, points2DWithError, seed, false);
         return estimator.estimate().getInternalMatrix().getBuffer();
+    }
+
+    // Returns the point if it is in front of the camera, otherwise its reflection through the camera center, which is
+    // in front and has the same projection.
+    private static Point3D inFrontOf(final PinholeCamera camera, final Point3D cameraCenter, final Point3D point)
+            throws CameraException {
+        // a copy is checked, because the check normalizes the point it receives (the camera is already normalized)
+        final var pointCopy = new HomogeneousPoint3D(
+                point.getHomX(), point.getHomY(), point.getHomZ(), point.getHomW());
+        if (camera.isPointInFrontOfCamera(pointCopy)) {
+            return point;
+        }
+
+        return new InhomogeneousPoint3D(
+                2.0 * cameraCenter.getInhomX() - point.getInhomX(),
+                2.0 * cameraCenter.getInhomY() - point.getInhomY(),
+                2.0 * cameraCenter.getInhomZ() - point.getInhomZ());
     }
 }

@@ -6,6 +6,13 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* 🐛 *Behaviour change*: the robust EPnP, UPnP and DLT point correspondence camera estimators could return a camera
+  with all points behind it. They now check by default on which side of the camera the 3D points lie: a point behind a
+  candidate camera is never an inlier, and candidates with more than half of the points behind them are discarded.
+  *If the y axis of your images points up*, call `setCheiralityChecked(false)`: the correct camera of such images has
+  all points behind it, and with the check enabled a wrong pose can be returned without any error. See
+  xref:pinhole-camera-estimators.adoc#robust-cheirality[Cheirality check]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/166[#166]).
 * ♻️ Linear `KeyframeTrack`s interpolate rotations with `SlerpKeyframeInterpolator` of irurueta-numerical, together
   with the other components in one evaluation. Results only differ by rounding. See xref:interpolation.adoc#modes[]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/164[#164]).

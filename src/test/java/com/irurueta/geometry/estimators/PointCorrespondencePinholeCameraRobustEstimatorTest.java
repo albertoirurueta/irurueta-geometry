@@ -33,6 +33,7 @@ class PointCorrespondencePinholeCameraRobustEstimatorTest {
         assertTrue(PointCorrespondencePinholeCameraRobustEstimator.DEFAULT_NORMALIZE_SUBSET_POINT_CORRESPONDENCES);
         assertEquals(RobustEstimatorMethod.PROMEDS,
                 PointCorrespondencePinholeCameraRobustEstimator.DEFAULT_ROBUST_METHOD);
+        assertTrue(PointCorrespondencePinholeCameraRobustEstimator.DEFAULT_CHEIRALITY_CHECKED);
     }
 
     @Test
