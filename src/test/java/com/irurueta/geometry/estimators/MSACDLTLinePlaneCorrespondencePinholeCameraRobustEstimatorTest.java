@@ -76,7 +76,7 @@ class MSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implements 
 
     private static final int SEEDED_SAMPLES = 300;
 
-    private static final double INLIER_NOISE = 1e-6;
+    private static final double INLIER_NOISE = 1e-7;
 
     private static final int NUM_OTHER_SEEDS = 5;
 
