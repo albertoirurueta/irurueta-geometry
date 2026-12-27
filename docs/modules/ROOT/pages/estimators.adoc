@@ -134,9 +134,10 @@ within a distance threshold, keep the largest *consensus set*.
 ++++
 
 and keeps the first candidate reaching the maximum (ties do not replace the incumbent, since the comparison is
-strict). A candidate must have at least one inlier to be accepted. Unlike MSAC, PROSAC and LMedS,
-`RANSACRobustEstimator` does not take the absolute value of the residual returned by the listener, so a negative
-residual would always be an inlier; the residuals of the geometry wrappers are distances, which are never negative.
+strict). A candidate must have at least one inlier to be accepted. Like MSAC, PROSAC, LMedS
+and PROMedS, `RANSACRobustEstimator` takes the absolute value of the residual returned by the listener, so the sign of
+a residual is ignored (before `irurueta-numerical` 1.9.0 it compared the raw residual, and a negative one was always an
+inlier); the residuals of the geometry wrappers are distances, which are not meant to be negative.
 The threshold stem:[t] must be positive
 (`setThreshold` of the geometry wrappers throws `IllegalArgumentException` otherwise).
 
