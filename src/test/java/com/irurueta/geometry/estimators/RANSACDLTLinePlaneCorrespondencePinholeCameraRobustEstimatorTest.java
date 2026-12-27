@@ -58,13 +58,17 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     private static final int MIN_SAMPLES = 500;
     private static final int MAX_SAMPLES = 1000;
 
-    private static final double THRESHOLD = 1e-5;
+    /**
+     * The residual is {@code 1 - |cos(angle)|}, quadratic in the angle, so a loose threshold accepts a camera
+     * estimated from an outlier, or a slightly inaccurate one whose focal length is off by more than 1 (#167).
+     */
+    private static final double THRESHOLD = 1e-12;
 
     private static final long DATA_SEED = 98765L;
 
     private static final int SEEDED_SAMPLES = 300;
 
-    private static final double INLIER_NOISE = THRESHOLD / 10.0;
+    private static final double INLIER_NOISE = 1e-6;
 
     private static final int NUM_OTHER_SEEDS = 5;
 
@@ -993,7 +997,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -1188,7 +1192,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             RobustEstimatorException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 2 * TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -2825,7 +2829,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -2972,7 +2976,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 2 * TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -3265,7 +3269,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -3713,7 +3717,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -3866,7 +3870,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < 2 * TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -4158,7 +4162,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
@@ -4300,7 +4304,7 @@ class RANSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
             NotReadyException, CameraException, NotAvailableException {
         var numCovariances = 0;
         var numValid = 0;
-        for (var t = 0; t < TIMES; t++) {
+        for (var t = 0; t < 10 * TIMES; t++) {
             final var randomizer = new UniformRandomizer();
             final var horizontalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);
             final var verticalFocalLength = randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH);

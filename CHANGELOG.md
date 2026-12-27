@@ -189,6 +189,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Fixed flaky tests of the robust DLT line/plane camera estimators. The residual `1 - |cos(angle)|` grows with the
+  square of the angle, so the threshold of the tests (`1e-5`) accepted a camera estimated from an outlier (about 4 of
+  every 100,000 random scenes with LMedS) or a slightly inaccurate one. The test classes of the five robust methods now
+  use `1e-12`, and a seeded regression test was added. The RANSAC tests that need a covariance now try up to 100 scenes,
+  as their siblings already did, because the covariance cannot be estimated in about half of them. The library code does
+  not change ([#167](https://github.com/albertoirurueta/irurueta-geometry/issues/167)).
 - The robust EPnP, UPnP and DLT point correspondence camera estimators (RANSAC, LMedS, MSAC, PROSAC and PROMedS) could
   return a camera with all the 3D points behind it. They now check by default on which side of each candidate camera the
   points lie: a correspondence whose point is behind it is never an inlier, and a candidate with more than half of all

@@ -58,13 +58,17 @@ class PROSACDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implement
     private static final int MIN_SAMPLES = 500;
     private static final int MAX_SAMPLES = 1000;
 
-    private static final double THRESHOLD = 1e-5;
+    /**
+     * The residual is {@code 1 - |cos(angle)|}, quadratic in the angle, so a loose threshold accepts a camera
+     * estimated from an outlier, or a slightly inaccurate one whose focal length is off by more than 1 (#167).
+     */
+    private static final double THRESHOLD = 1e-12;
 
     private static final long DATA_SEED = 98765L;
 
     private static final int SEEDED_SAMPLES = 300;
 
-    private static final double INLIER_NOISE = THRESHOLD / 10.0;
+    private static final double INLIER_NOISE = 1e-6;
 
     private static final int NUM_OTHER_SEEDS = 5;
 
