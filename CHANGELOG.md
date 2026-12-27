@@ -197,7 +197,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The residual of the robust DLT line/plane camera estimators (RANSAC, LMedS, MSAC, PROSAC and PROMedS) depended on the
   norm of the input plane. With planes that were not normalized, RANSAC counted outliers as inliers, so it could return a
   wrong camera or no covariance (this was why the covariance could not be estimated in about half of the scenes of its
-  tests). The residual now ignores the norm of the plane, which is not modified
+  tests). The residual now ignores the norm of the plane and no longer depends on whether it was normalized. In addition,
+  `RANSACRobustEstimator` of `irurueta-numerical` 1.9.0-SNAPSHOT now ignores the sign of residuals, as the other robust
+  methods do ([irurueta-numerical#84](https://github.com/albertoirurueta/irurueta-numerical/issues/84))
   ([#172](https://github.com/albertoirurueta/irurueta-geometry/issues/172)).
 - The robust EPnP, UPnP and DLT point correspondence camera estimators (RANSAC, LMedS, MSAC, PROSAC and PROMedS) could
   return a camera with all the 3D points behind it. They now check by default on which side of each candidate camera the
