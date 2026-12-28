@@ -112,7 +112,7 @@ class LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implements
 
     @Test
     void constants_whenDefined_haveExpectedValues() {
-        assertEquals(1.0, LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_STOP_THRESHOLD,
+        assertEquals(1e-9, LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_STOP_THRESHOLD,
                 0.0);
         assertEquals(0.0, LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.MIN_STOP_THRESHOLD,
                 0.0);
@@ -745,7 +745,7 @@ class LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implements
             RobustEstimatorException, CameraException, NotAvailableException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
-            if (checkEstimateNotRefined(new Random(), null)) {
+            if (checkEstimateNotRefined(new Random(), null, STOP_THRESHOLD)) {
                 numValid++;
                 break;
             }
@@ -762,7 +762,20 @@ class LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implements
     void estimate_whenSubsetWithOutlierHasSmallMedianResidual_returnsEstimatedPinholeCamera()
             throws IllegalArgumentException, LockedException, NotReadyException, RobustEstimatorException,
             CameraException, NotAvailableException {
-        assertTrue(checkEstimateNotRefined(new Random(OUTLIER_SUBSET_SEED), OUTLIER_SUBSET_SEED));
+        assertTrue(checkEstimateNotRefined(new Random(OUTLIER_SUBSET_SEED), OUTLIER_SUBSET_SEED, STOP_THRESHOLD));
+    }
+
+    /**
+     * Seeded scenes with outliers estimated with the default stop threshold and without refinement: the estimated
+     * camera must be the right one in all of them.
+     */
+    @Test
+    void estimate_whenDefaultStopThresholdAndOutliers_returnsEstimatedPinholeCamera()
+            throws IllegalArgumentException, LockedException, NotReadyException, RobustEstimatorException,
+            CameraException, NotAvailableException {
+        for (var seed = 1L; seed <= TIMES; seed++) {
+            assertTrue(checkEstimateNotRefined(new Random(seed), seed, null), "seed " + seed);
+        }
     }
 
     @Test
@@ -4806,8 +4819,15 @@ class LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implements
         return estimator.estimate().getInternalMatrix().getBuffer();
     }
 
-    /** Returns false if the Euler angles of the estimated camera are not valid and another scene must be tried. */
-    private boolean checkEstimateNotRefined(final Random random, final Long seed)
+    /**
+     * Estimates, without refinement, the camera of a random scene with outliers and checks the result.
+     *
+     * @param random        generator of the scene.
+     * @param seed          seed of the estimator, or {@code null} to use none.
+     * @param stopThreshold stop threshold of the estimator, or {@code null} to keep the default one.
+     * @return false if the Euler angles of the estimated camera are not valid and another scene must be tried.
+     */
+    private boolean checkEstimateNotRefined(final Random random, final Long seed, final Double stopThreshold)
             throws IllegalArgumentException, LockedException, NotReadyException, RobustEstimatorException,
             CameraException, NotAvailableException {
         final var randomizer = new UniformRandomizer(random);
@@ -4873,7 +4893,9 @@ class LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest implements
         final var estimator = new LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(this,
                 planesWithError, lines);
 
-        estimator.setStopThreshold(STOP_THRESHOLD);
+        if (stopThreshold != null) {
+            estimator.setStopThreshold(stopThreshold);
+        }
         estimator.setResultRefined(false);
         estimator.setCovarianceKept(false);
         estimator.setSeed(seed);

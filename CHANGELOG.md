@@ -189,6 +189,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The `DEFAULT_STOP_THRESHOLD` of the LMedS and PROMedS robust DLT line/plane camera estimators was `1.0`, but the
+  residual of a line/plane correspondence, `1 - |cos(angle)|`, is never above 1, so by default the search ended at the
+  first camera found, even if it had been estimated from outliers. **Behavior change:** the value of the constant is now
+  `1e-9` in both classes. In PROMedS the stop threshold is also the inlier threshold, so users with noisy planes (about
+  1e-4 or more in the parameters of the unit-norm planes) should set a larger stop threshold; otherwise the estimator does
+  all its iterations and reports very few inliers
+  ([#169](https://github.com/albertoirurueta/irurueta-geometry/issues/169)).
 - Fixed flaky tests of the robust DLT line/plane camera estimators. The residual `1 - |cos(angle)|` grows with the
   square of the angle, so the threshold of the tests (`1e-5`) accepted a camera estimated from an outlier (about 4 of
   every 100,000 random scenes with LMedS) or a slightly inaccurate one. The test classes of the five robust methods now

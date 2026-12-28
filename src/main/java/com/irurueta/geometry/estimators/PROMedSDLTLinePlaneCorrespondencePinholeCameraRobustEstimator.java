@@ -31,22 +31,29 @@ public class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator
         extends DLTLinePlaneCorrespondencePinholeCameraRobustEstimator {
 
     /**
-     * Default value to be used for stop threshold. Stop threshold can be used
-     * to keep the algorithm iterating in case that best estimated threshold
-     * using median of residuals is not small enough. Once a solution is found
-     * that generates a threshold below this value, the algorithm will stop.
-     * The stop threshold can be used to prevent the LMedS algorithm iterating
-     * too many times in cases where samples have a very similar accuracy.
-     * For instance, in cases where proportion of outliers is very small (close
-     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
-     * iterate for a long time trying to find the best solution when indeed
-     * there is no need to do that if a reasonable threshold has already been
-     * reached.
-     * Because of this behaviour the stop threshold can be set to a value much
-     * lower than the one typically used in RANSAC, and yet the algorithm could
-     * still produce even smaller thresholds in estimated results.
+     * Default value to be used for stop threshold. Once a solution is found
+     * whose median of residuals produces an estimated threshold below the stop
+     * threshold, the algorithm stops iterating.
+     * <p>
+     * The residual of a line/plane correspondence is {@code 1 - |cos(angle)|},
+     * where {@code angle} is the angle between the parameter vectors
+     * {@code (a, b, c, d)} of the plane obtained by back-projecting the line and
+     * of the provided plane. Hence, it ranges from 0 (equal planes) to 1
+     * (orthogonal parameter vectors) and it is about {@code angle^2 / 2} for
+     * small angles (1e-9 corresponds to about 4.5e-5 radians).
+     * <p>
+     * A stop threshold of 1 or more always accepts the first camera found, even
+     * if it has been estimated from outliers.
+     * <p>
+     * The stop threshold is also the minimum standard deviation used in the
+     * refinement of the result.
+     * <p>
+     * In this estimator the stop threshold is the inlier threshold too. Hence,
+     * with noisy data (about 1e-4 or more in the parameters of the unit-norm
+     * planes) the default value makes the estimator do all its iterations and
+     * report very few inliers, and a larger value should be set.
      */
-    public static final double DEFAULT_STOP_THRESHOLD = 1.0;
+    public static final double DEFAULT_STOP_THRESHOLD = 1e-9;
 
     /**
      * Minimum allowed stop threshold value.
@@ -54,20 +61,9 @@ public class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator
     public static final double MIN_STOP_THRESHOLD = 0.0;
 
     /**
-     * Threshold to be used to keep the algorithm iterating in case that best
-     * estimated threshold using median of residuals is not small enough. Once
-     * a solution is found that generates a threshold below this value, the
-     * algorithm will stop.
-     * The stop threshold can be used to prevent the LMedS algorithm iterating
-     * too many times in cases where samples have a very similar accuracy.
-     * For instance, in cases where proportion of outliers is very small (close
-     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
-     * iterate for a long time trying to find the best solution when indeed
-     * there is no need to do that if a reasonable threshold has already been
-     * reached.
-     * Because of this behaviour the stop threshold can be set to a value much
-     * lower than the one typically used in RANSAC, and yet the algorithm could
-     * still produce even smaller thresholds in estimated results.
+     * Threshold to stop the algorithm once the estimated threshold is below it.
+     * It is also the inlier threshold.
+     * See {@link #DEFAULT_STOP_THRESHOLD} for its units and effects.
      */
     private double stopThreshold;
 
@@ -231,21 +227,9 @@ public class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator
     }
 
     /**
-     * Returns threshold to be used to keep the algorithm iterating in case that
-     * best estimated threshold using median of residuals is not small enough.
-     * Once a solution is found that generates a threshold below this value, the
-     * algorithm will stop.
-     * As in LMedS, the stop threshold can be used to prevent the PROMedS
-     * algorithm iterating too many times in cases where samples have a very
-     * similar accuracy.
-     * For instance, in cases where proportion of outliers is very small (close
-     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
-     * iterate for a long time trying to find the best solution when indeed
-     * there is no need to do that if a reasonable threshold has already been
-     * reached.
-     * Because of this behaviour the stop threshold can be set to a value much
-     * lower than the one typically used in RANSAC, and yet the algorithm could
-     * still produce even smaller thresholds in estimated results.
+     * Returns threshold to stop the algorithm once the estimated threshold is
+     * below it. It is also the inlier threshold.
+     * See {@link #DEFAULT_STOP_THRESHOLD} for its units and effects.
      *
      * @return stop threshold to stop the algorithm prematurely when a certain
      * accuracy has been reached.
@@ -255,21 +239,9 @@ public class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator
     }
 
     /**
-     * Sets threshold to be used to keep the algorithm iterating in case that
-     * best estimated threshold using median of residuals is not small enough.
-     * Once a solution is found that generates a threshold below this value, the
-     * algorithm will stop.
-     * As in LMedS, the stop threshold can be used to prevent the PROMedS
-     * algorithm iterating too many times in cases where samples have a very
-     * similar accuracy.
-     * For instance, in cases where proportion of outliers is very small (close
-     * to 0%), and samples are very accurate (i.e. 1e-6), the algorithm would
-     * iterate for a long time trying to find the best solution when indeed
-     * there is no need to do that if a reasonable threshold has already been
-     * reached.
-     * Because of this behaviour the stop threshold can be set to a value much
-     * lower than the one typically used in RANSAC, and yet the algorithm could
-     * still produce even smaller thresholds in estimated results.
+     * Sets threshold to stop the algorithm once the estimated threshold is
+     * below it. It is also the inlier threshold.
+     * See {@link #DEFAULT_STOP_THRESHOLD} for its units and effects.
      *
      * @param stopThreshold stop threshold to stop the algorithm prematurely
      *                      when a certain accuracy has been reached.
