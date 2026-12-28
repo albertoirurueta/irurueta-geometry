@@ -17,7 +17,6 @@ package com.irurueta.geometry;
 
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.Utils;
-import com.irurueta.algebra.WrongSizeException;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -111,7 +110,8 @@ public final class DistanceUncertainty3D implements Serializable {
      * @throws IllegalArgumentException  if any argument is {@code null}, if a point has coordinates that are not
      *                                   finite (e.g. it is at infinity), if a covariance is not a 3x3 finite and
      *                                   symmetric matrix, or if the resulting variance is negative beyond rounding
-     *                                   error (a covariance is not positive semi-definite).
+     *                                   error (a covariance is not positive semi-definite), or if the result is
+     *                                   not finite because the provided values are too large.
      * @throws CoincidentPointsException if both points coincide.
      */
     public static DistanceUncertainty3D between(
@@ -125,11 +125,10 @@ public final class DistanceUncertainty3D implements Serializable {
         final var gradient1 = block(gradient, 0);
         final var gradient2 = block(gradient, 1);
 
-        final var variance = product(gradient1, covariance1, gradient1)
-                + product(gradient2, covariance2, gradient2);
-        final var magnitude = magnitude(gradient1, covariance1, gradient1)
-                + magnitude(gradient2, covariance2, gradient2);
-        return create(distance, variance, magnitude);
+        final var sums = new double[2];
+        addProduct(gradient1, covariance1, gradient1, 1.0, sums);
+        addProduct(gradient2, covariance2, gradient2, 1.0, sums);
+        return create(distance, sums);
     }
 
     /**
@@ -150,7 +149,8 @@ public final class DistanceUncertainty3D implements Serializable {
      *                                   finite (e.g. it is at infinity), if a covariance is not a 3x3 finite and
      *                                   symmetric matrix, if the cross-covariance is not a 3x3 finite matrix, or if
      *                                   the resulting variance is negative beyond rounding error (the joint covariance
-     *                                   is not positive semi-definite).
+     *                                   is not positive semi-definite), or if the result is
+     *                                   not finite because the provided values are too large.
      * @throws CoincidentPointsException if both points coincide.
      */
     public static DistanceUncertainty3D between(
@@ -165,13 +165,11 @@ public final class DistanceUncertainty3D implements Serializable {
         final var gradient1 = block(gradient, 0);
         final var gradient2 = block(gradient, 1);
 
-        final var variance = product(gradient1, covariance1, gradient1)
-                + product(gradient2, covariance2, gradient2)
-                + 2.0 * product(gradient1, crossCovariance, gradient2);
-        final var magnitude = magnitude(gradient1, covariance1, gradient1)
-                + magnitude(gradient2, covariance2, gradient2)
-                + 2.0 * magnitude(gradient1, crossCovariance, gradient2);
-        return create(distance, variance, magnitude);
+        final var sums = new double[2];
+        addProduct(gradient1, covariance1, gradient1, 1.0, sums);
+        addProduct(gradient2, covariance2, gradient2, 1.0, sums);
+        addProduct(gradient1, crossCovariance, gradient2, 2.0, sums);
+        return create(distance, sums);
     }
 
     /**
@@ -189,7 +187,8 @@ public final class DistanceUncertainty3D implements Serializable {
      *                                   points, if a point has coordinates that are not finite (e.g. it is at
      *                                   infinity), if a covariance is not a 3x3 finite and symmetric matrix, or if
      *                                   the resulting variance is negative beyond rounding error (a covariance is not
-     *                                   positive semi-definite).
+     *                                   positive semi-definite), or if the result is
+     *                                   not finite because the provided values are too large.
      * @throws CoincidentPointsException if two consecutive points coincide.
      */
     public static DistanceUncertainty3D alongPath(
@@ -203,16 +202,14 @@ public final class DistanceUncertainty3D implements Serializable {
         final var gradient = new double[points.size() * COORDINATES];
         final var distance = computeGradient(points, gradient);
 
-        var variance = 0.0;
-        var magnitude = 0.0;
+        final var sums = new double[2];
         var i = 0;
         for (final var covariance : covariances) {
             final var pointGradient = block(gradient, i);
-            variance += product(pointGradient, covariance, pointGradient);
-            magnitude += magnitude(pointGradient, covariance, pointGradient);
+            addProduct(pointGradient, covariance, pointGradient, 1.0, sums);
             i++;
         }
-        return create(distance, variance, magnitude);
+        return create(distance, sums);
     }
 
     /**
@@ -229,7 +226,8 @@ public final class DistanceUncertainty3D implements Serializable {
      *                                   than 2 points, if a point has coordinates that are not finite (e.g. it is at
      *                                   infinity), if the joint covariance is not a 3Nx3N finite and symmetric
      *                                   matrix, or if the resulting variance is negative beyond rounding error (the
-     *                                   joint covariance is not positive semi-definite).
+     *                                   joint covariance is not positive semi-definite), or if the result is
+     *                                   not finite because the provided values are too large.
      * @throws CoincidentPointsException if two consecutive points coincide.
      */
     public static DistanceUncertainty3D alongPath(
@@ -240,12 +238,16 @@ public final class DistanceUncertainty3D implements Serializable {
         final var gradient = new double[points.size() * COORDINATES];
         final var distance = computeGradient(points, gradient);
 
-        return create(distance, product(gradient, jointCovariance, gradient),
-                magnitude(gradient, jointCovariance, gradient));
+        final var sums = new double[2];
+        addProduct(gradient, jointCovariance, gradient, 1.0, sums);
+        return create(distance, sums);
     }
 
     /**
      * Gets the distance between two points, or the length of the path.
+     * <p>
+     * It can differ from {@link Point3D#distanceTo(Point3D)} by rounding errors, because it is computed so that
+     * very close points that are not equal never have a distance of zero.
      *
      * @return distance between two points, or length of the path.
      */
@@ -384,59 +386,48 @@ public final class DistanceUncertainty3D implements Serializable {
     }
 
     /**
-     * Computes the product {@code a' M b}.
+     * Adds the product {@code factor * a' M b} to the first element of provided sums, and the sum of the absolute
+     * values of its terms {@code factor * a_i M_ij b_j}, which determines the size of its rounding error, to the
+     * second one.
+     * <p>
+     * The product is computed term by term rather than with {@link Matrix} products, because the absolute values of
+     * the terms are needed too, and both sums are obtained in a single pass without creating objects.
      *
      * @param a      left vector.
      * @param matrix matrix having as many rows as elements in {@code a} and as many columns as elements in {@code b}.
      * @param b      right vector.
-     * @return result of the product.
+     * @param factor factor of the product.
+     * @param sums   array of length 2 where the product and the sum of the absolute values of its terms are added.
      */
-    private static double product(final double[] a, final Matrix matrix, final double[] b) {
-        try {
-            return Matrix.newFromArray(a, false)
-                    .multiplyAndReturnNew(matrix)
-                    .multiplyAndReturnNew(Matrix.newFromArray(b))
-                    .getElementAtIndex(0);
-        } catch (final WrongSizeException e) {
-            // never happens, because sizes of matrices have already been checked
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /**
-     * Computes the sum of the absolute values of the products {@code a_i M_ij b_j}, which determines the size of the
-     * rounding error of {@code a' M b}.
-     *
-     * @param a      left vector.
-     * @param matrix matrix having as many rows as elements in {@code a} and as many columns as elements in {@code b}.
-     * @param b      right vector.
-     * @return sum of the absolute values of the products.
-     */
-    private static double magnitude(final double[] a, final Matrix matrix, final double[] b) {
-        var sum = 0.0;
+    private static void addProduct(
+            final double[] a, final Matrix matrix, final double[] b, final double factor, final double[] sums) {
         for (var i = 0; i < a.length; i++) {
             for (var j = 0; j < b.length; j++) {
-                sum += Math.abs(a[i] * matrix.getElementAt(i, j) * b[j]);
+                final var term = factor * a[i] * matrix.getElementAt(i, j) * b[j];
+                sums[0] += term;
+                sums[1] += Math.abs(term);
             }
         }
-        return sum;
     }
 
     /**
      * Creates the result, removing negative variances due to rounding errors.
      *
-     * @param distance  distance between two points, or length of a path.
-     * @param variance  computed variance.
-     * @param magnitude sum of the absolute values of the products added to compute the variance.
+     * @param distance distance between two points, or length of a path.
+     * @param sums     computed variance, and sum of the absolute values of the terms added to compute it.
      * @return the result.
-     * @throws IllegalArgumentException if the variance is negative beyond rounding error.
+     * @throws IllegalArgumentException if the distance or the variance is not finite, or if the variance is negative
+     *                                  beyond rounding error.
      */
-    private static DistanceUncertainty3D create(
-            final double distance, final double variance, final double magnitude) {
-        if (variance < -NEGATIVE_VARIANCE_TOLERANCE * magnitude) {
+    private static DistanceUncertainty3D create(final double distance, final double[] sums) {
+        // the sum of absolute values is not finite whenever the variance is not
+        if (!Double.isFinite(distance) || !Double.isFinite(sums[1])) {
+            throw new IllegalArgumentException("distance or variance is not finite: values are too large");
+        }
+        if (sums[0] < -NEGATIVE_VARIANCE_TOLERANCE * sums[1]) {
             throw new IllegalArgumentException(
                     "variance is negative: covariances are not positive semi-definite");
         }
-        return new DistanceUncertainty3D(distance, Math.max(variance, 0.0));
+        return new DistanceUncertainty3D(distance, Math.max(sums[0], 0.0));
     }
 }

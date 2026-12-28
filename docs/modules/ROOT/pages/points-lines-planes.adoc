@@ -630,6 +630,10 @@ coordinates that are not finite (e.g. at infinity), a number of covariances diff
 matrices with a wrong size or with elements that are not finite. Covariances must also be symmetric, up to `1e-9` times
 their largest absolute element (the cross-covariance does not need to be). They are not fully checked to be positive
 semi-definite: an invalid covariance is only rejected when the resulting variance is negative beyond rounding error.
+Finite values that are too large to give a finite distance or variance are rejected too.
+
+*Rounding.* `getDistance()` can differ from `Point3D.distanceTo` in the last digits, because it is computed so that very
+close points that are not equal never have a distance of zero.
 
 === Code example
 

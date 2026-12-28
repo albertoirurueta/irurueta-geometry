@@ -547,6 +547,42 @@ class DistanceUncertainty3DTest {
     }
 
     /**
+     * Checks that finite values that are too large to give a finite distance or variance are rejected.
+     */
+    @Test
+    void factories_whenResultIsNotFinite_throwsIllegalArgumentException() throws AlgebraException {
+        final var point1 = new InhomogeneousPoint3D(0.0, 0.0, 0.0);
+        final var point2 = new InhomogeneousPoint3D(1.0, 0.0, 0.0);
+        final var far1 = new InhomogeneousPoint3D(-1e308, 0.0, 0.0);
+        final var far2 = new InhomogeneousPoint3D(1e308, 0.0, 0.0);
+        final var near = List.of(point1, point2);
+        final var far = List.of(far1, far2);
+        final var identity = Matrix.identity(DIMS, DIMS);
+        final var joint = Matrix.identity(2 * DIMS, 2 * DIMS);
+        final var cross = new Matrix(DIMS, DIMS);
+        final var huge = identity.multiplyByScalarAndReturnNew(1.5e308);
+        final var hugeJoint = joint.multiplyByScalarAndReturnNew(1.5e308);
+
+        // distance overflows
+        assertThrows(IllegalArgumentException.class,
+                () -> DistanceUncertainty3D.between(far1, identity, far2, identity));
+        assertThrows(IllegalArgumentException.class,
+                () -> DistanceUncertainty3D.between(far1, identity, far2, identity, cross));
+        assertThrows(IllegalArgumentException.class,
+                () -> DistanceUncertainty3D.alongPath(far, List.of(identity, identity)));
+        assertThrows(IllegalArgumentException.class, () -> DistanceUncertainty3D.alongPath(far, joint));
+
+        // variance overflows
+        assertThrows(IllegalArgumentException.class,
+                () -> DistanceUncertainty3D.between(point1, huge, point2, huge));
+        assertThrows(IllegalArgumentException.class,
+                () -> DistanceUncertainty3D.between(point1, huge, point2, huge, cross));
+        assertThrows(IllegalArgumentException.class,
+                () -> DistanceUncertainty3D.alongPath(near, List.of(huge, huge)));
+        assertThrows(IllegalArgumentException.class, () -> DistanceUncertainty3D.alongPath(near, hugeJoint));
+    }
+
+    /**
      * Checks that paths having fewer than 2 points are rejected.
      */
     @Test
