@@ -17,7 +17,8 @@ file. The package `com.irurueta.geometry` has these types for this:
 |`KeyframeTrackMode` |Enum with the mode of a track: `STEP`, `LINEAR`, `HERMITE` or `BEZIER`.
 |===
 
-All of them write into an instance given by the caller. The keyframe modes are the interpolators of the
+`GeometryInterpolator` and the evaluators of a `KeyframeTrack` write into an instance given by the caller. The keyframe
+modes are the interpolators of the
 https://github.com/albertoirurueta/irurueta-numerical[irurueta-numerical] library (`com.irurueta.numerical.interpolation`).
 Symbols follow xref:notation.adoc[].
 

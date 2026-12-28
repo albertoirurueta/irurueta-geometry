@@ -753,6 +753,32 @@ class KeyframeTrackTest {
     }
 
     /**
+     * A track created from a list of values returns their components packed, one keyframe after another.
+     *
+     * @param mode mode of the track.
+     */
+    @ParameterizedTest
+    @EnumSource(KeyframeTrackMode.class)
+    void getValues_whenTrackIsCreatedFromList_returnsPackedComponents(final KeyframeTrackMode mode) {
+        final var points = new ArrayList<Point3D>();
+        final var expected = new double[KEYFRAMES * Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH];
+        for (var k = 0; k < KEYFRAMES; k++) {
+            final var offset = k * Point3D.POINT3D_INHOMOGENEOUS_COORDINATES_LENGTH;
+            expected[offset] = 1.0 + k;
+            expected[offset + 1] = 3.0 - k;
+            expected[offset + 2] = -2.0 * k;
+            points.add(new InhomogeneousPoint3D(expected[offset], expected[offset + 1], expected[offset + 2]));
+        }
+
+        final var track = track(mode, fixture("points", KeyframeType.POINT_3D, points, InhomogeneousPoint3D::new,
+                ERROR));
+
+        assertEquals(mode, track.getMode());
+        assertArrayEquals(TIMES, track.getTimes());
+        assertArrayEquals(expected, track.getValues());
+    }
+
+    /**
      * Control times given per component are returned as given, even when they are outside their segment.
      */
     @Test
