@@ -6,6 +6,11 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ New `DistanceUncertainty3D`: the distance between two uncertain 3D points, or the length of the path through an
+  ordered list of them, with its variance and standard deviation, by first-order propagation of the covariances of the
+  points, independent or correlated. Coincident consecutive points throw `CoincidentPointsException`. See
+  xref:points-lines-planes.adoc#distance-uncertainty[Distance between uncertain points]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/170[#170]).
 * ✨ The mode and keyframes of a `KeyframeTrack` can be read back: `getMode()` returns the new `KeyframeTrackMode`, and
   getters return copies of the times, values, tangents and control points, `null` in the modes without them, with the
   signs of rotations aligned. See xref:interpolation.adoc#getters[Reading the keyframes of a track]
