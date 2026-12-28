@@ -48,7 +48,11 @@ public class LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator extends
      * if it has been estimated from outliers.
      * <p>
      * The stop threshold is also the minimum standard deviation used in the
-     * refinement of the result.
+     * refinement of the result. The covariance kept after the refinement is
+     * proportional to the square of that standard deviation, so the covariance
+     * obtained with this default value can be up to 1e18 times smaller than
+     * the one obtained with a stop threshold of 1. The refined camera does not
+     * depend on it.
      */
     public static final double DEFAULT_STOP_THRESHOLD = 1e-9;
 

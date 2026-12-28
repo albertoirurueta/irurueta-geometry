@@ -9,7 +9,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 * 🐛 *Behaviour change*: the default stop threshold of the LMedS and PROMedS robust DLT line/plane camera estimators is
   now `1e-9` instead of `1.0`. The residual of a line/plane correspondence is never above 1, so the old value made the
   search end at the first camera found, even if it came from outliers. In PROMedS this value is also the inlier
-  threshold: with noisy planes, set a larger one. See xref:pinhole-camera-estimators.adoc[Pinhole camera estimators]
+  threshold: with noisy planes, set a larger one. The covariance kept after the refinement is proportional to the square
+  of the stop threshold, so with accurate planes it can be up to 1e18 times smaller than before. See
+  xref:pinhole-camera-estimators.adoc[Pinhole camera estimators]
   (https://github.com/albertoirurueta/irurueta-geometry/issues/169[#169]).
 * 🐛 The residual of the robust DLT line/plane camera estimators no longer depends on the norm of the input plane. With
   planes that were not normalized, RANSAC counted outliers as inliers, so it could return a wrong camera or no

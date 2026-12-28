@@ -46,7 +46,11 @@ public class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator
      * if it has been estimated from outliers.
      * <p>
      * The stop threshold is also the minimum standard deviation used in the
-     * refinement of the result.
+     * refinement of the result. The covariance kept after the refinement is
+     * proportional to the square of that standard deviation, so the covariance
+     * obtained with this default value can be up to 1e18 times smaller than
+     * the one obtained with a stop threshold of 1. The refined camera does not
+     * depend on it.
      * <p>
      * In this estimator the stop threshold is the inlier threshold too. Hence,
      * with noisy data (about 1e-4 or more in the parameters of the unit-norm

@@ -194,7 +194,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   first camera found, even if it had been estimated from outliers. **Behavior change:** the value of the constant is now
   `1e-9` in both classes. In PROMedS the stop threshold is also the inlier threshold, so users with noisy planes (about
   1e-4 or more in the parameters of the unit-norm planes) should set a larger stop threshold; otherwise the estimator does
-  all its iterations and reports very few inliers
+  all its iterations and reports very few inliers. The stop threshold is also the minimum standard deviation of the
+  refinement, and the covariance is proportional to its square: with accurate planes, the covariance kept with the new
+  default can be up to 1e18 times smaller than before (the refined camera does not change because of it)
   ([#169](https://github.com/albertoirurueta/irurueta-geometry/issues/169)).
 - Fixed flaky tests of the robust DLT line/plane camera estimators. The residual `1 - |cos(angle)|` grows with the
   square of the angle, so the threshold of the tests (`1e-5`) accepted a camera estimated from an outlier (about 4 of
