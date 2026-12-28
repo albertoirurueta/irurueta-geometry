@@ -530,7 +530,7 @@ class KeyframeTrackTest {
      * @param tangent value of the outgoing tangent of the scalar part.
      */
     @ParameterizedTest
-    @ValueSource(doubles = {-4.0, Double.NaN, Double.POSITIVE_INFINITY})
+    @ValueSource(doubles = {-4.0, Double.MAX_VALUE, -Double.MAX_VALUE})
     void evaluate_whenCubicRotationCannotBeNormalized_givesFirstKeyframe(final double tangent) {
         final var values = new double[]{1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0};
         final var inTangents = new double[]{0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0};
@@ -830,6 +830,51 @@ class KeyframeTrackTest {
                 List.of(new HomogeneousPoint2D(1.0, 1.0, 0.0))));
         assertInvalid(() -> KeyframeTrack.linear(KeyframeType.EUCLIDEAN_TRANSFORMATION_3D, times,
                 List.of(new EuclideanTransformation3D(new double[]{Double.NaN, 0.0, 0.0}))));
+    }
+
+    /**
+     * Vectors with a component that is not finite are rejected in every mode, both listed and packed.
+     *
+     * @param value value of the wrong component.
+     */
+    @ParameterizedTest
+    @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+    void factories_whenVectorValueIsNotFinite_throwsIllegalArgumentException(final double value) {
+        assertInvalidInEveryMode(KeyframeType.vector(2), List.of(new double[2], new double[]{0.0, value}),
+                new double[]{0.0, 0.0, 0.0, value});
+        assertInvalidInEveryMode(KeyframeType.floatVector(2),
+                List.of(new float[2], new float[]{0.0f, (float) value}), new double[]{0.0, 0.0, 0.0, value});
+    }
+
+    /**
+     * Incoming and outgoing tangents with a component that is not finite are rejected.
+     *
+     * @param value value of the wrong component.
+     */
+    @ParameterizedTest
+    @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+    void hermite_whenTangentIsNotFinite_throwsIllegalArgumentException(final double value) {
+        assertInvalidTangents(KeyframeType.vector(2), new double[]{1.0, 2.0}, value);
+        assertInvalidTangents(KeyframeType.QUATERNION,
+                components(KeyframeType.QUATERNION, new Quaternion()), value);
+        assertInvalidTangents(KeyframeType.METRIC_TRANSFORMATION_3D,
+                components(KeyframeType.METRIC_TRANSFORMATION_3D, new MetricTransformation3D(1.0)), value);
+    }
+
+    /**
+     * Times and values of control points with a component that is not finite are rejected, with shared times and with
+     * times per component.
+     *
+     * @param value value of the wrong component.
+     */
+    @ParameterizedTest
+    @ValueSource(doubles = {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+    void bezier_whenControlPointIsNotFinite_throwsIllegalArgumentException(final double value) {
+        assertInvalidControlPoints(KeyframeType.vector(2), new double[]{1.0, 2.0}, value);
+        assertInvalidControlPoints(KeyframeType.QUATERNION,
+                components(KeyframeType.QUATERNION, new Quaternion()), value);
+        assertInvalidControlPoints(KeyframeType.METRIC_TRANSFORMATION_3D,
+                components(KeyframeType.METRIC_TRANSFORMATION_3D, new MetricTransformation3D(1.0)), value);
     }
 
     /**
@@ -1537,6 +1582,116 @@ class KeyframeTrackTest {
      */
     private static void assertInvalid(final Supplier<KeyframeTrack<?>> factory) {
         assertThrows(IllegalArgumentException.class, factory::get);
+    }
+
+    /**
+     * Asserts that every factory rejects values, both listed and packed.
+     *
+     * @param type   type of the values.
+     * @param list   listed values of two keyframes.
+     * @param packed packed values of the same keyframes.
+     * @param <T>    type of the values.
+     */
+    private static <T> void assertInvalidInEveryMode(final KeyframeType<T> type, final List<T> list,
+                                                     final double[] packed) {
+        final var times = new double[]{0.0, 1.0};
+        final var tangents = new double[packed.length];
+        final var controlTimes = new double[]{0.5};
+        final var controlValues = new double[type.getNumberOfComponents()];
+
+        assertInvalid(() -> KeyframeTrack.step(type, times, list));
+        assertInvalid(() -> KeyframeTrack.step(type, times, packed));
+        assertInvalid(() -> KeyframeTrack.linear(type, times, list));
+        assertInvalid(() -> KeyframeTrack.linear(type, times, packed));
+        assertInvalid(() -> KeyframeTrack.hermite(type, times, list, tangents, tangents));
+        assertInvalid(() -> KeyframeTrack.hermite(type, times, packed, tangents, tangents));
+        assertInvalid(() -> KeyframeTrack.bezier(type, times, list, controlTimes, controlValues, controlTimes,
+                controlValues));
+        assertInvalid(() -> KeyframeTrack.bezier(type, times, packed, controlTimes, controlValues, controlTimes,
+                controlValues));
+    }
+
+    /**
+     * Asserts that a Hermite track of two equal keyframes is rejected when any component of any tangent is wrong.
+     *
+     * @param type  type of the values.
+     * @param value components of both keyframes.
+     * @param wrong value of the wrong component.
+     */
+    private static void assertInvalidTangents(final KeyframeType<?> type, final double[] value, final double wrong) {
+        final var times = new double[]{0.0, 1.0};
+        final var values = twice(value);
+        final var tangents = new double[values.length];
+
+        // the track is valid with finite tangents
+        KeyframeTrack.hermite(type, times, values, tangents, tangents);
+
+        for (var i = 0; i < tangents.length; i++) {
+            final var invalid = with(tangents, i, wrong);
+            assertInvalid(() -> KeyframeTrack.hermite(type, times, values, invalid, tangents));
+            assertInvalid(() -> KeyframeTrack.hermite(type, times, values, tangents, invalid));
+        }
+    }
+
+    /**
+     * Asserts that a B&eacute;zier track of two equal keyframes is rejected when any time or component of any control
+     * point is wrong, with shared times and with times per component.
+     *
+     * @param type  type of the values.
+     * @param value components of both keyframes, also used by the control points.
+     * @param wrong value of the wrong time or component.
+     */
+    private static void assertInvalidControlPoints(final KeyframeType<?> type, final double[] value,
+                                                   final double wrong) {
+        final var times = new double[]{0.0, 1.0};
+        final var values = twice(value);
+        for (final var numberOfTimes : new int[]{1, value.length}) {
+            final var startTimes = new double[numberOfTimes];
+            Arrays.fill(startTimes, START_CONTROL);
+            final var endTimes = new double[numberOfTimes];
+            Arrays.fill(endTimes, END_CONTROL);
+
+            // the track is valid with finite control points
+            KeyframeTrack.bezier(type, times, values, startTimes, value, endTimes, value);
+
+            for (var i = 0; i < numberOfTimes; i++) {
+                final var invalidStart = with(startTimes, i, wrong);
+                final var invalidEnd = with(endTimes, i, wrong);
+                assertInvalid(() -> KeyframeTrack.bezier(type, times, values, invalidStart, value, endTimes, value));
+                assertInvalid(() -> KeyframeTrack.bezier(type, times, values, startTimes, value, invalidEnd, value));
+            }
+            for (var i = 0; i < value.length; i++) {
+                final var invalid = with(value, i, wrong);
+                assertInvalid(() -> KeyframeTrack.bezier(type, times, values, startTimes, invalid, endTimes, value));
+                assertInvalid(() -> KeyframeTrack.bezier(type, times, values, startTimes, value, endTimes, invalid));
+            }
+        }
+    }
+
+    /**
+     * Packs the same components twice.
+     *
+     * @param value components.
+     * @return the packed components of two keyframes.
+     */
+    private static double[] twice(final double[] value) {
+        final var result = Arrays.copyOf(value, 2 * value.length);
+        System.arraycopy(value, 0, result, value.length, value.length);
+        return result;
+    }
+
+    /**
+     * Gets a copy of an array with one element replaced.
+     *
+     * @param array    array.
+     * @param position position of the element.
+     * @param value    new value of the element.
+     * @return the copy.
+     */
+    private static double[] with(final double[] array, final int position, final double value) {
+        final var result = array.clone();
+        result[position] = value;
+        return result;
     }
 
     /**

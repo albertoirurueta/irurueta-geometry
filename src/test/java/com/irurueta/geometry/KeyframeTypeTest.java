@@ -107,7 +107,7 @@ class KeyframeTypeTest {
      */
     @Test
     void read_whenVectors_storesComponents() {
-        final var vector = new double[]{1.0, Double.NaN, 3.0};
+        final var vector = new double[]{1.0, 2.0, 3.0};
         final var floatVector = new float[]{1.5f, -2.5f};
 
         assertArrayEquals(vector, read(KeyframeType.vector(3), vector));
