@@ -51,6 +51,8 @@ import java.util.List;
  * Tangents and control points are packed arrays using the component order of the {@link KeyframeType} of the track.
  * Tangents are derivatives per unit of time, as in glTF.
  * <p>
+ * The components of values, tangents and control points must be finite.
+ * <p>
  * A quaternion and its negation are the same rotation. To follow the shortest path, when a track is created a
  * keyframe whose rotation has a negative dot product with the one of the previous keyframe is negated, together with
  * its tangents and the values of its adjacent control points. Therefore tangents and control points must be given for
@@ -176,12 +178,12 @@ public final class KeyframeTrack<T> {
      * @param type        type of the values.
      * @param times       times of the keyframes, which must be finite and strictly increasing.
      * @param values      values of the keyframes.
-     * @param inTangents  incoming tangents, one per keyframe and component, per unit of time.
-     * @param outTangents outgoing tangents, one per keyframe and component, per unit of time.
+     * @param inTangents  incoming tangents, one per keyframe and component, per unit of time, which must be finite.
+     * @param outTangents outgoing tangents, one per keyframe and component, per unit of time, which must be finite.
      * @return the track.
      * @throws IllegalArgumentException if any argument or value is null, if there are no keyframes, if the number of
-     *                                  values differs from the number of times, if tangents have a wrong length, if
-     *                                  times are not valid or if any value cannot be interpolated.
+     *                                  values differs from the number of times, if tangents have a wrong length or
+     *                                  are not finite, if times are not valid or if any value cannot be interpolated.
      */
     public static <T> KeyframeTrack<T> hermite(final KeyframeType<T> type, final double[] times, final List<T> values,
                                                final double[] inTangents, final double[] outTangents) {
@@ -195,11 +197,12 @@ public final class KeyframeTrack<T> {
      * @param type        type of the values.
      * @param times       times of the keyframes, which must be finite and strictly increasing.
      * @param values      components of all the keyframes, one keyframe after another.
-     * @param inTangents  incoming tangents, one per keyframe and component, per unit of time.
-     * @param outTangents outgoing tangents, one per keyframe and component, per unit of time.
+     * @param inTangents  incoming tangents, one per keyframe and component, per unit of time, which must be finite.
+     * @param outTangents outgoing tangents, one per keyframe and component, per unit of time, which must be finite.
      * @return the track.
      * @throws IllegalArgumentException if any argument is null, if there are no keyframes, if values or tangents have
-     *                                  a wrong length, if times are not valid or if any value cannot be interpolated.
+     *                                  a wrong length, if tangents are not finite, if times are not valid or if any
+     *                                  value cannot be interpolated.
      */
     public static <T> KeyframeTrack<T> hermite(final KeyframeType<T> type, final double[] times, final double[] values,
                                                final double[] inTangents, final double[] outTangents) {
@@ -216,14 +219,16 @@ public final class KeyframeTrack<T> {
      * @param type               type of the values.
      * @param times              times of the keyframes, which must be finite and strictly increasing.
      * @param values             values of the keyframes.
-     * @param startControlTimes  times of the start control points.
-     * @param startControlValues values of the start control points, one per segment and component.
-     * @param endControlTimes    times of the end control points.
-     * @param endControlValues   values of the end control points, one per segment and component.
+     * @param startControlTimes  times of the start control points, which must be finite.
+     * @param startControlValues values of the start control points, one per segment and component,
+     *                           which must be finite.
+     * @param endControlTimes    times of the end control points, which must be finite.
+     * @param endControlValues   values of the end control points, one per segment and component, which must be finite.
      * @return the track.
      * @throws IllegalArgumentException if any argument or value is null, if there are no keyframes, if the number of
      *                                  values differs from the number of times, if control points have a wrong
-     *                                  length, if times are not valid or if any value cannot be interpolated.
+     *                                  length or are not finite, if times are not valid or if any value cannot be
+     *                                  interpolated.
      */
     public static <T> KeyframeTrack<T> bezier(
             final KeyframeType<T> type, final double[] times, final List<T> values,
@@ -243,14 +248,15 @@ public final class KeyframeTrack<T> {
      * @param type               type of the values.
      * @param times              times of the keyframes, which must be finite and strictly increasing.
      * @param values             components of all the keyframes, one keyframe after another.
-     * @param startControlTimes  times of the start control points.
-     * @param startControlValues values of the start control points, one per segment and component.
-     * @param endControlTimes    times of the end control points.
-     * @param endControlValues   values of the end control points, one per segment and component.
+     * @param startControlTimes  times of the start control points, which must be finite.
+     * @param startControlValues values of the start control points, one per segment and component,
+     *                           which must be finite.
+     * @param endControlTimes    times of the end control points, which must be finite.
+     * @param endControlValues   values of the end control points, one per segment and component, which must be finite.
      * @return the track.
      * @throws IllegalArgumentException if any argument is null, if there are no keyframes, if values or control points
-     *                                  have a wrong length, if times are not valid or if any value cannot be
-     *                                  interpolated.
+     *                                  have a wrong length, if control points are not finite, if times are not valid
+     *                                  or if any value cannot be interpolated.
      */
     public static <T> KeyframeTrack<T> bezier(
             final KeyframeType<T> type, final double[] times, final double[] values,
@@ -390,6 +396,26 @@ public final class KeyframeTrack<T> {
     }
 
     /**
+     * Copies tangents or control points, which {@link KeyframeType#check} does not cover, checking that they are
+     * finite.
+     *
+     * @param array    array to be copied.
+     * @param expected expected length, computed as a long so that it cannot overflow.
+     * @return the copy.
+     * @throws IllegalArgumentException if the array is null, has a different length or has components that are not
+     *                                  finite.
+     */
+    private static double[] copyFinite(final double[] array, final long expected) {
+        final var result = copy(array, expected);
+        for (final var value : result) {
+            if (!Double.isFinite(value)) {
+                throw new IllegalArgumentException("tangents and control points must be finite");
+            }
+        }
+        return result;
+    }
+
+    /**
      * Checks that an argument is not null.
      *
      * @param argument argument to be checked.
@@ -447,13 +473,13 @@ public final class KeyframeTrack<T> {
      * @param inTangents  incoming tangents.
      * @param outTangents outgoing tangents.
      * @return the track.
-     * @throws IllegalArgumentException if tangents are null or have a wrong length.
+     * @throws IllegalArgumentException if tangents are null, have a wrong length or are not finite.
      */
     private static <T> KeyframeTrack<T> createHermite(
             final KeyframeType<T> type, final double[] times, final double[] values, final double[] inTangents,
             final double[] outTangents) {
-        final var in = copy(inTangents, values.length);
-        final var out = copy(outTangents, values.length);
+        final var in = copyFinite(inTangents, values.length);
+        final var out = copyFinite(outTangents, values.length);
         alignSigns(type, values, in, out, null, null);
         final var interpolator = new HermiteKeyframeInterpolator(times, values, in, out,
                 type.getNumberOfComponents());
@@ -472,7 +498,7 @@ public final class KeyframeTrack<T> {
      * @param endControlTimes    times of the end control points.
      * @param endControlValues   values of the end control points.
      * @return the track.
-     * @throws IllegalArgumentException if control points are null or have a wrong length.
+     * @throws IllegalArgumentException if control points are null, have a wrong length or are not finite.
      */
     private static <T> KeyframeTrack<T> createBezier(
             final KeyframeType<T> type, final double[] times, final double[] values,
@@ -480,12 +506,12 @@ public final class KeyframeTrack<T> {
             final double[] endControlTimes, final double[] endControlValues) {
         final var segments = times.length - 1;
         final var perComponent = (long) segments * type.getNumberOfComponents();
-        final var startValues = copy(startControlValues, perComponent);
-        final var endValues = copy(endControlValues, perComponent);
+        final var startValues = copyFinite(startControlValues, perComponent);
+        final var endValues = copyFinite(endControlValues, perComponent);
         checkNotNull(startControlTimes);
-        final var startTimes = copy(startControlTimes,
+        final var startTimes = copyFinite(startControlTimes,
                 startControlTimes.length == segments ? segments : perComponent);
-        final var endTimes = copy(endControlTimes, startTimes.length);
+        final var endTimes = copyFinite(endControlTimes, startTimes.length);
 
         alignSigns(type, values, null, null, startValues, endValues);
         final var interpolator = new BezierKeyframeInterpolator(times, values, startTimes, startValues, endTimes,

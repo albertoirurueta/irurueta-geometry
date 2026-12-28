@@ -147,6 +147,8 @@ public abstract class KeyframeType<T> {
     /**
      * Gets the type of vectors stored in {@code double} arrays of a given length, whose components are interpolated
      * independently.
+     * <p>
+     * Vectors with components that are not finite are not valid as keyframes.
      *
      * @param length length of the vectors.
      * @return the type.
@@ -160,6 +162,8 @@ public abstract class KeyframeType<T> {
     /**
      * Gets the type of vectors stored in {@code float} arrays of a given length, whose components are interpolated
      * independently. Values are computed in double precision.
+     * <p>
+     * Vectors with components that are not finite are not valid as keyframes.
      *
      * @param length length of the vectors.
      * @return the type.
@@ -455,11 +459,6 @@ public abstract class KeyframeType<T> {
             System.arraycopy(values, offset, result, 0, result.length);
         }
 
-        @Override
-        void check(final double[] values, final int offset) {
-            // components of vectors are not restricted
-        }
-
         /**
          * Checks a vector.
          *
@@ -502,11 +501,6 @@ public abstract class KeyframeType<T> {
             for (var i = 0; i < result.length; i++) {
                 result[i] = (float) values[offset + i];
             }
-        }
-
-        @Override
-        void check(final double[] values, final int offset) {
-            // components of vectors are not restricted
         }
 
         /**

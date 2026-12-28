@@ -245,7 +245,9 @@ component (component stem:[c] of segment stem:[k] at position stem:[k \cdot m + 
 times are either shared by all components (one per segment) or given per component, and the start and end arrays of
 times must have the same length. A track with a single keyframe has empty control point arrays.
 
-Tangents and control points are not checked to be finite. Results obtained with non-finite ones are undefined.
+Tangents and control points (both their times and their values) must be finite, as must the keyframe values. A track
+with a `NaN` or infinite one is rejected when it is created, also if it is one that no segment uses, such as the incoming
+tangent of the first keyframe or the outgoing tangent of the last one.
 
 [#rotations-in-tracks]
 === Rotations in tracks
@@ -350,8 +352,8 @@ Invalid arguments throw `IllegalArgumentException`:
   the range of a model;
 * cameras that cannot be decomposed, have their center at infinity or have non-finite parameters;
 * for tracks: no keyframes, a number of values different from the number of times, wrong lengths of packed values,
-  tangents or control points, times that are not finite and strictly increasing, non-finite keyframe components (vector
-  types accept any value);
+  tangents or control points, times that are not finite and strictly increasing, and keyframe components (also of
+  `vector(length)` and `floatVector(length)`), tangents or control points that are not finite;
 * `evaluate`: a `NaN` time, or a result that cannot receive the value (a vector with a wrong length, or a metric
   transformation in a Euclidean track, or a distortion of another model).
 

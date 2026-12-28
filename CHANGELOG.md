@@ -158,6 +158,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `KeyframeTrack` now throws `IllegalArgumentException` when a track is created with vector values (`vector(length)` and
+  `floatVector(length)` types), tangents or control points that are not finite. **Behavior change** with respect to
+  earlier snapshots: they were accepted and gave `NaN` results when the track was evaluated (#174).
 - Linear `KeyframeTrack`s of types with a rotation now use `SlerpKeyframeInterpolator` of `irurueta-numerical`, which
   interpolates the rotation spherically and the other components linearly in one evaluation. Results only differ by
   rounding (#164).

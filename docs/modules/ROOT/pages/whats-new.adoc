@@ -6,6 +6,10 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* 🐛 *Behaviour change*: `KeyframeTrack` now throws `IllegalArgumentException` when it is created with vector values,
+  tangents or control points that are `NaN` or infinite, which gave `NaN` results when the track was evaluated. See
+  xref:interpolation.adoc#errors[Errors]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/174[#174]).
 * 🐛 *Behaviour change*: the default stop threshold of the LMedS and PROMedS robust DLT line/plane camera estimators is
   now `1e-9` instead of `1.0`. The residual of a line/plane correspondence is never above 1, so the old value made the
   search end at the first camera found, even if it came from outliers. In PROMedS this value is also the inlier
