@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added getters of the mode and keyframes of a `KeyframeTrack`: `getMode()`, which returns a value of the new
+  `KeyframeTrackMode` enum (`STEP`, `LINEAR`, `HERMITE` or `BEZIER`), `getTimes()`, `getValues()`, `getInTangents()` and
+  `getOutTangents()` (null unless the track is cubic Hermite), and `getStartControlTimes()`, `getStartControlValues()`,
+  `getEndControlTimes()` and `getEndControlValues()` (null unless the track is cubic Bezier). All of them return copies,
+  and rotations are returned with their signs aligned, as they are evaluated (#173).
 - Added `Quaternion.rotationVectorToLeftJacobian(double[], Matrix)`, which computes the 3x3 left Jacobian of the exponential
   map of SO(3) at a rotation vector, `J(d)` such that `exp(d + h) = exp(J(d) h) exp(d)` to first order in `h`. It is
   accurate for any angle, is the identity for a null vector and creates no objects (#154).

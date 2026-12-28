@@ -59,6 +59,9 @@ import java.util.List;
  * the signs of the keyframes as provided. This differs from glTF, which interpolates the components as given, only in
  * cubic tracks having such consecutive keyframes.
  * <p>
+ * The mode and the keyframes of a track can be obtained with its getters, which return copies. A track created with
+ * the arrays returned by them, and having the same type and mode, gives the same values.
+ * <p>
  * All keyframes are copied when a track is created, hence later changes to the provided values, lists or arrays have
  * no effect. Instances are immutable and can be shared by any number of threads. To evaluate a track, each thread
  * must use its own evaluator, obtained from {@link #createEvaluator()}.
@@ -78,6 +81,11 @@ public final class KeyframeTrack<T> {
     private final KeyframeType<T> type;
 
     /**
+     * Mode of the track.
+     */
+    private final KeyframeTrackMode mode;
+
+    /**
      * Times of the keyframes.
      */
     private final double[] times;
@@ -93,19 +101,68 @@ public final class KeyframeTrack<T> {
     private final KeyframeInterpolator interpolator;
 
     /**
+     * Incoming tangents, with their rotation signs aligned. Null unless the track is cubic Hermite.
+     */
+    private final double[] inTangents;
+
+    /**
+     * Outgoing tangents, with their rotation signs aligned. Null unless the track is cubic Hermite.
+     */
+    private final double[] outTangents;
+
+    /**
+     * Times of the start control points. Null unless the track is cubic B&eacute;zier.
+     */
+    private final double[] startControlTimes;
+
+    /**
+     * Values of the start control points, with their rotation signs aligned. Null unless the track is cubic
+     * B&eacute;zier.
+     */
+    private final double[] startControlValues;
+
+    /**
+     * Times of the end control points. Null unless the track is cubic B&eacute;zier.
+     */
+    private final double[] endControlTimes;
+
+    /**
+     * Values of the end control points, with their rotation signs aligned. Null unless the track is cubic
+     * B&eacute;zier.
+     */
+    private final double[] endControlValues;
+
+    /**
      * Creates a track.
      *
-     * @param type         type of the values.
-     * @param times        times of the keyframes, owned by this instance.
-     * @param values       components of the keyframes, owned by this instance.
-     * @param interpolator interpolator of the components.
+     * @param type               type of the values.
+     * @param mode               mode of the track.
+     * @param times              times of the keyframes, owned by this instance.
+     * @param values             components of the keyframes, owned by this instance.
+     * @param interpolator       interpolator of the components.
+     * @param inTangents         incoming tangents, owned by this instance, or null.
+     * @param outTangents        outgoing tangents, owned by this instance, or null.
+     * @param startControlTimes  times of the start control points, owned by this instance, or null.
+     * @param startControlValues values of the start control points, owned by this instance, or null.
+     * @param endControlTimes    times of the end control points, owned by this instance, or null.
+     * @param endControlValues   values of the end control points, owned by this instance, or null.
      */
-    private KeyframeTrack(final KeyframeType<T> type, final double[] times, final double[] values,
-                          final KeyframeInterpolator interpolator) {
+    private KeyframeTrack(
+            final KeyframeType<T> type, final KeyframeTrackMode mode, final double[] times, final double[] values,
+            final KeyframeInterpolator interpolator, final double[] inTangents, final double[] outTangents,
+            final double[] startControlTimes, final double[] startControlValues,
+            final double[] endControlTimes, final double[] endControlValues) {
         this.type = type;
+        this.mode = mode;
         this.times = times;
         this.values = values;
         this.interpolator = interpolator;
+        this.inTangents = inTangents;
+        this.outTangents = outTangents;
+        this.startControlTimes = startControlTimes;
+        this.startControlValues = startControlValues;
+        this.endControlTimes = endControlTimes;
+        this.endControlValues = endControlValues;
     }
 
     /**
@@ -303,6 +360,125 @@ public final class KeyframeTrack<T> {
     }
 
     /**
+     * Gets the mode of the track.
+     *
+     * @return the mode.
+     */
+    public KeyframeTrackMode getMode() {
+        return mode;
+    }
+
+    /**
+     * Gets a copy of the times of the keyframes.
+     * <p>
+     * The array has one time per keyframe, in increasing order.
+     *
+     * @return a copy of the times.
+     */
+    public double[] getTimes() {
+        return times.clone();
+    }
+
+    /**
+     * Gets a copy of the components of the keyframes.
+     * <p>
+     * The array has one value per keyframe and component, one keyframe after another, using the component
+     * order of the {@link KeyframeType} of the track.
+     * Rotations are returned with their signs aligned, that is, as they are evaluated and not necessarily as they
+     * were given.
+     * Quaternions are not normalized.
+     *
+     * @return a copy of the values.
+     */
+    public double[] getValues() {
+        return values.clone();
+    }
+
+    /**
+     * Gets a copy of the incoming tangents, per unit of time.
+     * <p>
+     * The array has one tangent per keyframe and component, one keyframe after another, using the component
+     * order of the {@link KeyframeType} of the track.
+     * Rotations are returned with their signs aligned, that is, as they are evaluated and not necessarily as they
+     * were given.
+     *
+     * @return a copy of the incoming tangents, or null if the track is not cubic Hermite.
+     */
+    public double[] getInTangents() {
+        return copyOrNull(inTangents);
+    }
+
+    /**
+     * Gets a copy of the outgoing tangents, per unit of time.
+     * <p>
+     * The array has one tangent per keyframe and component, one keyframe after another, using the component
+     * order of the {@link KeyframeType} of the track.
+     * Rotations are returned with their signs aligned, that is, as they are evaluated and not necessarily as they
+     * were given.
+     *
+     * @return a copy of the outgoing tangents, or null if the track is not cubic Hermite.
+     */
+    public double[] getOutTangents() {
+        return copyOrNull(outTangents);
+    }
+
+    /**
+     * Gets a copy of the times of the start control points.
+     * <p>
+     * The array has either one time per segment, shared by all the components, or one time per segment and
+     * component, one segment after another and using the component order of the {@link KeyframeType} of the
+     * track. It is returned as it was given: times are not clamped to their segment. It is empty if the track
+     * has a single keyframe.
+     *
+     * @return a copy of the times, or null if the track is not cubic B&eacute;zier.
+     */
+    public double[] getStartControlTimes() {
+        return copyOrNull(startControlTimes);
+    }
+
+    /**
+     * Gets a copy of the values of the start control points.
+     * <p>
+     * The array has one value per segment and component, one segment after another, using the component order
+     * of the {@link KeyframeType} of the track. It is empty if the track has a single keyframe.
+     * Rotations are returned with their signs aligned, that is, as they are evaluated and not necessarily as they
+     * were given.
+     *
+     * @return a copy of the values, or null if the track is not cubic B&eacute;zier.
+     */
+    public double[] getStartControlValues() {
+        return copyOrNull(startControlValues);
+    }
+
+    /**
+     * Gets a copy of the times of the end control points.
+     * <p>
+     * The array has either one time per segment, shared by all the components, or one time per segment and
+     * component, one segment after another and using the component order of the {@link KeyframeType} of the
+     * track. It is returned as it was given: times are not clamped to their segment. It is empty if the track
+     * has a single keyframe.
+     *
+     * @return a copy of the times, or null if the track is not cubic B&eacute;zier.
+     */
+    public double[] getEndControlTimes() {
+        return copyOrNull(endControlTimes);
+    }
+
+    /**
+     * Gets a copy of the values of the end control points.
+     * <p>
+     * The array has one value per segment and component, one segment after another, using the component order
+     * of the {@link KeyframeType} of the track. It is empty if the track has a single keyframe.
+     * Rotations are returned with their signs aligned, that is, as they are evaluated and not necessarily as they
+     * were given.
+     *
+     * @return a copy of the values, or null if the track is not cubic B&eacute;zier.
+     */
+    public double[] getEndControlValues() {
+        return copyOrNull(endControlValues);
+    }
+
+    /**
      * Creates an evaluator of this track, which must be used by a single thread.
      *
      * @return a new evaluator.
@@ -396,6 +572,16 @@ public final class KeyframeTrack<T> {
     }
 
     /**
+     * Copies an array which might not exist.
+     *
+     * @param array array to be copied, or null.
+     * @return the copy, or null.
+     */
+    private static double[] copyOrNull(final double[] array) {
+        return array == null ? null : array.clone();
+    }
+
+    /**
      * Copies tangents or control points, which {@link KeyframeType#check} does not cover, checking that they are
      * finite.
      *
@@ -440,7 +626,8 @@ public final class KeyframeTrack<T> {
                                                    final double[] values) {
         alignSigns(type, values, null, null, null, null);
         final var interpolator = new StepKeyframeInterpolator(times, values, type.getNumberOfComponents());
-        return new KeyframeTrack<>(type, times, values, interpolator);
+        return new KeyframeTrack<>(type, KeyframeTrackMode.STEP, times, values, interpolator, null, null, null, null,
+                null, null);
     }
 
     /**
@@ -460,7 +647,8 @@ public final class KeyframeTrack<T> {
         final KeyframeInterpolator interpolator = position >= 0
                 ? new SlerpKeyframeInterpolator(times, values, components, position)
                 : new LinearKeyframeInterpolator(times, values, components);
-        return new KeyframeTrack<>(type, times, values, interpolator);
+        return new KeyframeTrack<>(type, KeyframeTrackMode.LINEAR, times, values, interpolator, null, null, null, null,
+                null, null);
     }
 
     /**
@@ -483,7 +671,8 @@ public final class KeyframeTrack<T> {
         alignSigns(type, values, in, out, null, null);
         final var interpolator = new HermiteKeyframeInterpolator(times, values, in, out,
                 type.getNumberOfComponents());
-        return new KeyframeTrack<>(type, times, values, interpolator);
+        return new KeyframeTrack<>(type, KeyframeTrackMode.HERMITE, times, values, interpolator, in, out, null, null,
+                null, null);
     }
 
     /**
@@ -516,7 +705,8 @@ public final class KeyframeTrack<T> {
         alignSigns(type, values, null, null, startValues, endValues);
         final var interpolator = new BezierKeyframeInterpolator(times, values, startTimes, startValues, endTimes,
                 endValues, type.getNumberOfComponents());
-        return new KeyframeTrack<>(type, times, values, interpolator);
+        return new KeyframeTrack<>(type, KeyframeTrackMode.BEZIER, times, values, interpolator, null, null, startTimes,
+                startValues, endTimes, endValues);
     }
 
     /**
