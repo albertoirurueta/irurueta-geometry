@@ -27,6 +27,10 @@
  * of any number of dimensions, used for point location and nearest point searches.
  * </p>
  * <p>
+ * Distances between uncertain 3D points, and lengths of paths through them, can be computed together with their
+ * variance using {@link com.irurueta.geometry.DistanceUncertainty3D}.
+ * </p>
+ * <p>
  * Entities that can be deep copied implement the {@link com.irurueta.geometry.Copyable} interface.
  * </p>
  */

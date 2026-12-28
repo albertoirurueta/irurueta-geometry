@@ -1,6 +1,6 @@
 = Points, Lines and Planes
 :description: Point2D/Point3D, Line2D/Line3D and Plane in homogeneous coordinates: point-line and point-plane duality, signed distances, join/meet operations, and the plane/line at infinity.
-:keywords: homogeneous coordinates, Point2D, Point3D, PointND, Line2D, Plane, point-line duality, plane at infinity, line at infinity, projective geometry
+:keywords: homogeneous coordinates, Point2D, Point3D, PointND, Line2D, Plane, point-line duality, plane at infinity, line at infinity, projective geometry, distance uncertainty, covariance propagation, DistanceUncertainty3D
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
@@ -554,6 +554,125 @@ code itself never uses the word "dual" in these six classes. The word *is* used 
 conic/dual-conic and quadric/dual-quadric (see xref:conics-quadrics.adoc[]), which realize the same point/line
 and point/plane duality concretely through `DualConic`/`DualQuadric`.
 
+[#distance-uncertainty]
+== Distance between uncertain points
+
+`Point3D.distanceTo` gives a distance but not its error. When the positions of the points are uncertain,
+`DistanceUncertainty3D` returns the distance between two points, or the length of the path through an ordered list of
+points, together with its variance (`getVariance()`) and standard deviation (`getStandardDeviation()`).
+
+*Path and pair.* For points stem:[\mathbf{p}_1,\ldots,\mathbf{p}_N] in inhomogeneous coordinates, the length of the
+path and the unit directions of its segments are
+
+[stem]
+++++
+L=\sum_{i=1}^{N-1}d_i,\qquad d_i=\|\mathbf{p}_{i+1}-\mathbf{p}_i\|,\qquad
+\mathbf{u}_i=\frac{\mathbf{p}_{i+1}-\mathbf{p}_i}{d_i}
+++++
+
+and the gradient of the length with respect to each point is
+
+[stem]
+++++
+\mathbf{g}_i=\frac{\partial L}{\partial\mathbf{p}_i}=\mathbf{u}_{i-1}-\mathbf{u}_i,\qquad
+\mathbf{u}_0=\mathbf{u}_N=\mathbf{0}
+++++
+
+The variance is obtained by first-order propagation of covariance
+(xref:reference.adoc#bib-hartley-zisserman[HZ], §5.2.1, Result 5.6, pp. 139-140): with
+stem:[\mathbf{g}=(\mathbf{g}_1^{\mathsf T},\ldots,\mathbf{g}_N^{\mathsf T})^{\mathsf T}] and stem:[\mathbf{C}] the
+stem:[3N\times 3N] joint covariance of the coordinates stem:[(x_1,y_1,z_1,\ldots,x_N,y_N,z_N)],
+
+[stem]
+++++
+\sigma_L^2=\mathbf{g}^{\mathsf T}\mathbf{C}\,\mathbf{g}
+\qquad\text{and, for independent points,}\qquad
+\sigma_L^2=\sum_{i=1}^{N}\mathbf{g}_i^{\mathsf T}\mathbf{C}_i\,\mathbf{g}_i
+++++
+
+where stem:[\mathbf{C}_i] is the 3x3 covariance of point stem:[i]. The distance between two points is the case
+stem:[N=2], where stem:[\mathbf{g}_1=-\mathbf{u}], stem:[\mathbf{g}_2=\mathbf{u}] and, with
+stem:[\mathbf{C}_{12}=E[\mathbf{e}_1\mathbf{e}_2^{\mathsf T}\]] the cross-covariance of the errors of both points,
+
+[stem]
+++++
+\sigma_d^2=\mathbf{u}^{\mathsf T}\left(\mathbf{C}_1+\mathbf{C}_2-\mathbf{C}_{12}-\mathbf{C}_{12}^{\mathsf T}\right)\mathbf{u}
+++++
+
+so an error that is common to both points does not change their distance. The factory methods are:
+
+[cols="3,2",options="header"]
+|===
+|Factory method |Errors of the points
+
+|`between(point1, covariance1, point2, covariance2)`
+|Two independent points.
+
+|`between(point1, covariance1, point2, covariance2, crossCovariance)`
+|Two correlated points. The rows of `crossCovariance` refer to the first point and its columns to the second one.
+
+|`alongPath(points, covariances)`
+|Independent points, one 3x3 covariance per point.
+
+|`alongPath(points, jointCovariance)`
+|Correlated points, a 3Nx3N joint covariance.
+|===
+
+*Validity.* This is a first-order approximation: it is only good when the errors of the points are small compared with
+the distances between consecutive points. Covariances refer to inhomogeneous coordinates.
+
+*Coincident points.* The distance has no gradient where two points coincide, so its variance cannot be propagated and a
+`CoincidentPointsException` is thrown when the computed distance between two consecutive points is exactly 0. Points
+that are not consecutive can coincide, so a path can visit the same place twice and can be closed.
+
+*Invalid input.* An `IllegalArgumentException` is thrown for `null` arguments, fewer than 2 points, points with
+coordinates that are not finite (e.g. at infinity), a number of covariances different from the number of points, and
+matrices with a wrong size or with elements that are not finite. Covariances must also be symmetric, up to `1e-9` times
+their largest absolute element (the cross-covariance does not need to be). They are not fully checked to be positive
+semi-definite: an invalid covariance is only rejected when the resulting variance is negative beyond rounding error.
+Finite values that are too large to give a finite distance or variance are rejected too.
+
+*Rounding.* `getDistance()` can differ from `Point3D.distanceTo` in the last digits, because it is computed so that very
+close points that are not equal never have a distance of zero.
+
+=== Code example
+
+The printed values are in the comments:
+
+[source,java]
+----
+final var p1 = new InhomogeneousPoint3D(0.0, 0.0, 0.0);
+final var p2 = new InhomogeneousPoint3D(3.0, 4.0, 0.0);
+final var p3 = new InhomogeneousPoint3D(3.0, 4.0, 12.0);
+// covariance of each point: standard deviations of 0.1 in x and y, and 0.2 in z
+final var c = Matrix.diagonal(new double[]{0.01, 0.01, 0.04});
+
+// two points with independent errors
+final var pair = DistanceUncertainty3D.between(p1, c, p2, c);
+System.out.println(pair.getDistance());          // 5.0
+System.out.println(pair.getVariance());          // 0.02
+System.out.println(pair.getStandardDeviation()); // 0.1414213562373095
+
+// errors of both points are positively correlated: E[e1 e2'] = c / 2
+final var cross = c.multiplyByScalarAndReturnNew(0.5);
+final var correlated = DistanceUncertainty3D.between(p1, c, p2, c, cross);
+System.out.println(correlated.getVariance());          // 0.01
+System.out.println(correlated.getStandardDeviation()); // 0.1
+
+// length of the path p1 -> p2 -> p3, with independent points
+final var path = DistanceUncertainty3D.alongPath(List.of(p1, p2, p3), List.of(c, c, c));
+System.out.println(path.getDistance());          // 17.0
+System.out.println(path.getVariance());          // 0.1
+System.out.println(path.getStandardDeviation()); // 0.31622776601683794
+
+// coincident points: the distance has no gradient there
+try {
+    DistanceUncertainty3D.between(p1, c, p1, c);
+} catch (final CoincidentPointsException e) {
+    System.out.println("coincident points");
+}
+----
+
 == References
 
 * xref:reference.adoc#bib-phd-report[Irurueta, A., _Fixed Scene 3D Reconstruction for Mobile Applications_]
@@ -583,7 +702,8 @@ and point/plane duality concretely through `DualConic`/`DualQuadric`.
   subject to stem:[\|\mathbf{x}\|=1], which is why every join and meet here is an SVD null-space; §3.5, Result 3.7 (p. 80) for the plane at infinity
   and its invariance under exactly the affine group; §3.6, eq. 3.21-3.23 and Result 3.9 (pp. 81-82) for the
   absolute conic that lies on the plane at infinity (see xref:conics-quadrics.adoc[] and
-  xref:transformations.adoc[]).
+  xref:transformations.adoc[]); §5.2.1, Result 5.6 (pp. 139-140) for the first-order propagation of covariance used in
+  <<distance-uncertainty>>.
 * xref:reference.adoc#bib-numerical-recipes[Press, Teukolsky, Vetterling & Flannery, _Numerical Recipes: The
   Art of Scientific Computing_, 3rd ed.] -- §2.6 and §2.6.1 (pp. 65, 67) for Singular Value Decomposition and
   its null-space/range interpretation, the general numerical technique behind every join/meet computation on
@@ -622,6 +742,10 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |`PointND`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/PointND.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/PointND.html[Javadoc]
+
+|`DistanceUncertainty3D`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/DistanceUncertainty3D.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/DistanceUncertainty3D.html[Javadoc]
 |===
 
 NOTE: The examples also use `com.irurueta.algebra.Matrix`, from the sibling https://github.com/albertoirurueta/irurueta-algebra[irurueta-algebra] library, not this repository.

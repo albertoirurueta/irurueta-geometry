@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added `DistanceUncertainty3D`, which computes the distance between two uncertain 3D points, or the length of the path
+  through an ordered list of them, with its variance and standard deviation by first-order propagation. It is created
+  with `between(point1, covariance1, point2, covariance2)`, `between(..., crossCovariance)`,
+  `alongPath(points, covariances)` or `alongPath(points, jointCovariance)`. Coincident consecutive points throw
+  `CoincidentPointsException`, and invalid input, including covariances that give a negative variance beyond rounding
+  error and values too large to give a finite result, throws `IllegalArgumentException` (#170).
 - Added getters of the mode and keyframes of a `KeyframeTrack`: `getMode()`, which returns a value of the new
   `KeyframeTrackMode` enum (`STEP`, `LINEAR`, `HERMITE` or `BEZIER`), `getTimes()`, `getValues()`, `getInTangents()` and
   `getOutTangents()` (null unless the track is cubic Hermite), and `getStartControlTimes()`, `getStartControlValues()`,
