@@ -149,7 +149,7 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
                 LinePlaneCorrespondencePinholeCameraRobustEstimator.MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES);
         assertEquals(RobustEstimatorMethod.PROMEDS,
                 LinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_ROBUST_METHOD);
-        assertEquals(1.0, PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_STOP_THRESHOLD,
+        assertEquals(1e-9, PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.DEFAULT_STOP_THRESHOLD,
                 0.0);
         assertEquals(0.0, PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.MIN_STOP_THRESHOLD,
                 0.0);
@@ -5456,6 +5456,78 @@ class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimatorTest
             anyDifferent = !Arrays.equals(unrefined, other);
         }
         assertTrue(anyDifferent);
+    }
+
+    /**
+     * Seeded scenes with exact inliers, outliers and random quality scores, estimated with the default stop threshold
+     * and without refinement: the estimated camera must be the right one in all of them.
+     */
+    @Test
+    void estimate_whenDefaultStopThresholdAndRandomQualityScores_returnsExpectedEstimate()
+            throws IllegalArgumentException, LockedException, NotReadyException, RobustEstimatorException,
+            CameraException, NotAvailableException {
+        for (var seed = 1L; seed <= TIMES; seed++) {
+            final var random = new Random(seed);
+            final var randomizer = new UniformRandomizer(random);
+            final var errorRandomizer = new GaussianRandomizer(random, 0.0, STD_ERROR);
+
+            final var intrinsic = new PinholeCameraIntrinsicParameters(
+                    randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH),
+                    randomizer.nextDouble(MIN_FOCAL_LENGTH, MAX_FOCAL_LENGTH),
+                    randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT),
+                    randomizer.nextDouble(MIN_PRINCIPAL_POINT, MAX_PRINCIPAL_POINT),
+                    randomizer.nextDouble(MIN_SKEWNESS, MAX_SKEWNESS));
+
+            final var rotation = new MatrixRotation3D(
+                    Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES)),
+                    Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES)),
+                    Math.toRadians(randomizer.nextDouble(MIN_ANGLE_DEGREES, MAX_ANGLE_DEGREES)));
+
+            final var cameraCenterArray = new double[INHOM_3D_COORDS];
+            randomizer.fill(cameraCenterArray, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+
+            final var camera = new PinholeCamera(intrinsic, rotation, new InhomogeneousPoint3D(cameraCenterArray));
+            camera.normalize();
+
+            final var nSamples = randomizer.nextInt(MIN_SAMPLES, MAX_SAMPLES);
+            final var lines = new ArrayList<Line2D>(nSamples);
+            for (var i = 0; i < nSamples; i++) {
+                lines.add(new Line2D(randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE),
+                        randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)));
+            }
+
+            final var planes = camera.backProjectLines(lines);
+
+            // quality scores are random, hence they do not tell inliers from outliers
+            final var planesWithError = new ArrayList<Plane>();
+            final var qualityScores = new double[nSamples];
+            var j = 0;
+            for (final var plane : planes) {
+                qualityScores[j] = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                if (randomizer.nextInt(0, 100) < PERCENTAGE_OUTLIER) {
+                    planesWithError.add(new Plane(plane.getA() + errorRandomizer.nextDouble(),
+                            plane.getB() + errorRandomizer.nextDouble(), plane.getC() + errorRandomizer.nextDouble(),
+                            plane.getD() + errorRandomizer.nextDouble()));
+                } else {
+                    planesWithError.add(plane);
+                }
+                j++;
+            }
+
+            final var estimator = new PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+                    planesWithError, lines, qualityScores);
+            estimator.setResultRefined(false);
+            estimator.setCovarianceKept(false);
+            estimator.setSeed(seed);
+
+            final var estimatedCamera = estimator.estimate();
+
+            for (var i = 0; i < nSamples; i++) {
+                assertTrue(planes.get(i).equals(estimatedCamera.backProject(lines.get(i)), ABSOLUTE_ERROR),
+                        "seed " + seed);
+            }
+        }
     }
 
     private void reset() {

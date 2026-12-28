@@ -523,7 +523,7 @@ inlier only if the reprojection error is below the threshold *and* the point is 
 |`currentEstimation.project(point3D, testPoint)` and `testPoint.distanceTo(point2D)`: the Euclidean *reprojection error in pixels*. Default threshold `DEFAULT_THRESHOLD = 1.0` (LMedS: `DEFAULT_STOP_THRESHOLD = 1.0`). By default the residual is infinite when the 3D point is behind the candidate camera (see <<robust-cheirality>>).
 
 |DLT line/plane
-|`singleBackprojectionResidual`: back-project the line to a plane, normalize both planes and take stem:[1-\lvert\hat{\boldsymbol{\pi}}_{\text{obs}}\cdot\hat{\boldsymbol{\pi}}_{\text{bp}}\rvert]. The residual is 0 for identical planes and 1 for orthogonal ones. The sign and norm of the input plane are ignored, and the plane is not modified; a plane whose parameters are all zero has residual 1. `DEFAULT_THRESHOLD = 1e-6`.
+|`singleBackprojectionResidual`: back-project the line to a plane, normalize both planes and take stem:[1-\lvert\hat{\boldsymbol{\pi}}_{\text{obs}}\cdot\hat{\boldsymbol{\pi}}_{\text{bp}}\rvert]. The residual is 0 for identical planes and 1 for orthogonal ones. The sign and norm of the input plane are ignored, and the plane is not modified; a plane whose parameters are all zero has residual 1. `DEFAULT_THRESHOLD = 1e-6` (LMedS and PROMedS: `DEFAULT_STOP_THRESHOLD = 1e-9`; in PROMedS the stop threshold is also the inlier threshold, so set a larger one for noisy planes, about 1e-4 or more in the parameters of the unit-norm planes).
 |===
 
 The residual is a *geometric* error (reprojection distance), while the candidates produced by DLT/EPnP/UPnP minimize an
