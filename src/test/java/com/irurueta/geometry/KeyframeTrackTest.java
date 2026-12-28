@@ -150,6 +150,11 @@ class KeyframeTrackTest {
     private static final long SEED = 153L;
 
     /**
+     * Value used to overwrite the arrays returned by a track.
+     */
+    private static final double OVERWRITTEN_VALUE = 100.0;
+
+    /**
      * At each keyframe, every mode gives the value of the keyframe, and before the first or after the last one the
      * value of that keyframe is held, also at infinite times.
      *
@@ -160,7 +165,7 @@ class KeyframeTrackTest {
     @MethodSource("fixtures")
     <T> void evaluate_whenTimeIsAKeyframeOrOutOfRange_givesKeyframeValue(final Fixture<T> fixture) {
         final var values = aligned(fixture);
-        for (final var mode : Mode.values()) {
+        for (final var mode : KeyframeTrackMode.values()) {
             final var track = track(mode, fixture);
             final var evaluator = track.createEvaluator();
             final var result = fixture.results().get();
@@ -226,7 +231,7 @@ class KeyframeTrackTest {
     @MethodSource("fixtures")
     <T> void evaluate_whenStepTrack_holdsPreviousKeyframe(final Fixture<T> fixture) {
         final var values = aligned(fixture);
-        final var evaluator = track(Mode.STEP, fixture).createEvaluator();
+        final var evaluator = track(KeyframeTrackMode.STEP, fixture).createEvaluator();
         final var result = fixture.results().get();
 
         for (var k = 0; k < KEYFRAMES - 1; k++) {
@@ -246,7 +251,7 @@ class KeyframeTrackTest {
     @ParameterizedTest
     @MethodSource("fixtures")
     <T> void evaluate_whenLinearTrack_givesInterpolationOfSegment(final Fixture<T> fixture) {
-        final var evaluator = track(Mode.LINEAR, fixture).createEvaluator();
+        final var evaluator = track(KeyframeTrackMode.LINEAR, fixture).createEvaluator();
         final var result = fixture.results().get();
         final var expected = fixture.results().get();
 
@@ -399,8 +404,8 @@ class KeyframeTrackTest {
      * @param mode mode of the track.
      */
     @ParameterizedTest
-    @EnumSource(Mode.class)
-    void evaluate_whenQuaternionIsFollowedByItsNegation_doesNotTurn(final Mode mode) {
+    @EnumSource(KeyframeTrackMode.class)
+    void evaluate_whenQuaternionIsFollowedByItsNegation_doesNotTurn(final KeyframeTrackMode mode) {
         final var q = quaternion(0.7);
         final var values = new double[2 * Quaternion.N_PARAMS];
         KeyframeType.QUATERNION.read(q, values, 0);
@@ -492,8 +497,8 @@ class KeyframeTrackTest {
      * @param mode mode of the track.
      */
     @ParameterizedTest
-    @EnumSource(Mode.class)
-    void evaluate_whenKeyframeAndItsTangentsAreNegated_givesSameRotations(final Mode mode) {
+    @EnumSource(KeyframeTrackMode.class)
+    void evaluate_whenKeyframeAndItsTangentsAreNegated_givesSameRotations(final KeyframeTrackMode mode) {
         final var components = Quaternion.N_PARAMS;
         final var values = new double[KEYFRAMES * components];
         for (var k = 0; k < KEYFRAMES; k++) {
@@ -551,8 +556,8 @@ class KeyframeTrackTest {
      * @param mode mode of the track.
      */
     @ParameterizedTest
-    @EnumSource(Mode.class)
-    void evaluate_whenTimesAreInAnyOrder_givesSameResults(final Mode mode) {
+    @EnumSource(KeyframeTrackMode.class)
+    void evaluate_whenTimesAreInAnyOrder_givesSameResults(final KeyframeTrackMode mode) {
         final var fixture = fixture("metric", KeyframeType.METRIC_TRANSFORMATION_3D, metricTransformations(),
                 MetricTransformation3D::new, ERROR);
         final var track = track(mode, fixture);
@@ -583,8 +588,8 @@ class KeyframeTrackTest {
      * @param mode mode of the track.
      */
     @ParameterizedTest
-    @EnumSource(Mode.class)
-    void evaluate_whenSourcesAreModifiedAfterCreation_givesSameResults(final Mode mode) {
+    @EnumSource(KeyframeTrackMode.class)
+    void evaluate_whenSourcesAreModifiedAfterCreation_givesSameResults(final KeyframeTrackMode mode) {
         final var type = KeyframeType.POINT_3D;
         final var points = new ArrayList<Point3D>();
         for (var k = 0; k < KEYFRAMES; k++) {
@@ -647,7 +652,7 @@ class KeyframeTrackTest {
             before.add(fixture.state().apply(keyframe));
         }
 
-        for (final var mode : Mode.values()) {
+        for (final var mode : KeyframeTrackMode.values()) {
             final var evaluator = track(mode, fixture).createEvaluator();
             final var result = fixture.results().get();
             for (final var time : sampleTimes()) {
@@ -673,7 +678,7 @@ class KeyframeTrackTest {
         assumeTrue(!fixture.name().toLowerCase(Locale.ROOT).contains("radial"));
         final var times = sampleTimes();
 
-        for (final var mode : Mode.values()) {
+        for (final var mode : KeyframeTrackMode.values()) {
             final var evaluator = track(mode, fixture).createEvaluator();
             final var result = fixture.results().get();
             final var counter = new int[1];
@@ -694,7 +699,7 @@ class KeyframeTrackTest {
     @MethodSource("fixtures")
     <T> void evaluate_whenSeveralThreadsShareTrack_givesSameResultsAsOneThread(final Fixture<T> fixture)
             throws Exception {
-        for (final var mode : Mode.values()) {
+        for (final var mode : KeyframeTrackMode.values()) {
             final var track = track(mode, fixture);
             final var expected = evaluateAll(track, fixture);
             final var tasks = new ArrayList<Callable<List<double[]>>>();
@@ -710,6 +715,127 @@ class KeyframeTrackTest {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * A track of a type without rotation returns the mode and the keyframes it was created with, and null for the
+     * arrays of the other modes. Keyframes having a negative dot product are not negated.
+     *
+     * @param mode mode of the track.
+     */
+    @ParameterizedTest
+    @EnumSource(KeyframeTrackMode.class)
+    void getters_whenTypeHasNoRotation_returnKeyframesGivenAtCreation(final KeyframeTrackMode mode) {
+        final var type = KeyframeType.vector(2);
+        final var values = new double[]{1.0, 2.0, -1.0, -2.0, 3.0, 4.0};
+        final var inTangents = perturbation(values.length, 1);
+        final var outTangents = perturbation(values.length, 2);
+        final var startTimes = new double[]{time(0, START_CONTROL), time(1, START_CONTROL)};
+        final var startValues = controlValues(values, 2, 0, 3);
+        final var endTimes = new double[]{time(0, END_CONTROL), time(1, END_CONTROL)};
+        final var endValues = controlValues(values, 2, 1, 4);
+
+        final var track = create(mode, type, TIMES, values, inTangents, outTangents, startTimes, startValues,
+                endTimes, endValues);
+
+        final var hermite = mode == KeyframeTrackMode.HERMITE;
+        final var bezier = mode == KeyframeTrackMode.BEZIER;
+        assertEquals(mode, track.getMode());
+        assertArrayEquals(TIMES, track.getTimes());
+        assertArrayEquals(values, track.getValues());
+        assertArrayEquals(hermite ? inTangents : null, track.getInTangents());
+        assertArrayEquals(hermite ? outTangents : null, track.getOutTangents());
+        assertArrayEquals(bezier ? startTimes : null, track.getStartControlTimes());
+        assertArrayEquals(bezier ? startValues : null, track.getStartControlValues());
+        assertArrayEquals(bezier ? endTimes : null, track.getEndControlTimes());
+        assertArrayEquals(bezier ? endValues : null, track.getEndControlValues());
+    }
+
+    /**
+     * Control times given per component are returned as given, even when they are outside their segment.
+     */
+    @Test
+    void getStartControlTimes_whenTimesAreGivenPerComponent_returnsThem() {
+        final var type = KeyframeType.vector(2);
+        final var values = new double[KEYFRAMES * 2];
+        final var control = new double[(KEYFRAMES - 1) * 2];
+        final var startTimes = new double[]{
+                time(0, START_CONTROL), TIMES[0] - 1.0, time(1, START_CONTROL), time(1, HALF)};
+        final var endTimes = new double[]{
+                time(0, END_CONTROL), time(0, HALF), TIMES[KEYFRAMES - 1] + 1.0, time(1, END_CONTROL)};
+
+        final var track = KeyframeTrack.bezier(type, TIMES, values, startTimes, control, endTimes, control);
+
+        assertArrayEquals(startTimes, track.getStartControlTimes());
+        assertArrayEquals(endTimes, track.getEndControlTimes());
+    }
+
+    /**
+     * A B&eacute;zier track with a single keyframe has empty control arrays.
+     */
+    @Test
+    void getStartControlValues_whenSingleKeyframe_returnsEmptyArray() {
+        final var none = new double[0];
+
+        final var track = KeyframeTrack.bezier(KeyframeType.vector(2), new double[]{TIMES[0]}, new double[2], none,
+                none, none, none);
+
+        assertArrayEquals(none, track.getStartControlTimes());
+        assertArrayEquals(none, track.getStartControlValues());
+        assertArrayEquals(none, track.getEndControlTimes());
+        assertArrayEquals(none, track.getEndControlValues());
+    }
+
+    /**
+     * Rotations having a negative dot product with the previous one are returned negated, together with their
+     * tangents and control values, and a track created with the returned arrays is equivalent.
+     *
+     * @param mode mode of the track.
+     */
+    @ParameterizedTest
+    @EnumSource(KeyframeTrackMode.class)
+    void getters_whenConsecutiveRotationsHaveNegativeDotProduct_returnAlignedSigns(final KeyframeTrackMode mode) {
+        final var quaternions = new ArrayList<Quaternion>();
+        for (var k = 0; k < KEYFRAMES; k++) {
+            quaternions.add(quaternion(0.2 + 0.7 * k));
+        }
+
+        assertAlignedSigns(mode, fixture("quaternion", KeyframeType.QUATERNION, quaternions, Quaternion::new, ERROR));
+        assertAlignedSigns(mode, fixture("metric", KeyframeType.METRIC_TRANSFORMATION_3D, metricTransformations(),
+                MetricTransformation3D::new, ERROR));
+    }
+
+    /**
+     * Modifying the arrays returned by a track has no effect on it.
+     *
+     * @param mode mode of the track.
+     */
+    @ParameterizedTest
+    @EnumSource(KeyframeTrackMode.class)
+    void getters_whenReturnedArrayIsModified_doNotChangeTrack(final KeyframeTrackMode mode) {
+        final var fixture = fixture("metric", KeyframeType.METRIC_TRANSFORMATION_3D, metricTransformations(),
+                MetricTransformation3D::new, ERROR);
+        final var track = track(mode, fixture);
+        final var expectedArrays = arrays(track);
+        final var expected = evaluateAll(track, fixture);
+        final var before = track.createEvaluator();
+
+        for (final var array : arrays(track)) {
+            if (array != null) {
+                Arrays.fill(array, OVERWRITTEN_VALUE);
+            }
+        }
+
+        assertArrays(expectedArrays, arrays(track));
+        final var after = track.createEvaluator();
+        final var result = fixture.results().get();
+        final var times = sampleTimes();
+        for (var i = 0; i < times.length; i++) {
+            before.evaluate(times[i], result);
+            assertArrayEquals(expected.get(i), components(fixture.type(), result));
+            after.evaluate(times[i], result);
+            assertArrayEquals(expected.get(i), components(fixture.type(), result));
         }
     }
 
@@ -1264,7 +1390,7 @@ class KeyframeTrackTest {
      * @param <T>     type of the values.
      * @return the track.
      */
-    private static <T> KeyframeTrack<T> track(final Mode mode, final Fixture<T> fixture) {
+    private static <T> KeyframeTrack<T> track(final KeyframeTrackMode mode, final Fixture<T> fixture) {
         final var type = fixture.type();
         final var keyframes = fixture.keyframes();
         final var length = KEYFRAMES * type.getNumberOfComponents();
@@ -1286,6 +1412,105 @@ class KeyframeTrackTest {
     }
 
     /**
+     * Creates a track of a given mode from packed arrays. Arrays which the mode does not have are ignored.
+     *
+     * @param mode        mode of the track.
+     * @param type        type of the values.
+     * @param times       times of the keyframes.
+     * @param values      values of the keyframes.
+     * @param inTangents  incoming tangents.
+     * @param outTangents outgoing tangents.
+     * @param startTimes  times of the start control points.
+     * @param startValues values of the start control points.
+     * @param endTimes    times of the end control points.
+     * @param endValues   values of the end control points.
+     * @param <T>         type of the values.
+     * @return the track.
+     */
+    private static <T> KeyframeTrack<T> create(
+            final KeyframeTrackMode mode, final KeyframeType<T> type, final double[] times, final double[] values,
+            final double[] inTangents, final double[] outTangents, final double[] startTimes,
+            final double[] startValues, final double[] endTimes, final double[] endValues) {
+        return switch (mode) {
+            case STEP -> KeyframeTrack.step(type, times, values);
+            case LINEAR -> KeyframeTrack.linear(type, times, values);
+            case HERMITE -> KeyframeTrack.hermite(type, times, values, inTangents, outTangents);
+            case BEZIER -> KeyframeTrack.bezier(type, times, values, startTimes, startValues, endTimes, endValues);
+        };
+    }
+
+    /**
+     * Gets all the arrays returned by a track.
+     *
+     * @param track track.
+     * @return the arrays, including null ones.
+     */
+    private static List<double[]> arrays(final KeyframeTrack<?> track) {
+        return Arrays.asList(track.getTimes(), track.getValues(), track.getInTangents(), track.getOutTangents(),
+                track.getStartControlTimes(), track.getStartControlValues(), track.getEndControlTimes(),
+                track.getEndControlValues());
+    }
+
+    /**
+     * Asserts that two lists of arrays are exactly equal.
+     *
+     * @param expected expected arrays.
+     * @param actual   actual arrays.
+     */
+    private static void assertArrays(final List<double[]> expected, final List<double[]> actual) {
+        assertEquals(expected.size(), actual.size());
+        for (var i = 0; i < expected.size(); i++) {
+            assertArrayEquals(expected.get(i), actual.get(i), "array " + i);
+        }
+    }
+
+    /**
+     * Asserts that a track created with the second keyframe negated returns arrays with aligned signs, and that a
+     * track created with them is equivalent.
+     *
+     * @param mode    mode of the track.
+     * @param fixture values of a type having a rotation.
+     * @param <T>     type of the values.
+     */
+    private static <T> void assertAlignedSigns(final KeyframeTrackMode mode, final Fixture<T> fixture) {
+        final var type = fixture.type();
+        final var components = type.getNumberOfComponents();
+        final var position = type.getRotationPosition();
+        // rotation of the second keyframe, and of the segment starting at it
+        final var second = components + position;
+        final var expectedValues = aligned(fixture);
+        final var values = negate(expectedValues, second);
+        final var inTangents = perturbation(values.length, 1);
+        final var outTangents = perturbation(values.length, 2);
+        final var startTimes = new double[]{time(0, START_CONTROL), time(1, START_CONTROL)};
+        final var startValues = controlValues(expectedValues, components, 0, 3);
+        final var endTimes = new double[]{time(0, END_CONTROL), time(1, END_CONTROL)};
+        final var endValues = controlValues(expectedValues, components, 1, 4);
+
+        final var track = create(mode, type, TIMES, values, inTangents, outTangents, startTimes, startValues,
+                endTimes, endValues);
+
+        final var hermite = mode == KeyframeTrackMode.HERMITE;
+        final var bezier = mode == KeyframeTrackMode.BEZIER;
+        final var expected = Arrays.asList(TIMES, expectedValues,
+                hermite ? negate(inTangents, second) : null,
+                hermite ? negate(outTangents, second) : null,
+                bezier ? startTimes : null,
+                bezier ? negate(startValues, second) : null,
+                bezier ? endTimes : null,
+                // the segment ending at the second keyframe is the first one
+                bezier ? negate(endValues, position) : null);
+        assertArrays(expected, arrays(track));
+
+        final var other = create(track.getMode(), type, track.getTimes(), track.getValues(), track.getInTangents(),
+                track.getOutTangents(), track.getStartControlTimes(), track.getStartControlValues(),
+                track.getEndControlTimes(), track.getEndControlValues());
+        assertArrays(expected, arrays(other));
+        final var expectedResults = evaluateAll(track, fixture);
+        assertArrays(expectedResults, evaluateAll(other, fixture));
+    }
+
+    /**
      * Creates a track of rotations from packed values.
      *
      * @param mode        mode of the track.
@@ -1297,7 +1522,7 @@ class KeyframeTrackTest {
      * @return the track.
      */
     private static KeyframeTrack<Quaternion> quaternionTrack(
-            final Mode mode, final double[] values, final double[] inTangents, final double[] outTangents,
+            final KeyframeTrackMode mode, final double[] values, final double[] inTangents, final double[] outTangents,
             final double[] startValues, final double[] endValues) {
         final var type = KeyframeType.QUATERNION;
         return switch (mode) {
@@ -1725,16 +1950,6 @@ class KeyframeTrackTest {
         final var result = (ThreadMXBean) bean;
         assumeTrue(result.isThreadAllocatedMemorySupported() && result.isThreadAllocatedMemoryEnabled());
         return result;
-    }
-
-    /**
-     * Mode of a track.
-     */
-    private enum Mode {
-        STEP,
-        LINEAR,
-        HERMITE,
-        BEZIER
     }
 
     /**

@@ -5,7 +5,7 @@
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
 Applications move a camera or an object between two poses, or replay the animations of a glTF, COLLADA or OpenUSD
-file. The package `com.irurueta.geometry` has three classes for this:
+file. The package `com.irurueta.geometry` has these types for this:
 
 [cols="1,3",options="header"]
 |===
@@ -14,6 +14,7 @@ file. The package `com.irurueta.geometry` has three classes for this:
 |`GeometryInterpolator` |Static methods that interpolate between two values.
 |`KeyframeTrack<T>` |Keyframes of an animated value, evaluated at any time through a `KeyframeTrack.Evaluator<T>`.
 |`KeyframeType<T>` |Says how each type of value is stored as a fixed number of `double` components.
+|`KeyframeTrackMode` |Enum with the mode of a track: `STEP`, `LINEAR`, `HERMITE` or `BEZIER`.
 |===
 
 All of them write into an instance given by the caller. The keyframe modes are the interpolators of the
@@ -153,6 +154,30 @@ evaluator.evaluate(time, result); // result is reused on every call
 `getType()`, `getNumberOfKeyframes()`, `getFirstTime()` and `getLastTime()` describe a track. Everything is copied when
 the track is created, so changing the original lists, objects or arrays afterwards has no effect.
 
+[#getters]
+=== Reading the keyframes of a track
+
+The mode and the keyframes can be read back, for instance to save a track:
+
+[cols="2,1,3",options="header"]
+|===
+|Getter |Modes |Returns
+
+|`getMode()` |all |the `KeyframeTrackMode` of the track
+|`getTimes()` |all |one time per keyframe
+|`getValues()` |all |the components of one keyframe after another
+|`getInTangents()`, `getOutTangents()` |`HERMITE` |one tangent per keyframe and component, per unit of time
+|`getStartControlTimes()`, `getEndControlTimes()` |`BEZIER` |one time per segment, or per segment and component, as
+given (not clamped to the segment)
+|`getStartControlValues()`, `getEndControlValues()` |`BEZIER` |one value per segment and component
+|===
+
+The getters of tangents and control points return `null` in the other modes. The control point arrays of a Bézier track
+with a single keyframe are empty, not `null`. Every array is a new copy, so changing it does not change the track.
+
+Components follow <<component-order>>. Rotations are returned with <<sign-alignment,aligned signs>>, and quaternions
+are not normalised. A track created with the returned arrays, with the same type and mode, gives the same values.
+
 [#component-order]
 === Types and order of the components
 
@@ -272,6 +297,8 @@ together with the rotation components of its two tangents (Hermite), or the valu
 
 * give tangents and control points for the signs of the keyframes as you provide them;
 * an evaluated quaternion can be the negation of the keyframe you gave, which is the same rotation;
+* the <<getters,getters>> of values, tangents and control values return the aligned signs, not necessarily the ones
+  you gave;
 * glTF interpolates the components as they are stored. Results differ from it only in *cubic* tracks having such
   consecutive keyframes, where glTF takes the long path and this library the short one.
 
@@ -537,6 +564,10 @@ https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/iruruet
 |`KeyframeType`
 |https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/KeyframeType.java[Source] +
 https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/KeyframeType.html[Javadoc]
+
+|`KeyframeTrackMode`
+|https://github.com/albertoirurueta/irurueta-geometry/blob/master/src/main/java/com/irurueta/geometry/KeyframeTrackMode.java[Source] +
+https://albertoirurueta.github.io/irurueta-geometry/mvn-site/apidocs/com/irurueta/geometry/KeyframeTrackMode.html[Javadoc]
 |===
 
 == Related pages

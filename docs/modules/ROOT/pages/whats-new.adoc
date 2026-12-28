@@ -6,6 +6,10 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 == Unreleased
 
+* ✨ The mode and keyframes of a `KeyframeTrack` can be read back: `getMode()` returns the new `KeyframeTrackMode`, and
+  getters return copies of the times, values, tangents and control points, `null` in the modes without them, with the
+  signs of rotations aligned. See xref:interpolation.adoc#getters[Reading the keyframes of a track]
+  (https://github.com/albertoirurueta/irurueta-geometry/issues/173[#173]).
 * 🐛 *Behaviour change*: `KeyframeTrack` now throws `IllegalArgumentException` when it is created with vector values,
   tangents or control points that are `NaN` or infinite, which gave `NaN` results when the track was evaluated. See
   xref:interpolation.adoc#errors[Errors]
