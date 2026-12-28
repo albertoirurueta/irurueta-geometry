@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 520" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="720" height="520" fill="#ffffff"/>
+  <text x="360" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Voronoi diagram of 9 sites (cells clipped to a box)</text>
+  <rect x="20" y="44" width="680" height="430" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <polygon points="130.00,466.00 267.04,466.00 313.30,342.64 253.36,282.70 130.00,328.96" fill="#e0f2fe" fill-opacity="0.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="267.04,466.00 467.33,466.00 396.42,324.17 313.30,342.64" fill="#dcfce7" fill-opacity="0.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="467.33,466.00 590.00,466.00 590.00,313.63 481.36,272.89 398.33,320.33 396.42,324.17" fill="#fef3c7" fill-opacity="0.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="590.00,313.63 590.00,75.00 468.03,179.55 481.36,272.89" fill="#fce7f3" fill-opacity="0.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="590.00,75.00 590.00,52.00 353.10,52.00 364.56,166.61 468.03,179.55" fill="#ede9fe" fill-opacity="0.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="353.10,52.00 130.00,52.00 130.00,90.33 269.53,209.93 352.33,182.33 364.56,166.61" fill="#ffedd5" fill-opacity="0.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="130.00,90.33 130.00,328.96 253.36,282.70 269.53,209.93" fill="#ccfbf1" fill-opacity="0.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="253.36,282.70 313.30,342.64 396.42,324.17 398.33,320.33 352.33,182.33 269.53,209.93" fill="#f1f5f9" fill-opacity="0.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="364.56,166.61 352.33,182.33 398.33,320.33 481.36,272.89 468.03,179.55" fill="#fee2e2" fill-opacity="0.8" stroke="#2563eb" stroke-width="1.8"/>
+  <rect x="249.86" y="279.20" width="7" height="7" fill="#dc2626"/>
+  <rect x="266.03" y="206.43" width="7" height="7" fill="#dc2626"/>
+  <rect x="361.06" y="163.11" width="7" height="7" fill="#dc2626"/>
+  <rect x="348.83" y="178.83" width="7" height="7" fill="#dc2626"/>
+  <rect x="394.83" y="316.83" width="7" height="7" fill="#dc2626"/>
+  <rect x="477.86" y="269.39" width="7" height="7" fill="#dc2626"/>
+  <rect x="464.53" y="176.05" width="7" height="7" fill="#dc2626"/>
+  <rect x="309.80" y="339.14" width="7" height="7" fill="#dc2626"/>
+  <rect x="392.92" y="320.67" width="7" height="7" fill="#dc2626"/>
+  <circle cx="237.33" cy="358.67" r="4" fill="#111827"/>
+  <text x="244.33" y="351.67" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">0</tspan></text>
+  <circle cx="360.00" cy="404.67" r="4" fill="#111827"/>
+  <text x="367.00" y="397.67" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">1</tspan></text>
+  <circle cx="482.67" cy="343.33" r="4" fill="#111827"/>
+  <text x="489.67" y="336.33" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">2</tspan></text>
+  <circle cx="528.67" cy="220.67" r="4" fill="#111827"/>
+  <text x="535.67" y="213.67" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">3</tspan></text>
+  <circle cx="436.67" cy="113.33" r="4" fill="#111827"/>
+  <text x="443.67" y="106.33" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">4</tspan></text>
+  <circle cx="283.33" cy="128.67" r="4" fill="#111827"/>
+  <text x="290.33" y="121.67" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">5</tspan></text>
+  <circle cx="191.33" cy="236.00" r="4" fill="#111827"/>
+  <text x="198.33" y="229.00" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">6</tspan></text>
+  <circle cx="329.33" cy="266.67" r="4" fill="#111827"/>
+  <text x="336.33" y="259.67" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">7</tspan></text>
+  <circle cx="421.33" cy="236.00" r="4" fill="#111827"/>
+  <text x="428.33" y="229.00" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">8</tspan></text>
+  <circle cx="60" cy="490" r="4" fill="#111827"/><text x="72" y="494" font-size="12.5" fill="#334155">site</text>
+  <rect x="116" y="486" width="8" height="8" fill="#dc2626"/><text x="132" y="494" font-size="12.5" fill="#334155">Voronoi vertex = circumcentre of a Delaunay triangle</text>
+  <line x1="430" y1="490" x2="456" y2="490" stroke="#2563eb" stroke-width="1.8"/><text x="464" y="494" font-size="12.5" fill="#334155">Voronoi edge (on a bisector)</text>
+  <text x="360" y="512" text-anchor="middle" font-size="12.5" fill="#334155">Cells of hull sites are unbounded; the box only clips them for display</text>
+</svg>

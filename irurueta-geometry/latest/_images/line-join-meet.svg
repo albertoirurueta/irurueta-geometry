@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 420" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="620" height="420" fill="#ffffff"/>
+  <text x="310.0" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Join, meet and signed distance in the plane</text>
+  <line x1="55.4" y1="324.8" x2="501.5" y2="122.1" stroke="#2563eb" stroke-width="2.5"/>
+  <line x1="400.3" y1="47.3" x2="535.7" y2="315.0" stroke="#7c3aed" stroke-width="2.5"/>
+  <circle cx="110" cy="300" r="5" fill="#2563eb"/>
+  <circle cx="330" cy="200" r="5" fill="#2563eb"/>
+  <text x="106.0" y="324.0" text-anchor="start" font-size="14" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#2563eb">A (point m₁)</text>
+  <text x="322.0" y="188.0" text-anchor="start" font-size="14" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#2563eb">B (point m₂)</text>
+  <circle cx="450.0" cy="145.5" r="6" fill="#dc2626"/>
+  <text x="438" y="129" text-anchor="end" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#dc2626">x = l₁ × l₂</text>
+  <text x="472" y="108" text-anchor="start" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#2563eb">l₁ = m₁ × m₂</text>
+  <text x="545" y="322" text-anchor="start" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#7c3aed">l₂</text>
+  <line x1="250" y1="330" x2="214.7" y2="252.4" stroke="#16a34a" stroke-width="2.5"/>
+  <polyline points="223.8,248.3 228.0,257.4 218.9,261.5" fill="none" stroke="#16a34a" stroke-width="1.5"/>
+  <circle cx="250" cy="330" r="5" fill="#111827"/>
+  <circle cx="214.7" cy="252.4" r="4" fill="#16a34a"/>
+  <text x="260.0" y="346.0" text-anchor="start" font-size="15" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#111827">q</text>
+  <text x="206.7" y="242.4" text-anchor="end" font-size="13" font-style="italic" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#16a34a">q′ (closest point)</text>
+  <text x="242.4" y="297.2" text-anchor="start" font-size="13" paint-order="stroke" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" fill="#16a34a">d = qᵀl / √(a² + b²)</text>
+  <text x="310.0" y="388" text-anchor="middle" font-size="12.5" fill="#334155">The join of two points and the meet of two lines are both cross products of homogeneous 3-vectors.</text>
+  <text x="310.0" y="406" text-anchor="middle" font-size="12.5" fill="#334155">The signed distance of q to l₁ is the incidence value divided by the norm of the line normal (a, b).</text>
+</svg>

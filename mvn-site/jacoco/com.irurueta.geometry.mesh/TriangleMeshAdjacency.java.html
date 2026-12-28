@@ -1,0 +1,527 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TriangleMeshAdjacency.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">TriangleMeshAdjacency.java</span></div><h1>TriangleMeshAdjacency.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import com.irurueta.sorting.Sorter;
+import com.irurueta.sorting.SortingException;
+
+import java.io.Serializable;
+import java.util.Arrays;
+
+/**
+ * Adjacency information of an indexed triangle mesh, stored as an edge table.
+ * &lt;p&gt;
+ * Every distinct edge is stored once, together with all the triangles that contain it, so edges shared by more than
+ * two triangles are completely described. Half-edge {@code h = 3 * t + k} of triangle {@code t} goes from
+ * {@code indices[h]} to {@code indices[3 * t + (k + 1) % 3]}.
+ * &lt;p&gt;
+ * Triangles that repeat a vertex index are skipped: they have no edges, are not listed around their vertices and
+ * belong to component {@code -1}.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be used from a single thread for performance
+ * reasons.
+ */
+final class TriangleMeshAdjacency implements Serializable {
+
+    /**
+     * Serialization version.
+     */
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Number of vertices of a triangle.
+     */
+    private static final int SIDES = 3;
+
+    /**
+     * Lower and higher vertex of each edge, sorted by lower and then by higher.
+     */
+    private final int[] edgeVertices;
+
+    /**
+     * Start of each edge in {@link #edgeHalfEdges}.
+     */
+    private final int[] edgeOffsets;
+
+    /**
+     * Half-edges of each edge.
+     */
+    private final int[] edgeHalfEdges;
+
+    /**
+     * Edge of each half-edge, or -1 for skipped triangles.
+     */
+    private final int[] halfEdgeEdges;
+
+    /**
+     * Start of each vertex in {@link #vertexTriangles}.
+     */
+    private final int[] vertexOffsets;
+
+    /**
+     * Triangles around each vertex.
+     */
+    private final int[] vertexTriangles;
+
+    /**
+     * Component of each triangle, or -1 for skipped triangles.
+     */
+    private final int[] triangleComponents;
+
+    /**
+     * Number of edges that belong to exactly one triangle.
+     */
+    private final int numberOfBoundaryEdges;
+
+    /**
+     * Number of connected components.
+     */
+    private final int numberOfComponents;
+
+    /**
+     * Indicates whether the mesh is manifold.
+     */
+    private final boolean manifold;
+
+    /**
+     * Builds the adjacency of a set of triangles. The indices are read and no reference to them is kept.
+     *
+     * @param indices          triangle indices (three per triangle), all of them between 0 and
+     *                         {@code numberOfVertices - 1}.
+     * @param numberOfVertices number of vertices of the mesh.
+     */
+<span class="fc" id="L106">    TriangleMeshAdjacency(final int[] indices, final int numberOfVertices) {</span>
+<span class="fc" id="L107">        final var numTriangles = indices.length / SIDES;</span>
+
+        // valid half-edges
+<span class="fc" id="L110">        final var valid = new boolean[numTriangles];</span>
+<span class="fc" id="L111">        var numHalfEdges = 0;</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        for (var t = 0; t &lt; numTriangles; t++) {</span>
+<span class="fc" id="L113">            final var a = indices[SIDES * t];</span>
+<span class="fc" id="L114">            final var b = indices[SIDES * t + 1];</span>
+<span class="fc" id="L115">            final var c = indices[SIDES * t + 2];</span>
+<span class="pc bpc" id="L116" title="2 of 6 branches missed.">            if (a != b &amp;&amp; b != c &amp;&amp; a != c) {</span>
+<span class="fc" id="L117">                valid[t] = true;</span>
+<span class="fc" id="L118">                numHalfEdges += SIDES;</span>
+            }
+        }
+
+        // one key per half-edge: (lower &lt;&lt; 32) | higher
+<span class="fc" id="L123">        final var keys = new long[numHalfEdges];</span>
+<span class="fc" id="L124">        final var halfEdgeIds = new int[numHalfEdges];</span>
+<span class="fc" id="L125">        var pos = 0;</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        for (var t = 0; t &lt; numTriangles; t++) {</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">            if (!valid[t]) {</span>
+<span class="fc" id="L128">                continue;</span>
+            }
+<span class="fc bfc" id="L130" title="All 2 branches covered.">            for (var k = 0; k &lt; SIDES; k++) {</span>
+<span class="fc" id="L131">                final var from = indices[SIDES * t + k];</span>
+<span class="fc" id="L132">                final var to = indices[SIDES * t + (k + 1) % SIDES];</span>
+<span class="fc" id="L133">                keys[pos] = ((long) Math.min(from, to) &lt;&lt; Integer.SIZE) | Math.max(from, to);</span>
+<span class="fc" id="L134">                halfEdgeIds[pos] = SIDES * t + k;</span>
+<span class="fc" id="L135">                pos++;</span>
+            }
+        }
+
+<span class="fc" id="L139">        final var order = sortKeys(keys);</span>
+
+        // group equal keys into edges
+<span class="fc" id="L142">        halfEdgeEdges = new int[SIDES * numTriangles];</span>
+<span class="fc" id="L143">        Arrays.fill(halfEdgeEdges, -1);</span>
+<span class="fc" id="L144">        edgeHalfEdges = new int[numHalfEdges];</span>
+<span class="fc" id="L145">        var numEdges = 0;</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        for (var i = 0; i &lt; numHalfEdges; i++) {</span>
+<span class="fc bfc" id="L147" title="All 4 branches covered.">            if (i == 0 || keys[i] != keys[i - 1]) {</span>
+<span class="fc" id="L148">                numEdges++;</span>
+            }
+        }
+<span class="fc" id="L151">        edgeVertices = new int[2 * numEdges];</span>
+<span class="fc" id="L152">        edgeOffsets = new int[numEdges + 1];</span>
+<span class="fc" id="L153">        var edge = -1;</span>
+<span class="fc" id="L154">        var boundary = 0;</span>
+<span class="fc" id="L155">        var nonManifoldEdge = false;</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        for (var i = 0; i &lt; numHalfEdges; i++) {</span>
+<span class="fc bfc" id="L157" title="All 4 branches covered.">            if (i == 0 || keys[i] != keys[i - 1]) {</span>
+<span class="fc" id="L158">                edge++;</span>
+<span class="fc" id="L159">                edgeOffsets[edge] = i;</span>
+<span class="fc" id="L160">                edgeVertices[2 * edge] = (int) (keys[i] &gt;&gt;&gt; Integer.SIZE);</span>
+<span class="fc" id="L161">                edgeVertices[2 * edge + 1] = (int) (keys[i] &amp; 0xFFFFFFFFL);</span>
+            }
+<span class="fc" id="L163">            final var halfEdge = halfEdgeIds[order[i]];</span>
+<span class="fc" id="L164">            edgeHalfEdges[i] = halfEdge;</span>
+<span class="fc" id="L165">            halfEdgeEdges[halfEdge] = edge;</span>
+        }
+<span class="fc" id="L167">        edgeOffsets[numEdges] = numHalfEdges;</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">        for (var e = 0; e &lt; numEdges; e++) {</span>
+<span class="fc" id="L169">            Arrays.sort(edgeHalfEdges, edgeOffsets[e], edgeOffsets[e + 1]);</span>
+<span class="fc" id="L170">            final var count = edgeOffsets[e + 1] - edgeOffsets[e];</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">            if (count == 1) {</span>
+<span class="fc" id="L172">                boundary++;</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            } else if (count &gt; 2) {</span>
+<span class="fc" id="L174">                nonManifoldEdge = true;</span>
+            }
+        }
+<span class="fc" id="L177">        numberOfBoundaryEdges = boundary;</span>
+
+        // triangles around each vertex (counting sort)
+<span class="fc" id="L180">        vertexOffsets = new int[numberOfVertices + 1];</span>
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        for (var t = 0; t &lt; numTriangles; t++) {</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">            if (valid[t]) {</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">                for (var k = 0; k &lt; SIDES; k++) {</span>
+<span class="fc" id="L184">                    vertexOffsets[indices[SIDES * t + k] + 1]++;</span>
+                }
+            }
+        }
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        for (var v = 0; v &lt; numberOfVertices; v++) {</span>
+<span class="fc" id="L189">            vertexOffsets[v + 1] += vertexOffsets[v];</span>
+        }
+<span class="fc" id="L191">        vertexTriangles = new int[numHalfEdges];</span>
+<span class="fc" id="L192">        final var next = Arrays.copyOf(vertexOffsets, numberOfVertices);</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        for (var t = 0; t &lt; numTriangles; t++) {</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">            if (valid[t]) {</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">                for (var k = 0; k &lt; SIDES; k++) {</span>
+<span class="fc" id="L196">                    vertexTriangles[next[indices[SIDES * t + k]]++] = t;</span>
+                }
+            }
+        }
+
+        // connected components through shared edges
+<span class="fc" id="L202">        final var parent = new int[numTriangles];</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        for (var t = 0; t &lt; numTriangles; t++) {</span>
+<span class="fc" id="L204">            parent[t] = t;</span>
+        }
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        for (var e = 0; e &lt; numEdges; e++) {</span>
+<span class="fc" id="L207">            final var first = edgeHalfEdges[edgeOffsets[e]] / SIDES;</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">            for (var i = edgeOffsets[e] + 1; i &lt; edgeOffsets[e + 1]; i++) {</span>
+<span class="fc" id="L209">                union(parent, first, edgeHalfEdges[i] / SIDES);</span>
+            }
+        }
+<span class="fc" id="L212">        triangleComponents = new int[numTriangles];</span>
+<span class="fc" id="L213">        final var labels = new int[numTriangles];</span>
+<span class="fc" id="L214">        Arrays.fill(labels, -1);</span>
+<span class="fc" id="L215">        var components = 0;</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        for (var t = 0; t &lt; numTriangles; t++) {</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">            if (!valid[t]) {</span>
+<span class="fc" id="L218">                triangleComponents[t] = -1;</span>
+<span class="fc" id="L219">                continue;</span>
+            }
+<span class="fc" id="L221">            final var root = find(parent, t);</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            if (labels[root] &lt; 0) {</span>
+<span class="fc" id="L223">                labels[root] = components++;</span>
+            }
+<span class="fc" id="L225">            triangleComponents[t] = labels[root];</span>
+        }
+<span class="fc" id="L227">        numberOfComponents = components;</span>
+
+<span class="fc bfc" id="L229" title="All 4 branches covered.">        manifold = !nonManifoldEdge &amp;&amp; areVertexFansConnected(indices, numberOfVertices);</span>
+<span class="fc" id="L230">    }</span>
+
+    /**
+     * Copy constructor. Every array is cloned.
+     *
+     * @param other instance to copy from.
+     */
+<span class="fc" id="L237">    TriangleMeshAdjacency(final TriangleMeshAdjacency other) {</span>
+<span class="fc" id="L238">        edgeVertices = other.edgeVertices.clone();</span>
+<span class="fc" id="L239">        edgeOffsets = other.edgeOffsets.clone();</span>
+<span class="fc" id="L240">        edgeHalfEdges = other.edgeHalfEdges.clone();</span>
+<span class="fc" id="L241">        halfEdgeEdges = other.halfEdgeEdges.clone();</span>
+<span class="fc" id="L242">        vertexOffsets = other.vertexOffsets.clone();</span>
+<span class="fc" id="L243">        vertexTriangles = other.vertexTriangles.clone();</span>
+<span class="fc" id="L244">        triangleComponents = other.triangleComponents.clone();</span>
+<span class="fc" id="L245">        numberOfBoundaryEdges = other.numberOfBoundaryEdges;</span>
+<span class="fc" id="L246">        numberOfComponents = other.numberOfComponents;</span>
+<span class="fc" id="L247">        manifold = other.manifold;</span>
+<span class="fc" id="L248">    }</span>
+
+    /**
+     * Gets the number of distinct edges.
+     *
+     * @return number of edges.
+     */
+    int getNumberOfEdges() {
+<span class="fc" id="L256">        return edgeVertices.length / 2;</span>
+    }
+
+    /**
+     * Gets the vertices of every edge.
+     *
+     * @return copy of the (lower, higher) vertex pairs, sorted by lower and then higher.
+     */
+    int[] getEdgeVertices() {
+<span class="fc" id="L265">        return edgeVertices.clone();</span>
+    }
+
+    /**
+     * Finds an edge.
+     *
+     * @param vertex1 first vertex.
+     * @param vertex2 second vertex.
+     * @return index of the edge, or -1 if the vertices are not joined by an edge.
+     */
+    int findEdge(final int vertex1, final int vertex2) {
+<span class="fc" id="L276">        final var lower = Math.min(vertex1, vertex2);</span>
+<span class="fc" id="L277">        final var higher = Math.max(vertex1, vertex2);</span>
+<span class="fc" id="L278">        var lo = 0;</span>
+<span class="fc" id="L279">        var hi = getNumberOfEdges() - 1;</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">        while (lo &lt;= hi) {</span>
+<span class="fc" id="L281">            final var mid = (lo + hi) &gt;&gt;&gt; 1;</span>
+<span class="fc" id="L282">            final var midLower = edgeVertices[2 * mid];</span>
+<span class="fc" id="L283">            final var midHigher = edgeVertices[2 * mid + 1];</span>
+<span class="fc bfc" id="L284" title="All 6 branches covered.">            if (midLower &lt; lower || (midLower == lower &amp;&amp; midHigher &lt; higher)) {</span>
+<span class="fc" id="L285">                lo = mid + 1;</span>
+<span class="fc bfc" id="L286" title="All 4 branches covered.">            } else if (midLower == lower &amp;&amp; midHigher == higher) {</span>
+<span class="fc" id="L287">                return mid;</span>
+            } else {
+<span class="fc" id="L289">                hi = mid - 1;</span>
+            }
+<span class="fc" id="L291">        }</span>
+<span class="fc" id="L292">        return -1;</span>
+    }
+
+    /**
+     * Gets the triangles that contain an edge.
+     *
+     * @param edge edge index.
+     * @return triangles of the edge, in increasing order.
+     */
+    int[] getEdgeTriangles(final int edge) {
+<span class="fc" id="L302">        final var start = edgeOffsets[edge];</span>
+<span class="fc" id="L303">        final var result = new int[edgeOffsets[edge + 1] - start];</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">        for (var i = 0; i &lt; result.length; i++) {</span>
+<span class="fc" id="L305">            result[i] = edgeHalfEdges[start + i] / SIDES;</span>
+        }
+<span class="fc" id="L307">        return result;</span>
+    }
+
+    /**
+     * Gets the triangles around a vertex.
+     *
+     * @param vertex vertex index.
+     * @return triangles around the vertex, in increasing order.
+     */
+    int[] getVertexTriangles(final int vertex) {
+<span class="fc" id="L317">        return Arrays.copyOfRange(vertexTriangles, vertexOffsets[vertex], vertexOffsets[vertex + 1]);</span>
+    }
+
+    /**
+     * Gets the vertices joined to a vertex by an edge.
+     *
+     * @param vertex vertex index.
+     * @return sorted neighbours without repeats.
+     */
+    int[] getVertexNeighbors(final int vertex) {
+<span class="fc" id="L327">        final var start = vertexOffsets[vertex];</span>
+<span class="fc" id="L328">        final var end = vertexOffsets[vertex + 1];</span>
+<span class="fc" id="L329">        final var tmp = new int[2 * (end - start)];</span>
+<span class="fc" id="L330">        var count = 0;</span>
+<span class="fc bfc" id="L331" title="All 2 branches covered.">        for (var i = start; i &lt; end; i++) {</span>
+<span class="fc" id="L332">            final var triangle = vertexTriangles[i];</span>
+<span class="fc bfc" id="L333" title="All 2 branches covered.">            for (var k = 0; k &lt; SIDES; k++) {</span>
+<span class="fc" id="L334">                final var edge = halfEdgeEdges[SIDES * triangle + k];</span>
+<span class="fc" id="L335">                final var lower = edgeVertices[2 * edge];</span>
+<span class="fc" id="L336">                final var higher = edgeVertices[2 * edge + 1];</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">                if (lower == vertex) {</span>
+<span class="fc" id="L338">                    tmp[count++] = higher;</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">                } else if (higher == vertex) {</span>
+<span class="fc" id="L340">                    tmp[count++] = lower;</span>
+                }
+            }
+        }
+<span class="fc" id="L344">        Arrays.sort(tmp, 0, count);</span>
+<span class="fc" id="L345">        var unique = 0;</span>
+<span class="fc bfc" id="L346" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc bfc" id="L347" title="All 4 branches covered.">            if (i == 0 || tmp[i] != tmp[i - 1]) {</span>
+<span class="fc" id="L348">                tmp[unique++] = tmp[i];</span>
+            }
+        }
+<span class="fc" id="L351">        return Arrays.copyOf(tmp, unique);</span>
+    }
+
+    /**
+     * Gets the edges that belong to exactly one triangle.
+     *
+     * @return two vertices (lower, higher) per boundary edge.
+     */
+    int[] getBoundaryEdges() {
+<span class="fc" id="L360">        final var result = new int[2 * numberOfBoundaryEdges];</span>
+<span class="fc" id="L361">        var pos = 0;</span>
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        for (var e = 0; e &lt; getNumberOfEdges(); e++) {</span>
+<span class="fc bfc" id="L363" title="All 2 branches covered.">            if (edgeOffsets[e + 1] - edgeOffsets[e] == 1) {</span>
+<span class="fc" id="L364">                result[pos++] = edgeVertices[2 * e];</span>
+<span class="fc" id="L365">                result[pos++] = edgeVertices[2 * e + 1];</span>
+            }
+        }
+<span class="fc" id="L368">        return result;</span>
+    }
+
+    /**
+     * Gets the number of edges that belong to exactly one triangle.
+     *
+     * @return number of boundary edges.
+     */
+    int getNumberOfBoundaryEdges() {
+<span class="fc" id="L377">        return numberOfBoundaryEdges;</span>
+    }
+
+    /**
+     * Indicates whether the mesh is manifold.
+     *
+     * @return true if no edge has more than two triangles and the triangles around every vertex form one fan.
+     */
+    boolean isManifold() {
+<span class="fc" id="L386">        return manifold;</span>
+    }
+
+    /**
+     * Indicates whether the mesh is closed.
+     *
+     * @return true if there is at least one edge and no boundary edge.
+     */
+    boolean isClosed() {
+<span class="fc bfc" id="L395" title="All 4 branches covered.">        return getNumberOfEdges() &gt; 0 &amp;&amp; numberOfBoundaryEdges == 0;</span>
+    }
+
+    /**
+     * Gets the number of connected components.
+     *
+     * @return number of components.
+     */
+    int getNumberOfComponents() {
+<span class="fc" id="L404">        return numberOfComponents;</span>
+    }
+
+    /**
+     * Gets the component of every triangle.
+     *
+     * @return copy of the components, -1 for skipped triangles.
+     */
+    int[] getTriangleComponents() {
+<span class="fc" id="L413">        return triangleComponents.clone();</span>
+    }
+
+    /**
+     * Sorts the keys in place.
+     * Uses irurueta-sorting, which sorts primitive {@code long} arrays and returns the original positions.
+     *
+     * @param keys keys to be sorted.
+     * @return original position of each sorted key.
+     */
+    private static int[] sortKeys(final long[] keys) {
+<span class="fc bfc" id="L424" title="All 2 branches covered.">        if (keys.length == 0) {</span>
+<span class="fc" id="L425">            return new int[0];</span>
+        }
+        try {
+<span class="fc" id="L428">            return Sorter.create().sortWithIndices(keys);</span>
+<span class="nc" id="L429">        } catch (final SortingException e) {</span>
+<span class="nc" id="L430">            throw new IllegalStateException(e);</span>
+        }
+    }
+
+    /**
+     * Checks that the triangles around every vertex form a single group when joined through the edges that
+     * contain that vertex.
+     *
+     * @param indices          triangle indices.
+     * @param numberOfVertices number of vertices.
+     * @return true if every vertex has a single fan.
+     */
+    private boolean areVertexFansConnected(final int[] indices, final int numberOfVertices) {
+<span class="fc" id="L443">        final var position = new int[triangleComponents.length];</span>
+<span class="fc bfc" id="L444" title="All 2 branches covered.">        for (var v = 0; v &lt; numberOfVertices; v++) {</span>
+<span class="fc" id="L445">            final var start = vertexOffsets[v];</span>
+<span class="fc" id="L446">            final var count = vertexOffsets[v + 1] - start;</span>
+<span class="fc bfc" id="L447" title="All 2 branches covered.">            if (count &lt; 2) {</span>
+<span class="fc" id="L448">                continue;</span>
+            }
+<span class="fc" id="L450">            final var local = new int[count];</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">            for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L452">                local[i] = i;</span>
+<span class="fc" id="L453">                position[vertexTriangles[start + i]] = i;</span>
+            }
+<span class="fc" id="L455">            var groups = count;</span>
+<span class="fc bfc" id="L456" title="All 2 branches covered.">            for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L457">                final var triangle = vertexTriangles[start + i];</span>
+<span class="fc" id="L458">                var corner = 0;</span>
+<span class="fc bfc" id="L459" title="All 2 branches covered.">                while (indices[SIDES * triangle + corner] != v) {</span>
+<span class="fc" id="L460">                    corner++;</span>
+                }
+<span class="fc" id="L462">                final var edge1 = halfEdgeEdges[SIDES * triangle + corner];</span>
+<span class="fc" id="L463">                final var edge2 = halfEdgeEdges[SIDES * triangle + (corner + SIDES - 1) % SIDES];</span>
+<span class="fc" id="L464">                groups -= joinEdge(local, position, edge1, i);</span>
+<span class="fc" id="L465">                groups -= joinEdge(local, position, edge2, i);</span>
+            }
+<span class="fc bfc" id="L467" title="All 2 branches covered.">            if (groups != 1) {</span>
+<span class="fc" id="L468">                return false;</span>
+            }
+        }
+<span class="fc" id="L471">        return true;</span>
+    }
+
+    /**
+     * Joins all the triangles of an edge with a triangle around a vertex.
+     *
+     * @param local    union-find over the triangles around the vertex.
+     * @param position position of each triangle in the list of triangles around the vertex.
+     * @param edge     edge index.
+     * @param item     position of the triangle to join with.
+     * @return number of unions that merged different groups.
+     */
+    private int joinEdge(final int[] local, final int[] position, final int edge, final int item) {
+<span class="fc" id="L484">        var merged = 0;</span>
+<span class="fc bfc" id="L485" title="All 2 branches covered.">        for (var i = edgeOffsets[edge]; i &lt; edgeOffsets[edge + 1]; i++) {</span>
+<span class="fc bfc" id="L486" title="All 2 branches covered.">            if (union(local, item, position[edgeHalfEdges[i] / SIDES])) {</span>
+<span class="fc" id="L487">                merged++;</span>
+            }
+        }
+<span class="fc" id="L490">        return merged;</span>
+    }
+
+    /**
+     * Finds the root of an element of a union-find structure.
+     *
+     * @param parent parents.
+     * @param item   element.
+     * @return root.
+     */
+    private static int find(final int[] parent, final int item) {
+<span class="fc" id="L501">        var current = item;</span>
+<span class="fc bfc" id="L502" title="All 2 branches covered.">        while (parent[current] != current) {</span>
+<span class="fc" id="L503">            parent[current] = parent[parent[current]];</span>
+<span class="fc" id="L504">            current = parent[current];</span>
+        }
+<span class="fc" id="L506">        return current;</span>
+    }
+
+    /**
+     * Joins two elements of a union-find structure.
+     *
+     * @param parent parents.
+     * @param a      first element.
+     * @param b      second element.
+     * @return true if they were in different groups.
+     */
+    private static boolean union(final int[] parent, final int a, final int b) {
+<span class="fc" id="L518">        final var rootA = find(parent, a);</span>
+<span class="fc" id="L519">        final var rootB = find(parent, b);</span>
+<span class="fc bfc" id="L520" title="All 2 branches covered.">        if (rootA == rootB) {</span>
+<span class="fc" id="L521">            return false;</span>
+        }
+<span class="fc" id="L523">        parent[Math.max(rootA, rootB)] = Math.min(rootA, rootB);</span>
+<span class="fc" id="L524">        return true;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

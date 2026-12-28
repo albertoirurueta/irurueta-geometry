@@ -1,0 +1,886 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VertexClusteringMeshSimplifier.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">VertexClusteringMeshSimplifier.java</span></div><h1>VertexClusteringMeshSimplifier.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import com.irurueta.geometry.estimators.LockedException;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+
+/**
+ * Simplifies meshes by vertex clustering: space is divided into a uniform grid of cubic cells, starting at the minimum
+ * corner of the bounding box of the mesh, and the vertices of each cell are replaced by their mean position. It is
+ * faster than edge collapse, but it does not preserve topology and gives a larger error for the same number of
+ * triangles.
+ * &lt;p&gt;
+ * Normals, colors and texture coordinates of the clustered vertices are averaged. Normals are normalized again, and
+ * are zero when they cancel out. When the mesh has texture coordinates, the vertices of a cell which are not connected
+ * through edges inside the cell remain separate vertices at the same position, each with its own averaged attributes,
+ * so that the two sides of a texture seam are not averaged. Triangles having two corners in the same cell, triangles
+ * with zero area and repeated triangles are removed.
+ * &lt;p&gt;
+ * Extra vertex attributes are averaged like colors. Triangle groups are kept: every output triangle has the group of
+ * the input triangle it comes from, and no output vertex is used by triangles of several groups. To do so, the vertices
+ * of a cell are clustered separately for each group, each with its own averaged attributes, but all of them are placed
+ * at the mean position of the cell, so that no gap appears between groups. Positions are the same as without groups.
+ * This also applies to the input mesh without its degenerate triangles and unused vertices, when it is the result: its
+ * vertices shared by several groups are duplicated.
+ * &lt;p&gt;
+ * The size of the cells can be set with {@link #setCellSize(Double)}, in which case no stop condition can be set.
+ * Otherwise, at least one stop condition must be set, and the cell size is searched by bisection:
+ * &lt;ul&gt;
+ * &lt;li&gt;With a target number of triangles, the smallest cell size whose number of triangles is at most the target is
+ * searched. It is returned if its error is within the maximum error, if any.&lt;/li&gt;
+ * &lt;li&gt;Otherwise, or without a target, the result is that of the largest tested cell size whose measured error is within
+ * the maximum error. Without a maximum error this is the coarsest mesh still having triangles.&lt;/li&gt;
+ * &lt;li&gt;If no tested cell size is within the maximum error, the result is the input mesh without its degenerate triangles
+ * and unused vertices.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * Because the number of triangles and the error do not always vary monotonically with the cell size, only tested and
+ * verified sizes are returned, which might not be optimal. A search never returns a mesh without triangles, unless the
+ * input has no triangles with a non-zero area.
+ * &lt;p&gt;
+ * The reported distances are positive infinity when the result has no triangles but the input had a surface, which
+ * only happens with a cell size which is too large for the mesh.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread for
+ * performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/mesh-simplification.html&quot;&gt;
+ * Mesh simplification&lt;/a&gt;.
+ */
+public class VertexClusteringMeshSimplifier extends MeshSimplifier {
+
+    /**
+     * Number of bisection steps of each search of a cell size.
+     */
+    private static final int SEARCH_STEPS = 24;
+
+    /**
+     * Smallest searched cell size, relative to the diagonal of the bounding box.
+     */
+    private static final double MINIMUM_RELATIVE_CELL_SIZE = 1e-9;
+
+    /**
+     * Largest searched cell size, relative to the diagonal of the bounding box. All vertices fall in one cell.
+     */
+    private static final double MAXIMUM_RELATIVE_CELL_SIZE = 2.0;
+
+    /**
+     * Norm of a sum of normals, relative to the sum of their norms, below which normals are considered to cancel out.
+     */
+    private static final double NORMAL_CANCELLATION_TOLERANCE = 1e-12;
+
+    /**
+     * Progress notified once vertices have been assigned to cells, when the cell size is set.
+     */
+    private static final double CELLS_PROGRESS = 0.25;
+
+    /**
+     * Progress notified once the mesh has been clustered, when the cell size is set.
+     */
+    private static final double CLUSTERING_PROGRESS = 0.5;
+
+    /**
+     * Size of the cells of the grid, or {@code null} to search it.
+     */
+    private Double cellSize;
+
+    /**
+     * Constructor.
+     */
+    public VertexClusteringMeshSimplifier() {
+<span class="fc" id="L108">        super();</span>
+<span class="fc" id="L109">    }</span>
+
+    /**
+     * Gets the size of the cells of the grid.
+     *
+     * @return length of the side of each cell, or {@code null} when the size is searched to meet the stop conditions.
+     */
+    public Double getCellSize() {
+<span class="fc" id="L117">        return cellSize;</span>
+    }
+
+    /**
+     * Sets the size of the cells of the grid. When set, no stop condition can be set. A size so small that the number
+     * of cells along the mesh is not a finite value makes {@link #simplify(TriangleMesh3D)} throw an
+     * {@link IllegalArgumentException}.
+     *
+     * @param cellSize length of the side of each cell, or {@code null} to search it according to the stop conditions.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is not greater than zero and finite.
+     */
+    public void setCellSize(final Double cellSize) throws LockedException {
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L131">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L133" title="All 6 branches covered.">        if (cellSize != null &amp;&amp; !(cellSize &gt; 0.0 &amp;&amp; cellSize &lt; Double.POSITIVE_INFINITY)) {</span>
+<span class="fc" id="L134">            throw new IllegalArgumentException(&quot;Cell size must be greater than zero and finite&quot;);</span>
+        }
+<span class="fc" id="L136">        this.cellSize = cellSize;</span>
+<span class="fc" id="L137">    }</span>
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public MeshSimplifierMethod getMethod() {
+<span class="fc" id="L144">        return MeshSimplifierMethod.VERTEX_CLUSTERING;</span>
+    }
+
+    /**
+     * Checks that either a cell size or at least one stop condition is set, but not both.
+     *
+     * @throws IllegalArgumentException if a cell size and a stop condition are set, or neither of them.
+     */
+    @Override
+    protected void checkConfiguration() {
+<span class="fc bfc" id="L154" title="All 4 branches covered.">        if (cellSize != null &amp;&amp; isStopConditionSet()) {</span>
+<span class="fc" id="L155">            throw new IllegalArgumentException(&quot;A cell size cannot be combined with stop conditions&quot;);</span>
+        }
+<span class="fc bfc" id="L157" title="All 4 branches covered.">        if (cellSize == null &amp;&amp; !isStopConditionSet()) {</span>
+<span class="fc" id="L158">            throw new IllegalArgumentException(&quot;A cell size or a stop condition must be set&quot;);</span>
+        }
+<span class="fc" id="L160">    }</span>
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws IllegalArgumentException if the cell size is too small for the size of the mesh.
+     */
+    @Override
+    protected MeshSimplificationResult doSimplify(final TriangleMesh3D mesh)
+            throws MeshSimplifierCancelledException {
+<span class="fc" id="L170">        final var input = new Input(mesh);</span>
+        final TriangleMesh3D simplified;
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        if (cellSize != null) {</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            if (Double.isInfinite(input.diagonal / cellSize)) {</span>
+<span class="fc" id="L174">                throw new IllegalArgumentException(&quot;Cell size is too small for the size of the mesh&quot;);</span>
+            }
+<span class="fc" id="L176">            simplified = cluster(input, cellSize, true);</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        } else if (input.cleaned.getNumberOfTriangles() == 0) {</span>
+<span class="fc" id="L178">            simplified = input.cleaned;</span>
+        } else {
+<span class="fc" id="L180">            simplified = search(input, effectiveTargetTriangles(mesh), effectiveMaximumError(mesh));</span>
+        }
+
+<span class="fc" id="L183">        final var distances = input.measure(simplified);</span>
+<span class="fc" id="L184">        return new MeshSimplificationResult(simplified, mesh.getNumberOfVertices(), mesh.getNumberOfTriangles(),</span>
+<span class="fc" id="L185">                simplified.getNumberOfVertices(), simplified.getNumberOfTriangles(), distances.maximum(),</span>
+<span class="fc" id="L186">                distances.mean());</span>
+    }
+
+    /**
+     * Searches the cell size meeting the stop conditions.
+     *
+     * @param input        data of the input mesh, which has triangles with a non-zero area.
+     * @param target       target number of triangles, or {@code null}.
+     * @param maximumError maximum error, or {@code null}.
+     * @return the simplified mesh.
+     * @throws MeshSimplifierCancelledException if the run is cancelled.
+     */
+    private TriangleMesh3D search(final Input input, final Integer target, final Double maximumError)
+            throws MeshSimplifierCancelledException {
+<span class="fc" id="L200">        final var minimum = Math.log(input.diagonal * MINIMUM_RELATIVE_CELL_SIZE);</span>
+<span class="fc" id="L201">        final var maximum = Math.log(input.diagonal * MAXIMUM_RELATIVE_CELL_SIZE);</span>
+<span class="fc" id="L202">        final var totalSteps = 2.0 * SEARCH_STEPS + 1.0;</span>
+<span class="fc" id="L203">        var step = 0;</span>
+
+<span class="fc bfc" id="L205" title="All 2 branches covered.">        if (target != null) {</span>
+            // a size of zero, which changes nothing but the removal of degenerate data, is the smallest possible one
+<span class="pc bpc" id="L207" title="1 of 4 branches missed.">            if (input.cleaned.getNumberOfTriangles() &lt;= target &amp;&amp; isWithin(input, input.cleaned, maximumError)) {</span>
+<span class="fc" id="L208">                return input.cleaned;</span>
+            }
+
+<span class="fc" id="L211">            TriangleMesh3D best = null;</span>
+<span class="fc" id="L212">            var low = minimum;</span>
+<span class="fc" id="L213">            var high = maximum;</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">            for (var i = 0; i &lt; SEARCH_STEPS; i++) {</span>
+<span class="fc" id="L215">                final var middle = 0.5 * (low + high);</span>
+<span class="fc" id="L216">                final var candidate = cluster(input, Math.exp(middle), false);</span>
+<span class="fc" id="L217">                final var triangles = candidate.getNumberOfTriangles();</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">                if (triangles &lt;= target) {</span>
+                    // sizes are tested in decreasing order among those meeting the target
+<span class="fc bfc" id="L220" title="All 2 branches covered.">                    if (triangles &gt; 0) {</span>
+<span class="fc" id="L221">                        best = candidate;</span>
+                    }
+<span class="fc" id="L223">                    high = middle;</span>
+                } else {
+<span class="fc" id="L225">                    low = middle;</span>
+                }
+<span class="fc" id="L227">                notifyProgress(++step / totalSteps);</span>
+            }
+<span class="fc bfc" id="L229" title="All 4 branches covered.">            if (best != null &amp;&amp; isWithin(input, best, maximumError)) {</span>
+<span class="fc" id="L230">                return best;</span>
+            }
+        }
+
+<span class="fc" id="L234">        var best = input.cleaned;</span>
+<span class="fc" id="L235">        var low = minimum;</span>
+<span class="fc" id="L236">        var high = maximum;</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        for (var i = 0; i &lt; SEARCH_STEPS; i++) {</span>
+<span class="fc" id="L238">            final var middle = 0.5 * (low + high);</span>
+<span class="fc" id="L239">            final var candidate = cluster(input, Math.exp(middle), false);</span>
+<span class="fc bfc" id="L240" title="All 4 branches covered.">            if (candidate.getNumberOfTriangles() &gt; 0 &amp;&amp; isWithin(input, candidate, maximumError)) {</span>
+                // sizes are tested in increasing order among those which are valid
+<span class="fc" id="L242">                best = candidate;</span>
+<span class="fc" id="L243">                low = middle;</span>
+            } else {
+<span class="fc" id="L245">                high = middle;</span>
+            }
+<span class="fc" id="L247">            notifyProgress(++step / totalSteps);</span>
+        }
+<span class="fc" id="L249">        return best;</span>
+    }
+
+    /**
+     * Indicates whether the error of a mesh is within a limit.
+     *
+     * @param input        data of the input mesh.
+     * @param candidate    simplified mesh.
+     * @param maximumError maximum error, or {@code null} when there is no limit.
+     * @return {@code true} if there is no limit or the measured error does not exceed it.
+     */
+    private static boolean isWithin(final Input input, final TriangleMesh3D candidate, final Double maximumError) {
+<span class="fc bfc" id="L261" title="All 4 branches covered.">        return maximumError == null || input.measure(candidate).maximum() &lt;= maximumError;</span>
+    }
+
+    /**
+     * Clusters the vertices of a mesh with a given cell size.
+     *
+     * @param input          data of the input mesh.
+     * @param size           length of the side of each cell.
+     * @param reportProgress whether progress of this single clustering is notified.
+     * @return the clustered mesh.
+     * @throws MeshSimplifierCancelledException if the run is cancelled.
+     */
+    private TriangleMesh3D cluster(final Input input, final double size, final boolean reportProgress)
+            throws MeshSimplifierCancelledException {
+<span class="fc" id="L275">        final var vertices = input.used.length;</span>
+
+        // cell of each used vertex, numbered in the order of its first vertex
+<span class="fc" id="L278">        final var cells = new HashMap&lt;Cell, Integer&gt;();</span>
+<span class="fc" id="L279">        final var cellOf = new int[vertices];</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">        for (var v = 0; v &lt; vertices; v++) {</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">            if (input.used[v]) {</span>
+<span class="fc" id="L282">                final var cell = new Cell(Math.floor((input.coordinates[3 * v] - input.minimum[0]) / size),</span>
+<span class="fc" id="L283">                        Math.floor((input.coordinates[3 * v + 1] - input.minimum[1]) / size),</span>
+<span class="fc" id="L284">                        Math.floor((input.coordinates[3 * v + 2] - input.minimum[2]) / size));</span>
+<span class="fc" id="L285">                cellOf[v] = cells.computeIfAbsent(cell, key -&gt; cells.size());</span>
+            }
+        }
+<span class="fc bfc" id="L288" title="All 2 branches covered.">        if (reportProgress) {</span>
+<span class="fc" id="L289">            notifyProgress(CELLS_PROGRESS);</span>
+        }
+
+        // vertex of the output of each used vertex, numbered in the order of its first vertex. Vertices of the same
+        // part are merged. Parts never mix triangle groups: connected parts cannot, because groups share no vertices
+        final int[] partOf;
+<span class="fc bfc" id="L295" title="All 2 branches covered.">        if (input.textured) {</span>
+<span class="fc" id="L296">            partOf = connectedParts(input.indices, cellOf, vertices);</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">        } else if (input.vertexGroups != null) {</span>
+<span class="fc" id="L298">            partOf = cellParts(cellOf, input.vertexGroups, input.used);</span>
+        } else {
+<span class="fc" id="L300">            partOf = cellOf;</span>
+        }
+<span class="fc" id="L302">        final var clusterOfPart = new int[vertices];</span>
+<span class="fc" id="L303">        Arrays.fill(clusterOfPart, -1);</span>
+<span class="fc" id="L304">        final var clusterOf = new int[vertices];</span>
+<span class="fc" id="L305">        var clusters = 0;</span>
+<span class="fc bfc" id="L306" title="All 2 branches covered.">        for (var v = 0; v &lt; vertices; v++) {</span>
+<span class="fc bfc" id="L307" title="All 2 branches covered.">            if (input.used[v]) {</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">                if (clusterOfPart[partOf[v]] &lt; 0) {</span>
+<span class="fc" id="L309">                    clusterOfPart[partOf[v]] = clusters++;</span>
+                }
+<span class="fc" id="L311">                clusterOf[v] = clusterOfPart[partOf[v]];</span>
+            }
+        }
+
+        // positions are averaged by cell, so that split vertices of a cell stay together. The copies of the vertices
+        // shared by several groups, which follow the input vertices, do not take part in the average
+<span class="fc" id="L317">        final var positions = average(input.coordinates, 3, input.originalUsed, cellOf, cells.size());</span>
+<span class="fc" id="L318">        final var cellOfCluster = new int[clusters];</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">        for (var v = 0; v &lt; vertices; v++) {</span>
+<span class="fc bfc" id="L320" title="All 2 branches covered.">            if (input.used[v]) {</span>
+<span class="fc" id="L321">                cellOfCluster[clusterOf[v]] = cellOf[v];</span>
+            }
+        }
+<span class="fc" id="L324">        final var coordinates = new double[3 * clusters];</span>
+<span class="fc bfc" id="L325" title="All 2 branches covered.">        for (var c = 0; c &lt; clusters; c++) {</span>
+<span class="fc" id="L326">            System.arraycopy(positions, 3 * cellOfCluster[c], coordinates, 3 * c, 3);</span>
+        }
+
+<span class="fc" id="L329">        final var triangles = clusterTriangles(input.indices, input.triangleGroups, cellOf, clusterOf, coordinates);</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">        if (reportProgress) {</span>
+<span class="fc" id="L331">            notifyProgress(CLUSTERING_PROGRESS);</span>
+        }
+
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        final var normals = input.normals == null ? null</span>
+<span class="fc" id="L335">                : averageNormals(input.normals, input.used, clusterOf, clusters);</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">        final var colors = input.colors == null ? null</span>
+<span class="fc" id="L337">                : average(input.colors, input.colorComponents, input.used, clusterOf, clusters);</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">        final var textureCoordinates = input.textureCoordinates == null ? null</span>
+<span class="fc" id="L339">                : average(input.textureCoordinates, TriangleMesh3D.TEXTURE_COMPONENTS, input.used, clusterOf,</span>
+                clusters);
+<span class="fc bfc" id="L341" title="All 2 branches covered.">        final var textureCoordinates2 = input.textureCoordinates2 == null ? null</span>
+<span class="fc" id="L342">                : average(input.textureCoordinates2, TriangleMesh3D.TEXTURE_COMPONENTS, input.used, clusterOf,</span>
+                clusters);
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        final var extraAttributes = input.extraAttributes == null ? null</span>
+<span class="fc" id="L345">                : average(input.extraAttributes, input.extraAttributeComponents, input.used, clusterOf, clusters);</span>
+
+<span class="fc" id="L347">        return compact(coordinates, triangles.indices(), normals, colors, input.colorComponents, textureCoordinates,</span>
+<span class="fc" id="L348">                textureCoordinates2, new Extras(extraAttributes, input.extraAttributeComponents, triangles.groups()));</span>
+    }
+
+    /**
+     * Numbers the pairs of cell and triangle group of the used vertices, in the order of their first vertex.
+     *
+     * @param cellOf       cell of each vertex.
+     * @param vertexGroups triangle group of each vertex.
+     * @param used         whether each vertex is used.
+     * @return for each used vertex, the number of its pair.
+     */
+    private static int[] cellParts(final int[] cellOf, final int[] vertexGroups, final boolean[] used) {
+        // only used for lookups, so its iteration order is irrelevant
+<span class="fc" id="L361">        final var parts = new HashMap&lt;Long, Integer&gt;();</span>
+<span class="fc" id="L362">        final var result = new int[used.length];</span>
+<span class="fc bfc" id="L363" title="All 2 branches covered.">        for (var v = 0; v &lt; used.length; v++) {</span>
+<span class="pc bpc" id="L364" title="1 of 2 branches missed.">            if (used[v]) {</span>
+<span class="fc" id="L365">                final var key = Long.valueOf((long) cellOf[v] &lt;&lt; Integer.SIZE</span>
+<span class="fc" id="L366">                        | Integer.toUnsignedLong(vertexGroups[v]));</span>
+<span class="fc" id="L367">                result[v] = parts.computeIfAbsent(key, k -&gt; parts.size());</span>
+            }
+        }
+<span class="fc" id="L370">        return result;</span>
+    }
+
+    /**
+     * Joins vertices of the same cell which are connected through edges inside the cell.
+     *
+     * @param indices  vertex indices of the triangles.
+     * @param cellOf   cell of each vertex.
+     * @param vertices number of vertices.
+     * @return for each vertex, a representative vertex of its connected part.
+     */
+    private static int[] connectedParts(final int[] indices, final int[] cellOf, final int vertices) {
+<span class="fc" id="L382">        final var parents = new int[vertices];</span>
+<span class="fc bfc" id="L383" title="All 2 branches covered.">        for (var v = 0; v &lt; vertices; v++) {</span>
+<span class="fc" id="L384">            parents[v] = v;</span>
+        }
+<span class="fc bfc" id="L386" title="All 2 branches covered.">        for (var i = 0; i &lt; indices.length; i += 3) {</span>
+<span class="fc bfc" id="L387" title="All 2 branches covered.">            for (var corner = 0; corner &lt; 3; corner++) {</span>
+<span class="fc" id="L388">                final var a = indices[i + corner];</span>
+<span class="fc" id="L389">                final var b = indices[i + (corner + 1) % 3];</span>
+<span class="fc bfc" id="L390" title="All 2 branches covered.">                if (cellOf[a] == cellOf[b]) {</span>
+<span class="fc" id="L391">                    parents[root(parents, a)] = root(parents, b);</span>
+                }
+            }
+        }
+<span class="fc bfc" id="L395" title="All 2 branches covered.">        for (var v = 0; v &lt; vertices; v++) {</span>
+<span class="fc" id="L396">            parents[v] = root(parents, v);</span>
+        }
+<span class="fc" id="L398">        return parents;</span>
+    }
+
+    /**
+     * Finds the representative of a vertex in a disjoint set forest, shortening the path to it.
+     *
+     * @param parents parent of each vertex.
+     * @param vertex  a vertex.
+     * @return representative of the set of the vertex.
+     */
+    private static int root(final int[] parents, final int vertex) {
+<span class="fc" id="L409">        var v = vertex;</span>
+<span class="fc bfc" id="L410" title="All 2 branches covered.">        while (parents[v] != v) {</span>
+<span class="fc" id="L411">            parents[v] = parents[parents[v]];</span>
+<span class="fc" id="L412">            v = parents[v];</span>
+        }
+<span class="fc" id="L414">        return v;</span>
+    }
+
+    /**
+     * Builds the triangles of the clustered mesh, removing those having two corners in the same cell, zero area or
+     * the same vertices as a previous one.
+     *
+     * @param indices     vertex indices of the input triangles.
+     * @param groups      group of each input triangle, or {@code null}.
+     * @param cellOf      cell of each input vertex.
+     * @param clusterOf   output vertex of each input vertex.
+     * @param coordinates coordinates of the output vertices.
+     * @return the output triangles.
+     */
+    private static Triangles clusterTriangles(final int[] indices, final int[] groups, final int[] cellOf,
+                                              final int[] clusterOf, final double[] coordinates) {
+<span class="fc" id="L430">        final var candidates = new int[indices.length];</span>
+<span class="fc" id="L431">        final var sources = new int[indices.length / 3];</span>
+<span class="fc" id="L432">        var size = 0;</span>
+<span class="fc bfc" id="L433" title="All 2 branches covered.">        for (var i = 0; i &lt; indices.length; i += 3) {</span>
+<span class="fc" id="L434">            final var a = indices[i];</span>
+<span class="fc" id="L435">            final var b = indices[i + 1];</span>
+<span class="fc" id="L436">            final var c = indices[i + 2];</span>
+<span class="fc bfc" id="L437" title="All 6 branches covered.">            if (cellOf[a] != cellOf[b] &amp;&amp; cellOf[b] != cellOf[c] &amp;&amp; cellOf[c] != cellOf[a]) {</span>
+<span class="fc" id="L438">                sources[size / 3] = i / 3;</span>
+<span class="fc" id="L439">                candidates[size++] = clusterOf[a];</span>
+<span class="fc" id="L440">                candidates[size++] = clusterOf[b];</span>
+<span class="fc" id="L441">                candidates[size++] = clusterOf[c];</span>
+            }
+        }
+
+<span class="fc" id="L445">        final var mesh = new TriangleMesh3D(coordinates, Arrays.copyOf(candidates, size));</span>
+<span class="fc" id="L446">        final var seen = new HashSet&lt;Triangle&gt;();</span>
+<span class="fc" id="L447">        final var result = new int[size];</span>
+<span class="fc bfc" id="L448" title="All 2 branches covered.">        final var resultGroups = groups == null ? null : new int[size / 3];</span>
+<span class="fc" id="L449">        var length = 0;</span>
+<span class="fc bfc" id="L450" title="All 2 branches covered.">        for (var t = 0; t &lt; size / 3; t++) {</span>
+<span class="fc bfc" id="L451" title="All 4 branches covered.">            if (mesh.getTriangleArea(t) &gt; 0.0 &amp;&amp; seen.add(Triangle.of(candidates[3 * t], candidates[3 * t + 1],</span>
+                    candidates[3 * t + 2]))) {
+<span class="fc" id="L453">                System.arraycopy(candidates, 3 * t, result, length, 3);</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">                if (groups != null) {</span>
+<span class="fc" id="L455">                    resultGroups[length / 3] = groups[sources[t]];</span>
+                }
+<span class="fc" id="L457">                length += 3;</span>
+            }
+        }
+<span class="fc" id="L460">        return new Triangles(Arrays.copyOf(result, length),</span>
+<span class="fc bfc" id="L461" title="All 2 branches covered.">                resultGroups == null ? null : Arrays.copyOf(resultGroups, length / 3));</span>
+    }
+
+    /**
+     * Averages the values of the used vertices of each group. Values are accumulated relative to those of the first
+     * vertex of the group, so that a group of equal values keeps them exactly.
+     *
+     * @param values     values of the vertices.
+     * @param components number of values per vertex.
+     * @param used       whether each vertex is used.
+     * @param groupOf    group of each vertex.
+     * @param groups     number of groups.
+     * @return mean values of each group.
+     */
+    private static double[] average(final double[] values, final int components, final boolean[] used,
+                                    final int[] groupOf, final int groups) {
+<span class="fc" id="L477">        final var first = new int[groups];</span>
+<span class="fc" id="L478">        Arrays.fill(first, -1);</span>
+<span class="fc" id="L479">        final var counts = new int[groups];</span>
+<span class="fc" id="L480">        final var result = new double[components * groups];</span>
+<span class="fc bfc" id="L481" title="All 2 branches covered.">        for (var v = 0; v &lt; used.length; v++) {</span>
+<span class="fc bfc" id="L482" title="All 2 branches covered.">            if (used[v]) {</span>
+<span class="fc" id="L483">                final var group = groupOf[v];</span>
+<span class="fc bfc" id="L484" title="All 2 branches covered.">                if (first[group] &lt; 0) {</span>
+<span class="fc" id="L485">                    first[group] = v;</span>
+                }
+<span class="fc" id="L487">                counts[group]++;</span>
+<span class="fc bfc" id="L488" title="All 2 branches covered.">                for (var i = 0; i &lt; components; i++) {</span>
+<span class="fc" id="L489">                    result[components * group + i] += values[components * v + i]</span>
+                            - values[components * first[group] + i];
+                }
+            }
+        }
+<span class="fc bfc" id="L494" title="All 2 branches covered.">        for (var group = 0; group &lt; groups; group++) {</span>
+<span class="fc bfc" id="L495" title="All 2 branches covered.">            for (var i = 0; i &lt; components; i++) {</span>
+<span class="fc" id="L496">                final var pos = components * group + i;</span>
+<span class="fc" id="L497">                result[pos] = values[components * first[group] + i] + result[pos] / counts[group];</span>
+            }
+        }
+<span class="fc" id="L500">        return result;</span>
+    }
+
+    /**
+     * Averages single precision values of the used vertices of each group.
+     *
+     * @param values     values of the vertices.
+     * @param components number of values per vertex.
+     * @param used       whether each vertex is used.
+     * @param groupOf    group of each vertex.
+     * @param groups     number of groups.
+     * @return mean values of each group.
+     */
+    private static float[] average(final float[] values, final int components, final boolean[] used,
+                                   final int[] groupOf, final int groups) {
+<span class="fc" id="L515">        final var doubles = new double[values.length];</span>
+<span class="fc bfc" id="L516" title="All 2 branches covered.">        for (var i = 0; i &lt; values.length; i++) {</span>
+<span class="fc" id="L517">            doubles[i] = values[i];</span>
+        }
+<span class="fc" id="L519">        final var means = average(doubles, components, used, groupOf, groups);</span>
+<span class="fc" id="L520">        final var result = new float[means.length];</span>
+<span class="fc bfc" id="L521" title="All 2 branches covered.">        for (var i = 0; i &lt; means.length; i++) {</span>
+<span class="fc" id="L522">            result[i] = (float) means[i];</span>
+        }
+<span class="fc" id="L524">        return result;</span>
+    }
+
+    /**
+     * Averages and normalizes the normals of the used vertices of each group.
+     *
+     * @param normals normals of the vertices.
+     * @param used    whether each vertex is used.
+     * @param groupOf group of each vertex.
+     * @param groups  number of groups.
+     * @return unit normal of each group, or zero when the normals of the group cancel out.
+     */
+    private static double[] averageNormals(final double[] normals, final boolean[] used, final int[] groupOf,
+                                           final int groups) {
+<span class="fc" id="L538">        final var result = new double[3 * groups];</span>
+<span class="fc" id="L539">        final var norms = new double[groups];</span>
+<span class="fc bfc" id="L540" title="All 2 branches covered.">        for (var v = 0; v &lt; used.length; v++) {</span>
+<span class="pc bpc" id="L541" title="1 of 2 branches missed.">            if (used[v]) {</span>
+<span class="fc" id="L542">                final var group = groupOf[v];</span>
+<span class="fc bfc" id="L543" title="All 2 branches covered.">                for (var i = 0; i &lt; 3; i++) {</span>
+<span class="fc" id="L544">                    result[3 * group + i] += normals[3 * v + i];</span>
+                }
+<span class="fc" id="L546">                norms[group] += Math.hypot(Math.hypot(normals[3 * v], normals[3 * v + 1]), normals[3 * v + 2]);</span>
+            }
+        }
+<span class="fc bfc" id="L549" title="All 2 branches covered.">        for (var group = 0; group &lt; groups; group++) {</span>
+<span class="fc" id="L550">            final var pos = 3 * group;</span>
+<span class="fc" id="L551">            final var norm = Math.hypot(Math.hypot(result[pos], result[pos + 1]), result[pos + 2]);</span>
+<span class="fc bfc" id="L552" title="All 2 branches covered.">            final var valid = norm &gt; NORMAL_CANCELLATION_TOLERANCE * norms[group];</span>
+<span class="fc bfc" id="L553" title="All 2 branches covered.">            for (var i = 0; i &lt; 3; i++) {</span>
+<span class="fc bfc" id="L554" title="All 2 branches covered.">                result[pos + i] = valid ? result[pos + i] / norm : 0.0;</span>
+            }
+        }
+<span class="fc" id="L557">        return result;</span>
+    }
+
+    /**
+     * Creates a mesh with only the vertices used by the triangles, keeping their relative order.
+     *
+     * @param coordinates         coordinates of the vertices.
+     * @param indices             vertex indices of the triangles.
+     * @param normals             normals, or {@code null}.
+     * @param colors              colors, or {@code null}.
+     * @param colorComponents     number of color components.
+     * @param textureCoordinates  first texture coordinates, or {@code null}.
+     * @param textureCoordinates2 second texture coordinates, or {@code null}.
+     * @param extras              extra attributes and triangle groups.
+     * @return the mesh.
+     */
+    private static TriangleMesh3D compact(final double[] coordinates, final int[] indices, final double[] normals,
+                                          final float[] colors, final int colorComponents,
+                                          final float[] textureCoordinates, final float[] textureCoordinates2,
+                                          final Extras extras) {
+<span class="fc" id="L577">        final var vertices = coordinates.length / 3;</span>
+<span class="fc" id="L578">        final var used = new boolean[vertices];</span>
+<span class="fc bfc" id="L579" title="All 2 branches covered.">        for (final var index : indices) {</span>
+<span class="fc" id="L580">            used[index] = true;</span>
+        }
+<span class="fc" id="L582">        final var map = new int[vertices];</span>
+<span class="fc" id="L583">        final var kept = new int[vertices];</span>
+<span class="fc" id="L584">        var count = 0;</span>
+<span class="fc bfc" id="L585" title="All 2 branches covered.">        for (var v = 0; v &lt; vertices; v++) {</span>
+<span class="fc bfc" id="L586" title="All 2 branches covered.">            if (used[v]) {</span>
+<span class="fc" id="L587">                kept[count] = v;</span>
+<span class="fc" id="L588">                map[v] = count++;</span>
+            }
+        }
+<span class="fc" id="L591">        final var newIndices = new int[indices.length];</span>
+<span class="fc bfc" id="L592" title="All 2 branches covered.">        for (var i = 0; i &lt; indices.length; i++) {</span>
+<span class="fc" id="L593">            newIndices[i] = map[indices[i]];</span>
+        }
+
+<span class="fc" id="L596">        final var selected = Arrays.copyOf(kept, count);</span>
+<span class="fc" id="L597">        final var mesh = new TriangleMesh3D(select(coordinates, 3, selected), newIndices,</span>
+<span class="fc bfc" id="L598" title="All 2 branches covered.">                normals == null ? null : select(normals, TriangleMesh3D.NORMAL_COMPONENTS, selected),</span>
+<span class="fc bfc" id="L599" title="All 2 branches covered.">                colors == null ? null : select(colors, colorComponents, selected), colorComponents,</span>
+<span class="fc bfc" id="L600" title="All 2 branches covered.">                textureCoordinates == null ? null</span>
+<span class="fc" id="L601">                        : select(textureCoordinates, TriangleMesh3D.TEXTURE_COMPONENTS, selected),</span>
+<span class="fc bfc" id="L602" title="All 2 branches covered.">                textureCoordinates2 == null ? null</span>
+<span class="fc" id="L603">                        : select(textureCoordinates2, TriangleMesh3D.TEXTURE_COMPONENTS, selected));</span>
+<span class="fc" id="L604">        mesh.setTriangleGroups(extras.triangleGroups());</span>
+<span class="fc bfc" id="L605" title="All 2 branches covered.">        mesh.setExtraAttributes(extras.attributes() == null ? null</span>
+<span class="fc" id="L606">                : select(extras.attributes(), extras.components(), selected), extras.components());</span>
+<span class="fc" id="L607">        return mesh;</span>
+    }
+
+    /**
+     * Copies the values of some vertices.
+     *
+     * @param values     values of all the vertices.
+     * @param components number of values per vertex.
+     * @param vertices   vertices to copy.
+     * @return values of the copied vertices.
+     */
+    private static double[] select(final double[] values, final int components, final int[] vertices) {
+<span class="fc" id="L619">        final var result = new double[components * vertices.length];</span>
+<span class="fc bfc" id="L620" title="All 2 branches covered.">        for (var i = 0; i &lt; vertices.length; i++) {</span>
+<span class="fc" id="L621">            System.arraycopy(values, components * vertices[i], result, components * i, components);</span>
+        }
+<span class="fc" id="L623">        return result;</span>
+    }
+
+    /**
+     * Copies the single precision values of some vertices.
+     *
+     * @param values     values of all the vertices.
+     * @param components number of values per vertex.
+     * @param vertices   vertices to copy.
+     * @return values of the copied vertices.
+     */
+    private static float[] select(final float[] values, final int components, final int[] vertices) {
+<span class="fc" id="L635">        final var result = new float[components * vertices.length];</span>
+<span class="fc bfc" id="L636" title="All 2 branches covered.">        for (var i = 0; i &lt; vertices.length; i++) {</span>
+<span class="fc" id="L637">            System.arraycopy(values, components * vertices[i], result, components * i, components);</span>
+        }
+<span class="fc" id="L639">        return result;</span>
+    }
+
+    /**
+     * Cell of the grid, identified by its position along each axis.
+     *
+     * @param x position along the x axis.
+     * @param y position along the y axis.
+     * @param z position along the z axis.
+     */
+<span class="fc" id="L649">    private record Cell(double x, double y, double z) {</span>
+    }
+
+    /**
+     * Triangles of a clustered mesh.
+     *
+     * @param indices vertex indices of the triangles.
+     * @param groups  group of each triangle, or {@code null}.
+     */
+<span class="fc" id="L658">    private record Triangles(int[] indices, int[] groups) {</span>
+    }
+
+    /**
+     * Optional data of a mesh which its constructors do not take.
+     *
+     * @param attributes     extra vertex attributes, or {@code null}.
+     * @param components     number of extra attribute components per vertex.
+     * @param triangleGroups group of each triangle, or {@code null}.
+     */
+<span class="fc" id="L668">    private record Extras(float[] attributes, int components, int[] triangleGroups) {</span>
+    }
+
+    /**
+     * Vertices of a triangle regardless of their order.
+     *
+     * @param first  lowest vertex.
+     * @param second middle vertex.
+     * @param third  highest vertex.
+     */
+<span class="fc" id="L678">    private record Triangle(int first, int second, int third) {</span>
+
+        /**
+         * Creates the key of a triangle.
+         *
+         * @param a first vertex.
+         * @param b second vertex.
+         * @param c third vertex.
+         * @return the key.
+         */
+        private static Triangle of(final int a, final int b, final int c) {
+<span class="fc" id="L689">            final var lowest = Math.min(a, Math.min(b, c));</span>
+<span class="fc" id="L690">            final var highest = Math.max(a, Math.max(b, c));</span>
+<span class="fc" id="L691">            return new Triangle(lowest, a + b + c - lowest - highest, highest);</span>
+        }
+    }
+
+    /**
+     * Data of the input mesh, read once per run.
+     */
+    private static final class Input {
+
+        /**
+         * Coordinates of the vertices.
+         */
+        private final double[] coordinates;
+
+        /**
+         * Vertex indices of the triangles.
+         */
+        private final int[] indices;
+
+        /**
+         * Normals of the vertices, or {@code null}.
+         */
+        private final double[] normals;
+
+        /**
+         * Colors of the vertices, or {@code null}.
+         */
+        private final float[] colors;
+
+        /**
+         * Number of color components.
+         */
+        private final int colorComponents;
+
+        /**
+         * First texture coordinates, or {@code null}.
+         */
+        private final float[] textureCoordinates;
+
+        /**
+         * Second texture coordinates, or {@code null}.
+         */
+        private final float[] textureCoordinates2;
+
+        /**
+         * Extra attributes of the vertices, or {@code null}.
+         */
+        private final float[] extraAttributes;
+
+        /**
+         * Number of extra attribute components.
+         */
+        private final int extraAttributeComponents;
+
+        /**
+         * Group of each triangle, or {@code null}.
+         */
+        private final int[] triangleGroups;
+
+        /**
+         * Triangle group of each vertex, or {@code null}.
+         */
+        private final int[] vertexGroups;
+
+        /**
+         * Whether the mesh has any texture coordinates.
+         */
+        private final boolean textured;
+
+        /**
+         * Whether each vertex is used by any triangle.
+         */
+        private final boolean[] used;
+
+        /**
+         * Whether each vertex of the mesh as given is used by any triangle. These vertices are the first ones of the
+         * split mesh.
+         */
+        private final boolean[] originalUsed;
+
+        /**
+         * Minimum corner of the bounding box of the used vertices.
+         */
+<span class="fc" id="L774">        private final double[] minimum = new double[3];</span>
+
+        /**
+         * Length of the diagonal of the bounding box of the used vertices.
+         */
+        private final double diagonal;
+
+        /**
+         * Input mesh without its degenerate triangles and unused vertices, and with vertices shared by several triangle
+         * groups split.
+         */
+        private final TriangleMesh3D cleaned;
+
+        /**
+         * Coordinates of the vertices of the triangles having a non-zero area, from which distances are measured.
+         */
+        private final double[] surfacePoints;
+
+        /**
+         * Constructor.
+         *
+         * @param original input mesh.
+         */
+<span class="fc" id="L797">        private Input(final TriangleMesh3D original) {</span>
+            // no vertex of the split mesh is shared by two triangle groups
+<span class="fc" id="L799">            final var mesh = TriangleGroupSplitter.split(original);</span>
+<span class="fc" id="L800">            coordinates = mesh.getCoordinates();</span>
+<span class="fc" id="L801">            indices = mesh.getIndices();</span>
+<span class="fc" id="L802">            normals = mesh.getNormals();</span>
+<span class="fc" id="L803">            colors = mesh.getColors();</span>
+<span class="fc" id="L804">            colorComponents = mesh.getColorComponents();</span>
+<span class="fc" id="L805">            textureCoordinates = mesh.getTextureCoordinates();</span>
+<span class="fc" id="L806">            textureCoordinates2 = mesh.getTextureCoordinates2();</span>
+<span class="fc" id="L807">            extraAttributes = mesh.getExtraAttributes();</span>
+<span class="fc" id="L808">            extraAttributeComponents = mesh.getExtraAttributeComponents();</span>
+<span class="fc" id="L809">            triangleGroups = mesh.getTriangleGroups();</span>
+<span class="fc" id="L810">            vertexGroups = TriangleGroupSplitter.vertexGroups(mesh);</span>
+<span class="pc bpc" id="L811" title="1 of 4 branches missed.">            textured = textureCoordinates != null || textureCoordinates2 != null;</span>
+
+<span class="fc" id="L813">            used = new boolean[coordinates.length / 3];</span>
+<span class="fc" id="L814">            final var maximum = new double[3];</span>
+<span class="fc" id="L815">            Arrays.fill(minimum, Double.POSITIVE_INFINITY);</span>
+<span class="fc" id="L816">            Arrays.fill(maximum, Double.NEGATIVE_INFINITY);</span>
+<span class="fc bfc" id="L817" title="All 2 branches covered.">            for (final var index : indices) {</span>
+<span class="fc" id="L818">                used[index] = true;</span>
+<span class="fc bfc" id="L819" title="All 2 branches covered.">                for (var axis = 0; axis &lt; 3; axis++) {</span>
+<span class="fc" id="L820">                    minimum[axis] = Math.min(minimum[axis], coordinates[3 * index + axis]);</span>
+<span class="fc" id="L821">                    maximum[axis] = Math.max(maximum[axis], coordinates[3 * index + axis]);</span>
+                }
+            }
+<span class="fc" id="L824">            originalUsed = Arrays.copyOf(used, original.getNumberOfVertices());</span>
+<span class="fc bfc" id="L825" title="All 2 branches covered.">            diagonal = indices.length == 0 ? 0.0 : Math.hypot(Math.hypot(maximum[0] - minimum[0],</span>
+                    maximum[1] - minimum[1]), maximum[2] - minimum[2]);
+
+<span class="fc" id="L828">            final var valid = new int[indices.length];</span>
+<span class="fc bfc" id="L829" title="All 2 branches covered.">            final var validGroups = triangleGroups == null ? null : new int[indices.length / 3];</span>
+<span class="fc" id="L830">            var length = 0;</span>
+<span class="fc bfc" id="L831" title="All 2 branches covered.">            for (var t = 0; t &lt; indices.length / 3; t++) {</span>
+<span class="fc bfc" id="L832" title="All 2 branches covered.">                if (mesh.getTriangleArea(t) &gt; 0.0) {</span>
+<span class="fc" id="L833">                    System.arraycopy(indices, 3 * t, valid, length, 3);</span>
+<span class="fc bfc" id="L834" title="All 2 branches covered.">                    if (triangleGroups != null) {</span>
+<span class="fc" id="L835">                        validGroups[length / 3] = triangleGroups[t];</span>
+                    }
+<span class="fc" id="L837">                    length += 3;</span>
+                }
+            }
+<span class="fc" id="L840">            final var validIndices = Arrays.copyOf(valid, length);</span>
+<span class="fc" id="L841">            cleaned = compact(coordinates, validIndices, normals, colors, colorComponents, textureCoordinates,</span>
+                    textureCoordinates2, new Extras(extraAttributes, extraAttributeComponents,
+<span class="fc bfc" id="L843" title="All 2 branches covered.">                            validGroups == null ? null : Arrays.copyOf(validGroups, length / 3)));</span>
+            // split copies are not surface points: distances are measured from the vertices of the mesh as given
+<span class="fc bfc" id="L845" title="All 2 branches covered.">            surfacePoints = mesh.getNumberOfVertices() == original.getNumberOfVertices() ? cleaned.getCoordinates()</span>
+<span class="fc" id="L846">                    : usedCoordinates(original.getCoordinates(), original.getIndices(), mesh);</span>
+<span class="fc" id="L847">        }</span>
+
+        /**
+         * Gets the coordinates of the vertices of the mesh as given used by triangles having a non-zero area.
+         *
+         * @param originalCoordinates coordinates of the mesh as given.
+         * @param originalIndices     indices of the mesh as given.
+         * @param split               split mesh, whose triangles are those of the mesh as given.
+         * @return coordinates of the used vertices, keeping their order.
+         */
+        private static double[] usedCoordinates(final double[] originalCoordinates, final int[] originalIndices,
+                                                final TriangleMesh3D split) {
+<span class="fc" id="L859">            final var onSurface = new boolean[originalCoordinates.length / 3];</span>
+<span class="fc bfc" id="L860" title="All 2 branches covered.">            for (var i = 0; i &lt; originalIndices.length; i++) {</span>
+<span class="fc bfc" id="L861" title="All 2 branches covered.">                if (split.getTriangleArea(i / 3) &gt; 0.0) {</span>
+<span class="fc" id="L862">                    onSurface[originalIndices[i]] = true;</span>
+                }
+            }
+<span class="fc" id="L865">            final var vertices = new int[onSurface.length];</span>
+<span class="fc" id="L866">            var count = 0;</span>
+<span class="fc bfc" id="L867" title="All 2 branches covered.">            for (var v = 0; v &lt; onSurface.length; v++) {</span>
+<span class="pc bpc" id="L868" title="1 of 2 branches missed.">                if (onSurface[v]) {</span>
+<span class="fc" id="L869">                    vertices[count++] = v;</span>
+                }
+            }
+<span class="fc" id="L872">            return select(originalCoordinates, 3, Arrays.copyOf(vertices, count));</span>
+        }
+
+        /**
+         * Measures the distance from the original surface vertices to a mesh.
+         *
+         * @param mesh simplified mesh.
+         * @return maximum and mean distances.
+         */
+        private MeshSurfaceDistance.Distances measure(final TriangleMesh3D mesh) {
+<span class="fc" id="L882">            return new MeshSurfaceDistance(mesh.getCoordinates(), mesh.getIndices()).measure(surfacePoints);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

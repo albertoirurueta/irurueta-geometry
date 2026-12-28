@@ -1,0 +1,706 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="420" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" fill="#111827" font-weight="600">Displacement field distort(x) - x of the radial and tangential parts</text>
+  <rect x="20" y="50" width="280" height="340" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <circle cx="60" cy="305" r="1.8" fill="#334155"/>
+  <line x1="60" y1="305" x2="88" y2="277" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="88,277 81.6,279.1 85.9,283.4" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="60" cy="280" r="1.8" fill="#334155"/>
+  <line x1="60" y1="280" x2="83.9" y2="262.1" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="83.9,262.1 77.3,263.3 80.9,268.1" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="60" cy="255" r="1.8" fill="#334155"/>
+  <line x1="60" y1="255" x2="80.3" y2="244.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="80.3,244.8 73.6,244.8 76.3,250.2" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="60" cy="230" r="1.8" fill="#334155"/>
+  <line x1="60" y1="230" x2="77.9" y2="225.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="77.9,225.5 71.3,224.1 72.8,229.9" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="60" cy="205" r="1.8" fill="#334155"/>
+  <line x1="60" y1="205" x2="77" y2="205" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="77,205 71,202 71,208" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="60" cy="180" r="1.8" fill="#334155"/>
+  <line x1="60" y1="180" x2="77.9" y2="184.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="77.9,184.5 72.8,180.1 71.3,185.9" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="60" cy="155" r="1.8" fill="#334155"/>
+  <line x1="60" y1="155" x2="80.3" y2="165.2" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="80.3,165.2 76.3,159.8 73.6,165.2" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="60" cy="130" r="1.8" fill="#334155"/>
+  <line x1="60" y1="130" x2="83.9" y2="147.9" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="83.9,147.9 80.9,141.9 77.3,146.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="60" cy="105" r="1.8" fill="#334155"/>
+  <line x1="60" y1="105" x2="88" y2="133" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="88,133 85.9,126.6 81.6,130.9" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="85" cy="305" r="1.8" fill="#334155"/>
+  <line x1="85" y1="305" x2="102.9" y2="281.1" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="102.9,281.1 96.9,284.1 101.7,287.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="85" cy="280" r="1.8" fill="#334155"/>
+  <line x1="85" y1="280" x2="99" y2="266" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="99,266 92.7,268.1 96.9,272.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="85" cy="255" r="1.8" fill="#334155"/>
+  <line x1="85" y1="255" x2="95.7" y2="247.9" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="95.7,247.9 89,248.7 92.4,253.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="85" cy="230" r="1.8" fill="#334155"/>
+  <line x1="85" y1="230" x2="93.5" y2="227.2" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="93.5,227.2 86.9,226.2 88.8,231.9" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="85" cy="205" r="1.8" fill="#334155"/>
+  <line x1="85" y1="205" x2="92.7" y2="205" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="92.7,205 86.7,202 86.7,208" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="85" cy="180" r="1.8" fill="#334155"/>
+  <line x1="85" y1="180" x2="93.5" y2="182.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="93.5,182.8 88.8,178.1 86.9,183.8" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="85" cy="155" r="1.8" fill="#334155"/>
+  <line x1="85" y1="155" x2="95.7" y2="162.1" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="95.7,162.1 92.4,156.3 89,161.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="85" cy="130" r="1.8" fill="#334155"/>
+  <line x1="85" y1="130" x2="99" y2="144" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="99,144 96.9,137.7 92.7,141.9" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="85" cy="105" r="1.8" fill="#334155"/>
+  <line x1="85" y1="105" x2="102.9" y2="128.9" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="102.9,128.9 101.7,122.3 96.9,125.9" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="110" cy="305" r="1.8" fill="#334155"/>
+  <line x1="110" y1="305" x2="120.2" y2="284.7" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="120.2,284.7 114.8,288.7 120.2,291.4" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="110" cy="280" r="1.8" fill="#334155"/>
+  <line x1="110" y1="280" x2="117.1" y2="269.3" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="117.1,269.3 111.3,272.6 116.3,276" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="110" cy="255" r="1.8" fill="#334155"/>
+  <line x1="110" y1="255" x2="114.6" y2="250.4" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="114.6,250.4 108.3,252.5 112.5,256.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="110" cy="230" r="1.8" fill="#334155"/>
+  <line x1="110" y1="230" x2="113" y2="228.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="113,228.5 106.3,228.5 109,233.9" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="110" cy="205" r="1.8" fill="#334155"/>
+  <line x1="110" y1="205" x2="112.4" y2="205" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="110" cy="180" r="1.8" fill="#334155"/>
+  <line x1="110" y1="180" x2="113" y2="181.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="113,181.5 109,176.1 106.3,181.5" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="110" cy="155" r="1.8" fill="#334155"/>
+  <line x1="110" y1="155" x2="114.6" y2="159.6" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="114.6,159.6 112.5,153.3 108.3,157.5" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="110" cy="130" r="1.8" fill="#334155"/>
+  <line x1="110" y1="130" x2="117.1" y2="140.7" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="117.1,140.7 116.3,134 111.3,137.4" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="110" cy="105" r="1.8" fill="#334155"/>
+  <line x1="110" y1="105" x2="120.2" y2="125.3" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="120.2,125.3 120.2,118.6 114.8,121.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="135" cy="305" r="1.8" fill="#334155"/>
+  <line x1="135" y1="305" x2="139.5" y2="287.1" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="139.5,287.1 135.1,292.2 140.9,293.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="135" cy="280" r="1.8" fill="#334155"/>
+  <line x1="135" y1="280" x2="137.8" y2="271.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="137.8,271.5 133.1,276.2 138.8,278.1" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="135" cy="255" r="1.8" fill="#334155"/>
+  <line x1="135" y1="255" x2="136.5" y2="252" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="136.5,252 131.1,256 136.5,258.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="135" cy="230" r="1.8" fill="#334155"/>
+  <line x1="135" y1="230" x2="135.6" y2="229.4" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="135" cy="205" r="1.8" fill="#334155"/>
+  <line x1="135" y1="205" x2="135.3" y2="205" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="135" cy="180" r="1.8" fill="#334155"/>
+  <line x1="135" y1="180" x2="135.6" y2="180.6" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="135" cy="155" r="1.8" fill="#334155"/>
+  <line x1="135" y1="155" x2="136.5" y2="158" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="136.5,158 136.5,151.3 131.1,154" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="135" cy="130" r="1.8" fill="#334155"/>
+  <line x1="135" y1="130" x2="137.8" y2="138.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="137.8,138.5 138.8,131.9 133.1,133.8" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="135" cy="105" r="1.8" fill="#334155"/>
+  <line x1="135" y1="105" x2="139.5" y2="122.9" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="139.5,122.9 140.9,116.3 135.1,117.8" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="160" cy="305" r="1.8" fill="#334155"/>
+  <line x1="160" y1="305" x2="160" y2="288" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="160,288 157,294 163,294" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="160" cy="280" r="1.8" fill="#334155"/>
+  <line x1="160" y1="280" x2="160" y2="272.3" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="160,272.3 157,278.3 163,278.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="160" cy="255" r="1.8" fill="#334155"/>
+  <line x1="160" y1="255" x2="160" y2="252.6" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="160" cy="230" r="1.8" fill="#334155"/>
+  <line x1="160" y1="230" x2="160" y2="229.7" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="160" cy="205" r="1.8" fill="#334155"/>
+  <line x1="160" y1="205" x2="160" y2="205" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="160" cy="180" r="1.8" fill="#334155"/>
+  <line x1="160" y1="180" x2="160" y2="180.3" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="160" cy="155" r="1.8" fill="#334155"/>
+  <line x1="160" y1="155" x2="160" y2="157.4" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="160" cy="130" r="1.8" fill="#334155"/>
+  <line x1="160" y1="130" x2="160" y2="137.7" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="160,137.7 163,131.7 157,131.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="160" cy="105" r="1.8" fill="#334155"/>
+  <line x1="160" y1="105" x2="160" y2="122" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="160,122 163,116 157,116" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="185" cy="305" r="1.8" fill="#334155"/>
+  <line x1="185" y1="305" x2="180.5" y2="287.1" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="180.5,287.1 179.1,293.7 184.9,292.2" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="185" cy="280" r="1.8" fill="#334155"/>
+  <line x1="185" y1="280" x2="182.2" y2="271.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="182.2,271.5 181.2,278.1 186.9,276.2" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="185" cy="255" r="1.8" fill="#334155"/>
+  <line x1="185" y1="255" x2="183.5" y2="252" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="183.5,252 183.5,258.7 188.9,256" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="185" cy="230" r="1.8" fill="#334155"/>
+  <line x1="185" y1="230" x2="184.4" y2="229.4" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="185" cy="205" r="1.8" fill="#334155"/>
+  <line x1="185" y1="205" x2="184.7" y2="205" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="185" cy="180" r="1.8" fill="#334155"/>
+  <line x1="185" y1="180" x2="184.4" y2="180.6" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="185" cy="155" r="1.8" fill="#334155"/>
+  <line x1="185" y1="155" x2="183.5" y2="158" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="183.5,158 188.9,154 183.5,151.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="185" cy="130" r="1.8" fill="#334155"/>
+  <line x1="185" y1="130" x2="182.2" y2="138.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="182.2,138.5 186.9,133.8 181.2,131.9" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="185" cy="105" r="1.8" fill="#334155"/>
+  <line x1="185" y1="105" x2="180.5" y2="122.9" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="180.5,122.9 184.9,117.8 179.1,116.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="210" cy="305" r="1.8" fill="#334155"/>
+  <line x1="210" y1="305" x2="199.8" y2="284.7" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="199.8,284.7 199.8,291.4 205.2,288.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="210" cy="280" r="1.8" fill="#334155"/>
+  <line x1="210" y1="280" x2="202.9" y2="269.3" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="202.9,269.3 203.7,276 208.7,272.6" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="210" cy="255" r="1.8" fill="#334155"/>
+  <line x1="210" y1="255" x2="205.4" y2="250.4" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="205.4,250.4 207.5,256.7 211.7,252.5" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="210" cy="230" r="1.8" fill="#334155"/>
+  <line x1="210" y1="230" x2="207" y2="228.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="207,228.5 211,233.9 213.7,228.5" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="210" cy="205" r="1.8" fill="#334155"/>
+  <line x1="210" y1="205" x2="207.6" y2="205" stroke="#2563eb" stroke-width="1.8"/>
+  <circle cx="210" cy="180" r="1.8" fill="#334155"/>
+  <line x1="210" y1="180" x2="207" y2="181.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="207,181.5 213.7,181.5 211,176.1" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="210" cy="155" r="1.8" fill="#334155"/>
+  <line x1="210" y1="155" x2="205.4" y2="159.6" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="205.4,159.6 211.7,157.5 207.5,153.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="210" cy="130" r="1.8" fill="#334155"/>
+  <line x1="210" y1="130" x2="202.9" y2="140.7" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="202.9,140.7 208.7,137.4 203.7,134" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="210" cy="105" r="1.8" fill="#334155"/>
+  <line x1="210" y1="105" x2="199.8" y2="125.3" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="199.8,125.3 205.2,121.3 199.8,118.6" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="235" cy="305" r="1.8" fill="#334155"/>
+  <line x1="235" y1="305" x2="217.1" y2="281.1" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="217.1,281.1 218.3,287.7 223.1,284.1" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="235" cy="280" r="1.8" fill="#334155"/>
+  <line x1="235" y1="280" x2="221" y2="266" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="221,266 223.1,272.3 227.3,268.1" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="235" cy="255" r="1.8" fill="#334155"/>
+  <line x1="235" y1="255" x2="224.3" y2="247.9" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="224.3,247.9 227.6,253.7 231,248.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="235" cy="230" r="1.8" fill="#334155"/>
+  <line x1="235" y1="230" x2="226.5" y2="227.2" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="226.5,227.2 231.2,231.9 233.1,226.2" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="235" cy="205" r="1.8" fill="#334155"/>
+  <line x1="235" y1="205" x2="227.3" y2="205" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="227.3,205 233.3,208 233.3,202" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="235" cy="180" r="1.8" fill="#334155"/>
+  <line x1="235" y1="180" x2="226.5" y2="182.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="226.5,182.8 233.1,183.8 231.2,178.1" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="235" cy="155" r="1.8" fill="#334155"/>
+  <line x1="235" y1="155" x2="224.3" y2="162.1" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="224.3,162.1 231,161.3 227.6,156.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="235" cy="130" r="1.8" fill="#334155"/>
+  <line x1="235" y1="130" x2="221" y2="144" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="221,144 227.3,141.9 223.1,137.7" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="235" cy="105" r="1.8" fill="#334155"/>
+  <line x1="235" y1="105" x2="217.1" y2="128.9" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="217.1,128.9 223.1,125.9 218.3,122.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="260" cy="305" r="1.8" fill="#334155"/>
+  <line x1="260" y1="305" x2="232" y2="277" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="232,277 234.1,283.4 238.4,279.1" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="260" cy="280" r="1.8" fill="#334155"/>
+  <line x1="260" y1="280" x2="236.1" y2="262.1" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="236.1,262.1 239.1,268.1 242.7,263.3" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="260" cy="255" r="1.8" fill="#334155"/>
+  <line x1="260" y1="255" x2="239.7" y2="244.8" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="239.7,244.8 243.7,250.2 246.4,244.8" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="260" cy="230" r="1.8" fill="#334155"/>
+  <line x1="260" y1="230" x2="242.1" y2="225.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="242.1,225.5 247.2,229.9 248.7,224.1" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="260" cy="205" r="1.8" fill="#334155"/>
+  <line x1="260" y1="205" x2="243" y2="205" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="243,205 249,208 249,202" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="260" cy="180" r="1.8" fill="#334155"/>
+  <line x1="260" y1="180" x2="242.1" y2="184.5" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="242.1,184.5 248.7,185.9 247.2,180.1" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="260" cy="155" r="1.8" fill="#334155"/>
+  <line x1="260" y1="155" x2="239.7" y2="165.2" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="239.7,165.2 246.4,165.2 243.7,159.8" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="260" cy="130" r="1.8" fill="#334155"/>
+  <line x1="260" y1="130" x2="236.1" y2="147.9" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="236.1,147.9 242.7,146.7 239.1,141.9" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="260" cy="105" r="1.8" fill="#334155"/>
+  <line x1="260" y1="105" x2="232" y2="133" stroke="#2563eb" stroke-width="1.8"/>
+  <polygon points="232,133 238.4,130.9 234.1,126.6" fill="#2563eb" fill-opacity="1" stroke="#2563eb" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="160" y="368" text-anchor="middle" font-size="13" fill="#111827">radial part: k1 = -0.2, k2 = 0.03</text>
+  <rect x="310" y="50" width="280" height="340" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <circle cx="350" cy="305" r="1.8" fill="#334155"/>
+  <line x1="350" y1="305" x2="346" y2="289" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="346,289 344.5,295.5 350.4,294.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="350" cy="280" r="1.8" fill="#334155"/>
+  <line x1="350" y1="280" x2="344.8" y2="269.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="344.8,269.9 344.8,276.6 350.2,273.8" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="350" cy="255" r="1.8" fill="#334155"/>
+  <line x1="350" y1="255" x2="343" y2="248.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="343,248.5 345.4,254.8 349.4,250.4" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="350" cy="230" r="1.8" fill="#334155"/>
+  <line x1="350" y1="230" x2="340.8" y2="224.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="340.8,224.9 344.5,230.4 347.5,225.2" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="350" cy="205" r="1.8" fill="#334155"/>
+  <line x1="350" y1="205" x2="338" y2="199" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="338,199 342,204.4 344.7,199" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="350" cy="180" r="1.8" fill="#334155"/>
+  <line x1="350" y1="180" x2="334.8" y2="170.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="334.8,170.9 338.4,176.5 341.4,171.4" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="350" cy="155" r="1.8" fill="#334155"/>
+  <line x1="350" y1="155" x2="331" y2="140.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="331,140.5 333.9,146.5 337.6,141.8" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="350" cy="130" r="1.8" fill="#334155"/>
+  <line x1="350" y1="130" x2="326.8" y2="107.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="326.8,107.9 329,114.2 333.2,109.8" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="350" cy="105" r="1.8" fill="#334155"/>
+  <line x1="350" y1="105" x2="322" y2="73" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="322,73 323.7,79.5 328.2,75.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="375" cy="305" r="1.8" fill="#334155"/>
+  <line x1="375" y1="305" x2="373.3" y2="289.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="373.3,289.6 370.9,295.9 376.9,295.2" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="375" cy="280" r="1.8" fill="#334155"/>
+  <line x1="375" y1="280" x2="372.8" y2="271" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="372.8,271 371.3,277.5 377.1,276.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="375" cy="255" r="1.8" fill="#334155"/>
+  <line x1="375" y1="255" x2="371.8" y2="250.1" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="371.8,250.1 372.6,256.8 377.6,253.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="375" cy="230" r="1.8" fill="#334155"/>
+  <line x1="375" y1="230" x2="370.3" y2="227" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="370.3,227 373.7,232.7 376.9,227.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="375" cy="205" r="1.8" fill="#334155"/>
+  <line x1="375" y1="205" x2="368.3" y2="201.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="368.3,201.6 372.3,207 375,201.6" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="375" cy="180" r="1.8" fill="#334155"/>
+  <line x1="375" y1="180" x2="365.8" y2="174" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="365.8,174 369.2,179.8 372.4,174.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="375" cy="155" r="1.8" fill="#334155"/>
+  <line x1="375" y1="155" x2="362.8" y2="144.1" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="362.8,144.1 365.2,150.4 369.2,145.9" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="375" cy="130" r="1.8" fill="#334155"/>
+  <line x1="375" y1="130" x2="359.3" y2="112" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="359.3,112 360.9,118.5 365.5,114.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="375" cy="105" r="1.8" fill="#334155"/>
+  <line x1="375" y1="105" x2="355.3" y2="77.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="355.3,77.6 356.3,84.2 361.2,80.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="400" cy="305" r="1.8" fill="#334155"/>
+  <line x1="400" y1="305" x2="399" y2="289.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="399,289.5 396.4,295.7 402.4,295.3" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="400" cy="280" r="1.8" fill="#334155"/>
+  <line x1="400" y1="280" x2="399.3" y2="271.4" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="399.3,271.4 396.8,277.6 402.8,277.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="400" cy="255" r="1.8" fill="#334155"/>
+  <line x1="400" y1="255" x2="399" y2="251" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="399,251 397.5,257.5 403.4,256.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="400" cy="230" r="1.8" fill="#334155"/>
+  <line x1="400" y1="230" x2="398.3" y2="228.4" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="400" cy="205" r="1.8" fill="#334155"/>
+  <line x1="400" y1="205" x2="397" y2="203.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="397,203.5 401,208.9 403.7,203.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="400" cy="180" r="1.8" fill="#334155"/>
+  <line x1="400" y1="180" x2="395.3" y2="176.4" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="395.3,176.4 398.2,182.4 401.8,177.6" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="400" cy="155" r="1.8" fill="#334155"/>
+  <line x1="400" y1="155" x2="393" y2="147" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="393,147 394.7,153.5 399.2,149.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="400" cy="130" r="1.8" fill="#334155"/>
+  <line x1="400" y1="130" x2="390.3" y2="115.4" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="390.3,115.4 391.1,122 396.1,118.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="400" cy="105" r="1.8" fill="#334155"/>
+  <line x1="400" y1="105" x2="387" y2="81.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="387,81.5 387.3,88.2 392.5,85.3" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="425" cy="305" r="1.8" fill="#334155"/>
+  <line x1="425" y1="305" x2="423.3" y2="288.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="423.3,288.6 420.9,294.9 426.9,294.3" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="425" cy="280" r="1.8" fill="#334155"/>
+  <line x1="425" y1="280" x2="424.3" y2="271" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="424.3,271 421.8,277.2 427.7,276.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="425" cy="255" r="1.8" fill="#334155"/>
+  <line x1="425" y1="255" x2="424.8" y2="251.1" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="424.8,251.1 422.1,257.3 428.1,256.9" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="425" cy="230" r="1.8" fill="#334155"/>
+  <line x1="425" y1="230" x2="424.8" y2="229" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="425" cy="205" r="1.8" fill="#334155"/>
+  <line x1="425" y1="205" x2="424.3" y2="204.6" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="425" cy="180" r="1.8" fill="#334155"/>
+  <line x1="425" y1="180" x2="423.3" y2="178" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="425" cy="155" r="1.8" fill="#334155"/>
+  <line x1="425" y1="155" x2="421.8" y2="149.1" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="421.8,149.1 422,155.8 427.3,152.9" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="425" cy="130" r="1.8" fill="#334155"/>
+  <line x1="425" y1="130" x2="419.8" y2="118" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="419.8,118 419.4,124.7 424.9,122.3" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="425" cy="105" r="1.8" fill="#334155"/>
+  <line x1="425" y1="105" x2="417.3" y2="84.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="417.3,84.6 416.6,91.3 422.2,89.2" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="450" cy="305" r="1.8" fill="#334155"/>
+  <line x1="450" y1="305" x2="446" y2="287" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="446,287 444.4,293.5 450.2,292.2" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="450" cy="280" r="1.8" fill="#334155"/>
+  <line x1="450" y1="280" x2="447.8" y2="269.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="447.8,269.9 446.1,276.4 452,275.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="450" cy="255" r="1.8" fill="#334155"/>
+  <line x1="450" y1="255" x2="449" y2="250.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="449,250.5 447.4,257 453.2,255.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="450" cy="230" r="1.8" fill="#334155"/>
+  <line x1="450" y1="230" x2="449.8" y2="228.9" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="450" cy="205" r="1.8" fill="#334155"/>
+  <line x1="450" y1="205" x2="450" y2="205" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="450" cy="180" r="1.8" fill="#334155"/>
+  <line x1="450" y1="180" x2="449.8" y2="178.9" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="450" cy="155" r="1.8" fill="#334155"/>
+  <line x1="450" y1="155" x2="449" y2="150.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="449,150.5 447.4,157 453.2,155.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="450" cy="130" r="1.8" fill="#334155"/>
+  <line x1="450" y1="130" x2="447.8" y2="119.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="447.8,119.9 446.1,126.4 452,125.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="450" cy="105" r="1.8" fill="#334155"/>
+  <line x1="450" y1="105" x2="446" y2="87" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="446,87 444.4,93.5 450.2,92.2" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="475" cy="305" r="1.8" fill="#334155"/>
+  <line x1="475" y1="305" x2="467.3" y2="284.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="467.3,284.6 466.6,291.3 472.2,289.2" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="475" cy="280" r="1.8" fill="#334155"/>
+  <line x1="475" y1="280" x2="469.8" y2="268" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="469.8,268 469.4,274.7 474.9,272.3" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="475" cy="255" r="1.8" fill="#334155"/>
+  <line x1="475" y1="255" x2="471.8" y2="249.1" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="471.8,249.1 472,255.8 477.3,252.9" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="475" cy="230" r="1.8" fill="#334155"/>
+  <line x1="475" y1="230" x2="473.3" y2="228" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="475" cy="205" r="1.8" fill="#334155"/>
+  <line x1="475" y1="205" x2="474.3" y2="204.6" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="475" cy="180" r="1.8" fill="#334155"/>
+  <line x1="475" y1="180" x2="474.8" y2="179" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="475" cy="155" r="1.8" fill="#334155"/>
+  <line x1="475" y1="155" x2="474.8" y2="151.1" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="474.8,151.1 472.1,157.3 478.1,156.9" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="475" cy="130" r="1.8" fill="#334155"/>
+  <line x1="475" y1="130" x2="474.3" y2="121" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="474.3,121 471.8,127.2 477.7,126.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="475" cy="105" r="1.8" fill="#334155"/>
+  <line x1="475" y1="105" x2="473.3" y2="88.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="473.3,88.6 470.9,94.9 476.9,94.3" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="500" cy="305" r="1.8" fill="#334155"/>
+  <line x1="500" y1="305" x2="487" y2="281.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="487,281.5 487.3,288.2 492.5,285.3" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="500" cy="280" r="1.8" fill="#334155"/>
+  <line x1="500" y1="280" x2="490.3" y2="265.4" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="490.3,265.4 491.1,272 496.1,268.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="500" cy="255" r="1.8" fill="#334155"/>
+  <line x1="500" y1="255" x2="493" y2="247" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="493,247 494.7,253.5 499.2,249.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="500" cy="230" r="1.8" fill="#334155"/>
+  <line x1="500" y1="230" x2="495.3" y2="226.4" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="495.3,226.4 498.2,232.4 501.8,227.6" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="500" cy="205" r="1.8" fill="#334155"/>
+  <line x1="500" y1="205" x2="497" y2="203.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="497,203.5 501,208.9 503.7,203.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="500" cy="180" r="1.8" fill="#334155"/>
+  <line x1="500" y1="180" x2="498.3" y2="178.4" stroke="#dc2626" stroke-width="1.8"/>
+  <circle cx="500" cy="155" r="1.8" fill="#334155"/>
+  <line x1="500" y1="155" x2="499" y2="151" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="499,151 497.5,157.5 503.4,156.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="500" cy="130" r="1.8" fill="#334155"/>
+  <line x1="500" y1="130" x2="499.3" y2="121.4" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="499.3,121.4 496.8,127.6 502.8,127.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="500" cy="105" r="1.8" fill="#334155"/>
+  <line x1="500" y1="105" x2="499" y2="89.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="499,89.5 496.4,95.7 502.4,95.3" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="525" cy="305" r="1.8" fill="#334155"/>
+  <line x1="525" y1="305" x2="505.3" y2="277.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="505.3,277.6 506.3,284.2 511.2,280.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="525" cy="280" r="1.8" fill="#334155"/>
+  <line x1="525" y1="280" x2="509.3" y2="262" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="509.3,262 510.9,268.5 515.5,264.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="525" cy="255" r="1.8" fill="#334155"/>
+  <line x1="525" y1="255" x2="512.8" y2="244.1" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="512.8,244.1 515.2,250.4 519.2,245.9" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="525" cy="230" r="1.8" fill="#334155"/>
+  <line x1="525" y1="230" x2="515.8" y2="224" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="515.8,224 519.2,229.8 522.4,224.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="525" cy="205" r="1.8" fill="#334155"/>
+  <line x1="525" y1="205" x2="518.3" y2="201.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="518.3,201.6 522.3,207 525,201.6" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="525" cy="180" r="1.8" fill="#334155"/>
+  <line x1="525" y1="180" x2="520.3" y2="177" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="520.3,177 523.7,182.7 526.9,177.7" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="525" cy="155" r="1.8" fill="#334155"/>
+  <line x1="525" y1="155" x2="521.8" y2="150.1" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="521.8,150.1 522.6,156.8 527.6,153.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="525" cy="130" r="1.8" fill="#334155"/>
+  <line x1="525" y1="130" x2="522.8" y2="121" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="522.8,121 521.3,127.5 527.1,126.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="525" cy="105" r="1.8" fill="#334155"/>
+  <line x1="525" y1="105" x2="523.3" y2="89.6" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="523.3,89.6 520.9,95.9 526.9,95.2" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="550" cy="305" r="1.8" fill="#334155"/>
+  <line x1="550" y1="305" x2="522" y2="273" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="522,273 523.7,279.5 528.2,275.5" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="550" cy="280" r="1.8" fill="#334155"/>
+  <line x1="550" y1="280" x2="526.8" y2="257.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="526.8,257.9 529,264.2 533.2,259.8" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="550" cy="255" r="1.8" fill="#334155"/>
+  <line x1="550" y1="255" x2="531" y2="240.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="531,240.5 533.9,246.5 537.6,241.8" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="550" cy="230" r="1.8" fill="#334155"/>
+  <line x1="550" y1="230" x2="534.8" y2="220.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="534.8,220.9 538.4,226.5 541.4,221.4" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="550" cy="205" r="1.8" fill="#334155"/>
+  <line x1="550" y1="205" x2="538" y2="199" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="538,199 542,204.4 544.7,199" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="550" cy="180" r="1.8" fill="#334155"/>
+  <line x1="550" y1="180" x2="540.8" y2="174.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="540.8,174.9 544.5,180.4 547.5,175.2" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="550" cy="155" r="1.8" fill="#334155"/>
+  <line x1="550" y1="155" x2="543" y2="148.5" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="543,148.5 545.4,154.8 549.4,150.4" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="550" cy="130" r="1.8" fill="#334155"/>
+  <line x1="550" y1="130" x2="544.8" y2="119.9" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="544.8,119.9 544.8,126.6 550.2,123.8" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="550" cy="105" r="1.8" fill="#334155"/>
+  <line x1="550" y1="105" x2="546" y2="89" stroke="#dc2626" stroke-width="1.8"/>
+  <polygon points="546,89 544.5,95.5 550.4,94.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="450" y="368" text-anchor="middle" font-size="13" fill="#111827">tangential part: p1 = 0.06, p2 = -0.04</text>
+  <rect x="600" y="50" width="280" height="340" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <circle cx="640" cy="305" r="1.8" fill="#334155"/>
+  <line x1="640" y1="305" x2="664" y2="261" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="664,261 658.5,264.8 663.8,267.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="640" cy="280" r="1.8" fill="#334155"/>
+  <line x1="640" y1="280" x2="658.7" y2="251.9" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="658.7,251.9 652.9,255.3 657.8,258.6" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="640" cy="255" r="1.8" fill="#334155"/>
+  <line x1="640" y1="255" x2="653.3" y2="238.3" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="653.3,238.3 647.2,241.2 651.9,244.9" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="640" cy="230" r="1.8" fill="#334155"/>
+  <line x1="640" y1="230" x2="648.6" y2="220.4" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="648.6,220.4 642.4,222.9 646.8,226.9" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="640" cy="205" r="1.8" fill="#334155"/>
+  <line x1="640" y1="205" x2="645" y2="199" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="645,199 638.9,201.7 643.5,205.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="640" cy="180" r="1.8" fill="#334155"/>
+  <line x1="640" y1="180" x2="642.6" y2="175.3" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="642.6,175.3 637.1,179.1 642.3,182" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="640" cy="155" r="1.8" fill="#334155"/>
+  <line x1="640" y1="155" x2="641.3" y2="150.7" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="641.3,150.7 636.7,155.5 642.4,157.3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="640" cy="130" r="1.8" fill="#334155"/>
+  <line x1="640" y1="130" x2="640.7" y2="125.8" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="640.7,125.8 636.8,131.3 642.7,132.2" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="640" cy="105" r="1.8" fill="#334155"/>
+  <line x1="640" y1="105" x2="640" y2="101" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="640,101 637,107 643,107" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665" cy="305" r="1.8" fill="#334155"/>
+  <line x1="665" y1="305" x2="681.2" y2="265.7" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="681.2,265.7 676.1,270.1 681.7,272.4" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665" cy="280" r="1.8" fill="#334155"/>
+  <line x1="665" y1="280" x2="676.8" y2="257" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="676.8,257 671.4,260.9 676.7,263.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665" cy="255" r="1.8" fill="#334155"/>
+  <line x1="665" y1="255" x2="672.5" y2="243" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="672.5,243 666.7,246.5 671.8,249.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665" cy="230" r="1.8" fill="#334155"/>
+  <line x1="665" y1="230" x2="668.7" y2="224.2" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="668.7,224.2 663,227.6 668,230.8" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665" cy="205" r="1.8" fill="#334155"/>
+  <line x1="665" y1="205" x2="666" y2="201.6" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="666,201.6 661.4,206.6 667.2,208.2" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665" cy="180" r="1.8" fill="#334155"/>
+  <line x1="665" y1="180" x2="664.2" y2="176.8" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="664.2,176.8 662.7,183.4 668.6,182" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665" cy="155" r="1.8" fill="#334155"/>
+  <line x1="665" y1="155" x2="663.5" y2="151.3" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="663.5,151.3 663,158 668.5,155.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665" cy="130" r="1.8" fill="#334155"/>
+  <line x1="665" y1="130" x2="663.3" y2="126" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="663.3,126 662.9,132.7 668.4,130.3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665" cy="105" r="1.8" fill="#334155"/>
+  <line x1="665" y1="105" x2="663.2" y2="101.6" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="663.2,101.6 663.3,108.3 668.6,105.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="690" cy="305" r="1.8" fill="#334155"/>
+  <line x1="690" y1="305" x2="699.2" y2="269.2" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="699.2,269.2 694.8,274.3 700.6,275.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="690" cy="280" r="1.8" fill="#334155"/>
+  <line x1="690" y1="280" x2="696.4" y2="260.7" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="696.4,260.7 691.7,265.4 697.4,267.3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="690" cy="255" r="1.8" fill="#334155"/>
+  <line x1="690" y1="255" x2="693.6" y2="246.4" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="693.6,246.4 688.5,250.7 694.1,253.1" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="690" cy="230" r="1.8" fill="#334155"/>
+  <line x1="690" y1="230" x2="691.2" y2="226.9" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="691.2,226.9 686.2,231.4 691.8,233.6" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="690" cy="205" r="1.8" fill="#334155"/>
+  <line x1="690" y1="205" x2="689.4" y2="203.5" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="690" cy="180" r="1.8" fill="#334155"/>
+  <line x1="690" y1="180" x2="688.2" y2="177.9" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="690" cy="155" r="1.8" fill="#334155"/>
+  <line x1="690" y1="155" x2="687.6" y2="151.6" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="687.6,151.6 688.6,158.3 693.5,154.8" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="690" cy="130" r="1.8" fill="#334155"/>
+  <line x1="690" y1="130" x2="687.4" y2="126.1" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="687.4,126.1 688.2,132.7 693.2,129.4" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="690" cy="105" r="1.8" fill="#334155"/>
+  <line x1="690" y1="105" x2="687.2" y2="101.8" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="687.2,101.8 688.9,108.3 693.4,104.3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="715" cy="305" r="1.8" fill="#334155"/>
+  <line x1="715" y1="305" x2="717.7" y2="270.8" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="717.7,270.8 714.3,276.5 720.2,277" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="715" cy="280" r="1.8" fill="#334155"/>
+  <line x1="715" y1="280" x2="717.1" y2="262.5" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="717.1,262.5 713.4,268.1 719.4,268.8" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="715" cy="255" r="1.8" fill="#334155"/>
+  <line x1="715" y1="255" x2="716.2" y2="248.1" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="716.2,248.1 712.2,253.5 718.1,254.6" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="715" cy="230" r="1.8" fill="#334155"/>
+  <line x1="715" y1="230" x2="715.4" y2="228.4" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="715" cy="205" r="1.8" fill="#334155"/>
+  <line x1="715" y1="205" x2="714.6" y2="204.6" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="715" cy="180" r="1.8" fill="#334155"/>
+  <line x1="715" y1="180" x2="713.9" y2="178.6" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="715" cy="155" r="1.8" fill="#334155"/>
+  <line x1="715" y1="155" x2="713.2" y2="152.1" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="713.2,152.1 713.8,158.8 718.9,155.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="715" cy="130" r="1.8" fill="#334155"/>
+  <line x1="715" y1="130" x2="712.6" y2="126.5" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="712.6,126.5 713.5,133.1 718.5,129.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="715" cy="105" r="1.8" fill="#334155"/>
+  <line x1="715" y1="105" x2="711.7" y2="102.5" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="711.7,102.5 714.7,108.5 718.3,103.8" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="740" cy="305" r="1.8" fill="#334155"/>
+  <line x1="740" y1="305" x2="736" y2="270" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="736,270 733.7,276.3 739.7,275.6" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="740" cy="280" r="1.8" fill="#334155"/>
+  <line x1="740" y1="280" x2="737.8" y2="262.1" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="737.8,262.1 735.5,268.5 741.5,267.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="740" cy="255" r="1.8" fill="#334155"/>
+  <line x1="740" y1="255" x2="739" y2="248.1" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="739,248.1 736.9,254.5 742.8,253.6" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="740" cy="230" r="1.8" fill="#334155"/>
+  <line x1="740" y1="230" x2="739.8" y2="228.6" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="740" cy="205" r="1.8" fill="#334155"/>
+  <line x1="740" y1="205" x2="740" y2="205" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="740" cy="180" r="1.8" fill="#334155"/>
+  <line x1="740" y1="180" x2="739.8" y2="179.2" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="740" cy="155" r="1.8" fill="#334155"/>
+  <line x1="740" y1="155" x2="739" y2="152.9" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="740" cy="130" r="1.8" fill="#334155"/>
+  <line x1="740" y1="130" x2="737.8" y2="127.6" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="737.8,127.6 739.7,134 744,129.9" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="740" cy="105" r="1.8" fill="#334155"/>
+  <line x1="740" y1="105" x2="736" y2="104" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="736,104 741.1,108.4 742.5,102.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="765" cy="305" r="1.8" fill="#334155"/>
+  <line x1="765" y1="305" x2="752.8" y2="266.8" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="752.8,266.8 751.8,273.4 757.5,271.6" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="765" cy="280" r="1.8" fill="#334155"/>
+  <line x1="765" y1="280" x2="756.9" y2="259.5" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="756.9,259.5 756.3,266.2 761.9,264" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="765" cy="255" r="1.8" fill="#334155"/>
+  <line x1="765" y1="255" x2="760.3" y2="246.1" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="760.3,246.1 760.4,252.9 765.7,250" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="765" cy="230" r="1.8" fill="#334155"/>
+  <line x1="765" y1="230" x2="762.6" y2="227.4" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="762.6,227.4 764.4,233.8 768.9,229.8" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="765" cy="205" r="1.8" fill="#334155"/>
+  <line x1="765" y1="205" x2="763.9" y2="204.6" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="765" cy="180" r="1.8" fill="#334155"/>
+  <line x1="765" y1="180" x2="764.1" y2="179.6" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="765" cy="155" r="1.8" fill="#334155"/>
+  <line x1="765" y1="155" x2="763.3" y2="154.1" stroke="#16a34a" stroke-width="1.8"/>
+  <circle cx="765" cy="130" r="1.8" fill="#334155"/>
+  <line x1="765" y1="130" x2="761.4" y2="129.5" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="761.4,129.5 766.9,133.3 767.8,127.4" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="765" cy="105" r="1.8" fill="#334155"/>
+  <line x1="765" y1="105" x2="758.8" y2="106.5" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="758.8,106.5 765.3,108 763.9,102.2" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="790" cy="305" r="1.8" fill="#334155"/>
+  <line x1="790" y1="305" x2="766.8" y2="261.2" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="766.8,261.2 767,267.9 772.3,265.1" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="790" cy="280" r="1.8" fill="#334155"/>
+  <line x1="790" y1="280" x2="773.1" y2="254.7" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="773.1,254.7 773.9,261.3 778.9,258" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="790" cy="255" r="1.8" fill="#334155"/>
+  <line x1="790" y1="255" x2="778.4" y2="242.4" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="778.4,242.4 780.2,248.8 784.6,244.8" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="790" cy="230" r="1.8" fill="#334155"/>
+  <line x1="790" y1="230" x2="782.3" y2="224.9" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="782.3,224.9 785.6,230.7 788.9,225.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="790" cy="205" r="1.8" fill="#334155"/>
+  <line x1="790" y1="205" x2="784.6" y2="203.5" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="784.6,203.5 789.6,208 791.2,202.2" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="790" cy="180" r="1.8" fill="#334155"/>
+  <line x1="790" y1="180" x2="785.3" y2="179.9" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="785.3,179.9 791.2,183 791.4,177" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="790" cy="155" r="1.8" fill="#334155"/>
+  <line x1="790" y1="155" x2="784.4" y2="155.6" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="784.4,155.6 790.7,157.9 790,152" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="790" cy="130" r="1.8" fill="#334155"/>
+  <line x1="790" y1="130" x2="782.1" y2="132.1" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="782.1,132.1 788.7,133.4 787.2,127.6" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="790" cy="105" r="1.8" fill="#334155"/>
+  <line x1="790" y1="105" x2="778.8" y2="109.8" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="778.8,109.8 785.5,110.2 783.2,104.7" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="815" cy="305" r="1.8" fill="#334155"/>
+  <line x1="815" y1="305" x2="777.3" y2="253.7" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="777.3,253.7 778.4,260.3 783.3,256.8" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="815" cy="280" r="1.8" fill="#334155"/>
+  <line x1="815" y1="280" x2="785.2" y2="248" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="785.2,248 787.1,254.4 791.5,250.3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="815" cy="255" r="1.8" fill="#334155"/>
+  <line x1="815" y1="255" x2="792" y2="237" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="792,237 794.9,243.1 798.6,238.3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="815" cy="230" r="1.8" fill="#334155"/>
+  <line x1="815" y1="230" x2="797.3" y2="221.2" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="797.3,221.2 801.3,226.5 804,221.2" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="815" cy="205" r="1.8" fill="#334155"/>
+  <line x1="815" y1="205" x2="800.5" y2="201.6" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="800.5,201.6 805.7,205.9 807,200.1" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="815" cy="180" r="1.8" fill="#334155"/>
+  <line x1="815" y1="180" x2="801.8" y2="179.8" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="801.8,179.8 807.7,182.9 807.8,176.9" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="815" cy="155" r="1.8" fill="#334155"/>
+  <line x1="815" y1="155" x2="801" y2="157.3" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="801,157.3 807.5,159.3 806.5,153.3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="815" cy="130" r="1.8" fill="#334155"/>
+  <line x1="815" y1="130" x2="798.7" y2="135" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="798.7,135 805.3,136.1 803.6,130.4" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="815" cy="105" r="1.8" fill="#334155"/>
+  <line x1="815" y1="105" x2="795.3" y2="113.6" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="795.3,113.6 802,113.9 799.6,108.4" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="840" cy="305" r="1.8" fill="#334155"/>
+  <line x1="840" y1="305" x2="784" y2="245" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="784,245 785.9,251.4 790.3,247.3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="840" cy="280" r="1.8" fill="#334155"/>
+  <line x1="840" y1="280" x2="792.8" y2="239.9" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="792.8,239.9 795.5,246.1 799.3,241.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="840" cy="255" r="1.8" fill="#334155"/>
+  <line x1="840" y1="255" x2="800.7" y2="230.3" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="800.7,230.3 804.2,236.1 807.4,231" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="840" cy="230" r="1.8" fill="#334155"/>
+  <line x1="840" y1="230" x2="806.9" y2="216.4" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="806.9,216.4 811.3,221.5 813.6,215.9" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="840" cy="205" r="1.8" fill="#334155"/>
+  <line x1="840" y1="205" x2="811" y2="199" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="811,199 816.3,203.2 817.5,197.3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="840" cy="180" r="1.8" fill="#334155"/>
+  <line x1="840" y1="180" x2="812.9" y2="179.3" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="812.9,179.3 818.8,182.5 819,176.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="840" cy="155" r="1.8" fill="#334155"/>
+  <line x1="840" y1="155" x2="812.7" y2="158.7" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="812.7,158.7 819,160.8 818.2,154.9" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="840" cy="130" r="1.8" fill="#334155"/>
+  <line x1="840" y1="130" x2="810.8" y2="137.8" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="810.8,137.8 817.4,139.2 815.8,133.4" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="840" cy="105" r="1.8" fill="#334155"/>
+  <line x1="840" y1="105" x2="808" y2="117" stroke="#16a34a" stroke-width="1.8"/>
+  <polygon points="808,117 814.7,117.7 812.6,112.1" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="740" y="368" text-anchor="middle" font-size="13" fill="#111827">sum (both parts together)</text>
+  <text x="170" y="384" text-anchor="middle" font-size="12.5" fill="#334155">arrows point inward: barrel</text>
+  <text x="460" y="384" text-anchor="middle" font-size="12.5" fill="#334155">not purely tangential: it has a radial part too</text>
+  <text x="750" y="384" text-anchor="middle" font-size="12.5" fill="#334155">displacements add: the terms are additive</text>
+</svg>

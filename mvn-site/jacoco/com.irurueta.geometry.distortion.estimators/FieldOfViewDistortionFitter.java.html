@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FieldOfViewDistortionFitter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">FieldOfViewDistortionFitter.java</span></div><h1>FieldOfViewDistortionFitter.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.numerical.NumericalException;
+import com.irurueta.numerical.roots.BrentSingleRootEstimator;
+
+/**
+ * Fitter of {@link com.irurueta.geometry.distortion.FieldOfViewDistortion}, whose only parameter is {@code omega}.
+ * The distorted radius of a point of radius {@code r} is {@code rho = atan(2 r tan(omega / 2)) / omega}, and the
+ * point is scaled by {@code rho / r}, so the distance between the observed distorted point and the one predicted by
+ * the model is minimised. The model is not linear, so the problem is solved for {@code q = omega^2}, since the
+ * derivative of the cost with respect to {@code omega} is zero at {@code omega = 0}:
+ * &lt;ol&gt;
+ *     &lt;li&gt;The cost is evaluated on a coarse grid of values of {@code omega} in {@code [0, pi)}.&lt;/li&gt;
+ *     &lt;li&gt;The root of the derivative of the cost with respect to {@code q} is found with
+ *     {@link BrentSingleRootEstimator} between the neighbours of the smallest value of the grid. The result is
+ *     {@code omega = 0} when the minimum is at the first value and the derivative there is not negative.&lt;/li&gt;
+ * &lt;/ol&gt;
+ * Near {@code q = 0} the series of the distorted radius is used, which otherwise loses precision:
+ * &lt;pre&gt;
+ * rho = r (1 + q (1/12 - r^2/3) + q^2 (1/120 - r^2/12 + r^4/5) + ...)
+ * &lt;/pre&gt;
+ * Points at the origin, and at a radius of {@code 0.5}, where the distorted radius does not depend on
+ * {@code omega}, carry no information. At least 1 point with a different radius and non-zero weight is required.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-field-of-view.html&quot;&gt;Distortion estimators: field of view&lt;/a&gt;.
+ */
+class FieldOfViewDistortionFitter extends DistortionFitter {
+
+    /**
+     * Minimum number of points.
+     */
+    static final int MIN_POINTS = 1;
+
+    /**
+     * Radius where the distorted radius does not depend on {@code omega}.
+     */
+    static final double INVARIANT_RADIUS = 0.5;
+
+    /**
+     * Points whose radius is closer than this to {@code 0} or to {@link #INVARIANT_RADIUS} are discarded.
+     */
+    static final double RADIUS_TOLERANCE = 1e-12;
+
+    /**
+     * Values of {@code q max(1, r^2)} below this use the series of the distorted radius. The series is an expansion in
+     * {@code r^2 q}, so its truncation error grows with the radius {@code r} of the point.
+     */
+    static final double SERIES_THRESHOLD = 1e-3;
+
+    /**
+     * Upper limit of {@code omega}, strictly below {@code pi}.
+     */
+    private static final double MAX_OMEGA = Math.PI - 1e-6;
+
+    /**
+     * Number of intervals of the grid of values of {@code omega}.
+     */
+    private static final int GRID_INTERVALS = 128;
+
+    /**
+     * Absolute tolerance of the root of the derivative, in {@code q}.
+     */
+    private static final double ROOT_TOLERANCE = 1e-14;
+
+    /**
+     * Constructor.
+     */
+    FieldOfViewDistortionFitter() {
+<span class="fc" id="L89">        super();</span>
+<span class="fc" id="L90">    }</span>
+
+    @Override
+    DistortionKind getKind() {
+<span class="fc" id="L94">        return DistortionKind.FIELD_OF_VIEW_DISTORTION;</span>
+    }
+
+    @Override
+    int getMinNumberOfPoints() {
+<span class="fc" id="L99">        return MIN_POINTS;</span>
+    }
+
+    @Override
+    double[] fit(final double[] ux, final double[] uy, final double[] dx, final double[] dy, final double[] weights,
+                 final int n) throws DistortionEstimatorException {
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (n &lt; MIN_POINTS) {</span>
+<span class="fc" id="L106">            throw new DistortionEstimatorException(&quot;At least &quot; + MIN_POINTS + &quot; point is required&quot;);</span>
+        }
+
+        // radius of the undistorted point, radius of the observed distorted point along the same direction, and
+        // squared weight
+<span class="fc" id="L111">        final var radii = new double[n];</span>
+<span class="fc" id="L112">        final var observed = new double[n];</span>
+<span class="fc" id="L113">        final var squaredWeights = new double[n];</span>
+<span class="fc" id="L114">        var count = 0;</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            final var weight = weights != null ? weights[i] : 1.0;</span>
+<span class="fc" id="L117">            final var radius = Math.hypot(ux[i], uy[i]);</span>
+<span class="fc bfc" id="L118" title="All 4 branches covered.">            if (weight == 0.0 || radius &lt; RADIUS_TOLERANCE</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">                    || Math.abs(radius - INVARIANT_RADIUS) &lt; RADIUS_TOLERANCE) {</span>
+<span class="fc" id="L120">                continue;</span>
+            }
+
+<span class="fc" id="L123">            radii[count] = radius;</span>
+<span class="fc" id="L124">            observed[count] = (ux[i] * dx[i] + uy[i] * dy[i]) / radius;</span>
+<span class="fc" id="L125">            squaredWeights[count] = weight * weight;</span>
+<span class="fc" id="L126">            count++;</span>
+        }
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        if (count == 0) {</span>
+<span class="fc" id="L129">            throw new DistortionEstimatorException(</span>
+                    &quot;At least 1 point with non-zero weight, and a radius other than 0 and 0.5 is required&quot;);
+        }
+
+<span class="fc" id="L133">        final var q = findMinimum(radii, observed, squaredWeights, count);</span>
+<span class="fc" id="L134">        final var omega = Math.sqrt(q);</span>
+<span class="pc bpc" id="L135" title="1 of 2 branches missed.">        if (!Double.isFinite(omega)) {</span>
+<span class="nc" id="L136">            throw new DistortionEstimatorException(&quot;Estimated omega is not finite&quot;);</span>
+        }
+<span class="fc" id="L138">        return new double[]{omega};</span>
+    }
+
+    /**
+     * Evaluates the cost, up to a constant, of a value of {@code q}.
+     *
+     * @param q              square of {@code omega}.
+     * @param radii          radii of the undistorted points.
+     * @param observed       radii of the observed distorted points, along the direction of the undistorted ones.
+     * @param squaredWeights squared weights of the points.
+     * @param count          number of points.
+     * @return cost.
+     */
+    static double cost(final double q, final double[] radii, final double[] observed,
+                       final double[] squaredWeights, final int count) {
+<span class="fc" id="L153">        var sum = 0.0;</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L155">            final var rho = distortedRadius(radii[i], q);</span>
+<span class="fc" id="L156">            sum += squaredWeights[i] * rho * (rho - 2.0 * observed[i]);</span>
+        }
+<span class="fc" id="L158">        return sum;</span>
+    }
+
+    /**
+     * Evaluates half the derivative of the cost with respect to {@code q}.
+     *
+     * @param q              square of {@code omega}.
+     * @param radii          radii of the undistorted points.
+     * @param observed       radii of the observed distorted points, along the direction of the undistorted ones.
+     * @param squaredWeights squared weights of the points.
+     * @param count          number of points.
+     * @return half the derivative of the cost.
+     */
+    static double costDerivative(final double q, final double[] radii, final double[] observed,
+                                 final double[] squaredWeights, final int count) {
+<span class="fc" id="L173">        var sum = 0.0;</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L175">            final var rho = distortedRadius(radii[i], q);</span>
+<span class="fc" id="L176">            sum += squaredWeights[i] * (rho - observed[i]) * distortedRadiusDerivative(radii[i], q);</span>
+        }
+<span class="fc" id="L178">        return sum;</span>
+    }
+
+    /**
+     * Computes the distorted radius of a point.
+     *
+     * @param r radius of the undistorted point.
+     * @param q square of {@code omega}.
+     * @return distorted radius.
+     */
+    static double distortedRadius(final double r, final double q) {
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        if (useSeries(r, q)) {</span>
+<span class="fc" id="L190">            final var r2 = r * r;</span>
+<span class="fc" id="L191">            final var c1 = 1.0 / 12.0 - r2 / 3.0;</span>
+<span class="fc" id="L192">            final var c2 = 1.0 / 120.0 - r2 / 12.0 + r2 * r2 / 5.0;</span>
+<span class="fc" id="L193">            final var c3 = 17.0 / 20160.0 - r2 * (11.0 / 720.0 - r2 * (1.0 / 12.0 - r2 / 7.0));</span>
+<span class="fc" id="L194">            final var c4 = 31.0 / 362880.0 - r2 * (11.0 / 4536.0 - r2 * (1.0 / 45.0 - r2 * (1.0 / 12.0 - r2 / 9.0)));</span>
+<span class="fc" id="L195">            return r * (1.0 + q * (c1 + q * (c2 + q * (c3 + q * c4))));</span>
+        }
+<span class="fc" id="L197">        final var omega = Math.sqrt(q);</span>
+<span class="fc" id="L198">        return Math.atan(2.0 * r * Math.tan(omega / 2.0)) / omega;</span>
+    }
+
+    /**
+     * Computes the derivative of the distorted radius of a point with respect to {@code q}.
+     *
+     * @param r radius of the undistorted point.
+     * @param q square of {@code omega}.
+     * @return derivative of the distorted radius.
+     */
+    static double distortedRadiusDerivative(final double r, final double q) {
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        if (useSeries(r, q)) {</span>
+<span class="fc" id="L210">            final var r2 = r * r;</span>
+<span class="fc" id="L211">            final var c1 = 1.0 / 12.0 - r2 / 3.0;</span>
+<span class="fc" id="L212">            final var c2 = 1.0 / 120.0 - r2 / 12.0 + r2 * r2 / 5.0;</span>
+<span class="fc" id="L213">            final var c3 = 17.0 / 20160.0 - r2 * (11.0 / 720.0 - r2 * (1.0 / 12.0 - r2 / 7.0));</span>
+<span class="fc" id="L214">            final var c4 = 31.0 / 362880.0 - r2 * (11.0 / 4536.0 - r2 * (1.0 / 45.0 - r2 * (1.0 / 12.0 - r2 / 9.0)));</span>
+<span class="fc" id="L215">            final var c5 = 691.0 / 79833600.0</span>
+                    - r2 * (641.0 / 1814400.0 - r2 * (289.0 / 60480.0
+                    - r2 * (7.0 / 240.0 - r2 * (1.0 / 12.0 - r2 / 11.0))));
+<span class="fc" id="L218">            return r * (c1 + q * (2.0 * c2 + q * (3.0 * c3 + q * (4.0 * c4 + q * 5.0 * c5))));</span>
+        }
+<span class="fc" id="L220">        final var omega = Math.sqrt(q);</span>
+<span class="fc" id="L221">        final var t = Math.tan(omega / 2.0);</span>
+<span class="fc" id="L222">        final var rho = Math.atan(2.0 * r * t) / omega;</span>
+        // d rho / d q = (r (1 + t^2) / (1 + 4 r^2 t^2) - rho) / (2 q)
+<span class="fc" id="L224">        return (r * (1.0 + t * t) / (1.0 + 4.0 * r * r * t * t) - rho) / (2.0 * q);</span>
+    }
+
+    /**
+     * Indicates whether the series of the distorted radius is used for a point.
+     * The series is accurate when {@code r^2 q} is small, while the closed form loses precision in the derivative
+     * when {@code q} is small.
+     *
+     * @param r radius of the undistorted point.
+     * @param q square of {@code omega}.
+     * @return true if the series is used, false if the closed form is used.
+     */
+    private static boolean useSeries(final double r, final double q) {
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        return q * Math.max(1.0, r * r) &lt; SERIES_THRESHOLD;</span>
+    }
+
+    /**
+     * Finds the value of {@code q} that minimises the cost.
+     *
+     * @param radii          radii of the undistorted points.
+     * @param observed       radii of the observed distorted points.
+     * @param squaredWeights squared weights of the points.
+     * @param count          number of points.
+     * @return value of {@code q} in {@code [0, MAX_OMEGA^2]}.
+     */
+    private static double findMinimum(final double[] radii, final double[] observed, final double[] squaredWeights,
+                                      final int count) {
+<span class="fc" id="L251">        var best = 0;</span>
+<span class="fc" id="L252">        var bestCost = Double.POSITIVE_INFINITY;</span>
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        for (var k = 0; k &lt;= GRID_INTERVALS; k++) {</span>
+<span class="fc" id="L254">            final var c = cost(gridQ(k), radii, observed, squaredWeights, count);</span>
+<span class="fc bfc" id="L255" title="All 2 branches covered.">            if (c &lt; bestCost) {</span>
+<span class="fc" id="L256">                bestCost = c;</span>
+<span class="fc" id="L257">                best = k;</span>
+            }
+        }
+
+<span class="fc bfc" id="L261" title="All 4 branches covered.">        if (best == 0 &amp;&amp; costDerivative(0.0, radii, observed, squaredWeights, count) &gt;= 0.0) {</span>
+<span class="fc" id="L262">            return 0.0;</span>
+        }
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        if (best == GRID_INTERVALS</span>
+<span class="pc bpc" id="L265" title="1 of 2 branches missed.">                &amp;&amp; costDerivative(gridQ(GRID_INTERVALS), radii, observed, squaredWeights, count) &lt;= 0.0) {</span>
+<span class="fc" id="L266">            return gridQ(GRID_INTERVALS);</span>
+        }
+
+<span class="fc" id="L269">        final var min = gridQ(Math.max(best - 1, 0));</span>
+<span class="fc" id="L270">        final var max = gridQ(Math.min(best + 1, GRID_INTERVALS));</span>
+        try {
+<span class="fc" id="L272">            final var estimator = new BrentSingleRootEstimator(</span>
+<span class="fc" id="L273">                    q -&gt; costDerivative(q, radii, observed, squaredWeights, count), min, max, ROOT_TOLERANCE);</span>
+<span class="fc" id="L274">            estimator.estimate();</span>
+<span class="fc" id="L275">            return estimator.getRoot();</span>
+<span class="nc" id="L276">        } catch (final NumericalException | RuntimeException e) {</span>
+            // the derivative does not change sign in the bracket: keep the smallest value of the grid
+<span class="nc" id="L278">            return gridQ(best);</span>
+        }
+    }
+
+    /**
+     * Gets the value of {@code q} of a node of the grid.
+     *
+     * @param k index of the node.
+     * @return square of the value of {@code omega} at the node.
+     */
+    private static double gridQ(final int k) {
+<span class="fc" id="L289">        final var omega = MAX_OMEGA * k / GRID_INTERVALS;</span>
+<span class="fc" id="L290">        return omega * omega;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

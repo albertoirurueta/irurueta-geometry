@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="330" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Triangles around a vertex: one fan or several</text>
+  <g>
+    <rect x="20" y="50" width="270" height="260" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <polygon points="155,175 85,175 155,105" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="155,175 155,105 225,175" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2"/>
+    <polygon points="155,175 225,175 155,245" fill="#fde68a" fill-opacity="0.7" stroke="#d97706" stroke-width="2"/>
+    <polygon points="155,175 155,245 85,175" fill="#fbcfe8" fill-opacity="0.7" stroke="#db2777" stroke-width="2"/>
+    <circle cx="155" cy="175" r="5" fill="#111827"/>
+    <text x="155" y="76" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">closed fan</text>
+    <text x="155" y="285" text-anchor="middle" font-size="12.5" fill="#111827">one fan: manifold vertex</text>
+  </g>
+  <g>
+    <rect x="315" y="50" width="270" height="260" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <polygon points="450,175 380,175 450,105" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="450,175 450,105 520,175" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2"/>
+    <polygon points="450,175 520,175 450,245" fill="#fde68a" fill-opacity="0.7" stroke="#d97706" stroke-width="2"/>
+    <circle cx="450" cy="175" r="5" fill="#111827"/>
+    <text x="450" y="76" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">open fan</text>
+    <text x="450" y="285" text-anchor="middle" font-size="12.5" fill="#111827">one fan, boundary vertex: manifold</text>
+  </g>
+  <g>
+    <rect x="610" y="50" width="270" height="260" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <polygon points="745,175 685,125 745,105" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+    <polygon points="745,175 685,225 685,125" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2"/>
+    <polygon points="745,175 805,125 805,225" fill="#fde68a" fill-opacity="0.7" stroke="#d97706" stroke-width="2"/>
+    <polygon points="745,175 805,225 745,245" fill="#fbcfe8" fill-opacity="0.7" stroke="#db2777" stroke-width="2"/>
+    <circle cx="745" cy="175" r="5" fill="#dc2626"/>
+    <text x="745" y="76" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">two fans on a vertex</text>
+    <text x="745" y="285" text-anchor="middle" font-size="12.5" fill="#111827">2 fans, 2 components: not manifold</text>
+  </g>
+</svg>

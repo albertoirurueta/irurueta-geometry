@@ -1,0 +1,469 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RationalDistortionFitter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">RationalDistortionFitter.java</span></div><h1>RationalDistortionFitter.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.numerical.EvaluationException;
+import com.irurueta.numerical.NumericalException;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+
+/**
+ * Fitter of {@link com.irurueta.geometry.distortion.RationalDistortion}. Parameters are ordered as
+ * {@code k1, k2, p1, p2, k3, k4, k5, k6}. The model is not linear in its parameters, so it is fitted by
+ * Levenberg-Marquardt from two starting points, and the result with the smallest weighted cost is kept:
+ * &lt;ul&gt;
+ *     &lt;li&gt;The fit of {@link BrownConradyDistortionFitter} with {@code k4 = k5 = k6 = 0}. It always has a positive
+ *     denominator.&lt;/li&gt;
+ *     &lt;li&gt;A linear solution in two steps, which is exact for exact points: {@code p1} and {@code p2} are found from
+ *     the perpendicular equation {@code x y_d - y x_d = r^2 (p1 x - p2 y)}; then, with the tangential part
+ *     {@code T} subtracted, {@code (x_d - T_x) - x = x (k1 r^2 + k2 r^4 + k3 r^6) - (x_d - T_x) (k4 r^2 + k5 r^4 +
+ *     k6 r^6)}, and the same for {@code y}. It is discarded when it fails or when a denominator is not positive.
+ *     With noisy points it is rarely valid, which is why it is not the only starting point.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * At least 6 points are required, because radial coefficients only appear in the component of the equations along
+ * the radius (once {@code p1} and {@code p2} are known from the perpendicular equations).
+ * &lt;p&gt;
+ * The parameters of this model are not unique, because different parameters can give the same mapping, so results
+ * should be compared by the points they distort and not by their parameters.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators-rational.html&quot;&gt;Distortion estimators: rational model&lt;/a&gt;.
+ */
+class RationalDistortionFitter extends DistortionFitter {
+
+    /**
+     * Minimum number of points.
+     */
+    static final int MIN_POINTS = 6;
+
+    /**
+     * Number of coordinates of each point, which is the number of samples that each point gives.
+     */
+    private static final int NUM_COORDINATES = 2;
+
+    /**
+     * Root mean square weighted residual below which a starting point is considered exact, and is not refined.
+     */
+    private static final double NEGLIGIBLE_RESIDUAL = 1e-12;
+
+    /**
+     * Fitter used to obtain the first starting point.
+     */
+<span class="fc" id="L74">    private final BrownConradyDistortionFitter brownConradyFitter = new BrownConradyDistortionFitter();</span>
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L79">    RationalDistortionFitter() {</span>
+<span class="fc" id="L80">    }</span>
+
+    @Override
+    DistortionKind getKind() {
+<span class="fc" id="L84">        return DistortionKind.RATIONAL_DISTORTION;</span>
+    }
+
+    @Override
+    int getMinNumberOfPoints() {
+<span class="fc" id="L89">        return MIN_POINTS;</span>
+    }
+
+    @Override
+    double[] fit(final double[] ux, final double[] uy, final double[] dx, final double[] dy, final double[] weights,
+                 final int n) throws DistortionEstimatorException {
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        if (n &lt; MIN_POINTS) {</span>
+<span class="fc" id="L96">            throw new DistortionEstimatorException(&quot;At least &quot; + MIN_POINTS + &quot; points are required&quot;);</span>
+        }
+
+        // points with zero weight do not contribute
+<span class="fc" id="L100">        final var m = countActive(weights, n);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (m &lt; MIN_POINTS) {</span>
+<span class="fc" id="L102">            throw new DistortionEstimatorException(&quot;Minimum &quot; + MIN_POINTS + &quot; points with non-zero weight are &quot;</span>
+                    + &quot;required&quot;);
+        }
+<span class="fc" id="L105">        final var data = new Data(m);</span>
+<span class="fc" id="L106">        var j = 0;</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">            final var weight = weights != null ? weights[i] : 1.0;</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            if (weight != 0.0) {</span>
+<span class="fc" id="L110">                data.ux[j] = ux[i];</span>
+<span class="fc" id="L111">                data.uy[j] = uy[i];</span>
+<span class="fc" id="L112">                data.dx[j] = dx[i];</span>
+<span class="fc" id="L113">                data.dy[j] = dy[i];</span>
+<span class="fc" id="L114">                data.weights[j] = weight;</span>
+<span class="fc" id="L115">                j++;</span>
+            }
+        }
+
+<span class="fc" id="L119">        final var starts = new ArrayList&lt;double[]&gt;(2);</span>
+<span class="fc" id="L120">        final var brown = brownConradyFitter.fit(data.ux, data.uy, data.dx, data.dy, data.weights, m);</span>
+<span class="fc" id="L121">        starts.add(new double[]{brown[0], brown[1], brown[2], brown[3], brown[4], 0.0, 0.0, 0.0});</span>
+<span class="fc" id="L122">        final var linear = linearStart(data);</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        if (linear != null) {</span>
+<span class="fc" id="L124">            starts.add(linear);</span>
+        }
+
+<span class="fc" id="L127">        double[] best = null;</span>
+<span class="fc" id="L128">        var bestCost = Double.POSITIVE_INFINITY;</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        for (final var start : starts) {</span>
+<span class="fc" id="L130">            final var candidate = refine(start, data);</span>
+<span class="fc" id="L131">            final var cost = cost(candidate, data);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            if (cost &lt; bestCost) {</span>
+<span class="fc" id="L133">                bestCost = cost;</span>
+<span class="fc" id="L134">                best = candidate;</span>
+            }
+<span class="fc" id="L136">        }</span>
+
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">        if (best == null) {</span>
+<span class="nc" id="L139">            throw new DistortionEstimatorException(&quot;No valid solution was found&quot;);</span>
+        }
+<span class="fc" id="L141">        return best;</span>
+    }
+
+    /**
+     * Counts the points with non-zero weight.
+     *
+     * @param weights weights, or null when all of them are 1.
+     * @param n       number of points.
+     * @return number of points with non-zero weight.
+     */
+    private static int countActive(final double[] weights, final int n) {
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        if (weights == null) {</span>
+<span class="fc" id="L153">            return n;</span>
+        }
+<span class="fc" id="L155">        var count = 0;</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            if (weights[i] != 0.0) {</span>
+<span class="fc" id="L158">                count++;</span>
+            }
+        }
+<span class="fc" id="L161">        return count;</span>
+    }
+
+    /**
+     * Computes the linear solution in two steps.
+     *
+     * @param data points with non-zero weight.
+     * @return parameters, or null when the solution cannot be computed or the denominator is not positive at some
+     * point.
+     */
+    private static double[] linearStart(final Data data) {
+<span class="fc" id="L172">        final var m = data.size();</span>
+        try {
+            // step 1: tangential coefficients from the equation perpendicular to the radius
+<span class="fc" id="L175">            final var a1 = new Matrix(m, 2);</span>
+<span class="fc" id="L176">            final var b1 = new double[m];</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">            for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc" id="L178">                final var x = data.ux[i];</span>
+<span class="fc" id="L179">                final var y = data.uy[i];</span>
+<span class="fc" id="L180">                final var weight = data.weights[i];</span>
+<span class="fc" id="L181">                final var r2 = x * x + y * y;</span>
+<span class="fc" id="L182">                a1.setElementAt(i, 0, weight * r2 * x);</span>
+<span class="fc" id="L183">                a1.setElementAt(i, 1, -weight * r2 * y);</span>
+<span class="fc" id="L184">                b1[i] = weight * (x * data.dy[i] - y * data.dx[i]);</span>
+            }
+<span class="fc" id="L186">            final var tangential = DistortionLinearSolver.solve(a1, b1);</span>
+<span class="fc" id="L187">            final var p1 = tangential[0];</span>
+<span class="fc" id="L188">            final var p2 = tangential[1];</span>
+
+            // step 2: radial coefficients, once the tangential part has been subtracted
+<span class="fc" id="L191">            final var a2 = new Matrix(NUM_COORDINATES * m, 6);</span>
+<span class="fc" id="L192">            final var b2 = new double[NUM_COORDINATES * m];</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">            for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc" id="L194">                final var x = data.ux[i];</span>
+<span class="fc" id="L195">                final var y = data.uy[i];</span>
+<span class="fc" id="L196">                final var weight = data.weights[i];</span>
+<span class="fc" id="L197">                final var r2 = x * x + y * y;</span>
+<span class="fc" id="L198">                final var r4 = r2 * r2;</span>
+<span class="fc" id="L199">                final var r6 = r4 * r2;</span>
+<span class="fc" id="L200">                final var tx = 2.0 * p1 * x * y + p2 * (r2 + 2.0 * x * x);</span>
+<span class="fc" id="L201">                final var ty = p1 * (r2 + 2.0 * y * y) + 2.0 * p2 * x * y;</span>
+<span class="fc" id="L202">                final var rx = data.dx[i] - tx;</span>
+<span class="fc" id="L203">                final var ry = data.dy[i] - ty;</span>
+
+<span class="fc" id="L205">                fillRadialRow(a2, NUM_COORDINATES * i, weight, x, rx, r2, r4, r6);</span>
+<span class="fc" id="L206">                b2[NUM_COORDINATES * i] = weight * (rx - x);</span>
+<span class="fc" id="L207">                fillRadialRow(a2, NUM_COORDINATES * i + 1, weight, y, ry, r2, r4, r6);</span>
+<span class="fc" id="L208">                b2[NUM_COORDINATES * i + 1] = weight * (ry - y);</span>
+            }
+<span class="fc" id="L210">            final var radial = DistortionLinearSolver.solve(a2, b2);</span>
+
+<span class="fc" id="L212">            final var result = new double[]{radial[0], radial[1], p1, p2, radial[2], radial[3], radial[4],</span>
+                    radial[5]};
+<span class="fc bfc" id="L214" title="All 2 branches covered.">            for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc" id="L215">                final var r2 = data.ux[i] * data.ux[i] + data.uy[i] * data.uy[i];</span>
+<span class="fc" id="L216">                final var denominator = denominator(result, r2);</span>
+<span class="pc bpc" id="L217" title="1 of 4 branches missed.">                if (Double.isNaN(denominator) || denominator &lt;= 0.0) {</span>
+<span class="fc" id="L218">                    return null;</span>
+                }
+            }
+<span class="fc" id="L221">            return result;</span>
+<span class="nc" id="L222">        } catch (final AlgebraException | DistortionEstimatorException e) {</span>
+<span class="nc" id="L223">            return null;</span>
+        }
+    }
+
+    /**
+     * Fills a row of the second step of the linear solution.
+     *
+     * @param a      matrix where the row is stored.
+     * @param row    index of the row.
+     * @param weight weight of the point.
+     * @param value  coordinate of the undistorted point.
+     * @param target coordinate of the distorted point without its tangential part.
+     * @param r2     squared radius.
+     * @param r4     radius to the power of 4.
+     * @param r6     radius to the power of 6.
+     */
+    private static void fillRadialRow(final Matrix a, final int row, final double weight, final double value,
+                                      final double target, final double r2, final double r4, final double r6) {
+<span class="fc" id="L241">        a.setElementAt(row, 0, weight * value * r2);</span>
+<span class="fc" id="L242">        a.setElementAt(row, 1, weight * value * r4);</span>
+<span class="fc" id="L243">        a.setElementAt(row, 2, weight * value * r6);</span>
+<span class="fc" id="L244">        a.setElementAt(row, 3, -weight * target * r2);</span>
+<span class="fc" id="L245">        a.setElementAt(row, 4, -weight * target * r4);</span>
+<span class="fc" id="L246">        a.setElementAt(row, 5, -weight * target * r6);</span>
+<span class="fc" id="L247">    }</span>
+
+    /**
+     * Refines a starting point with Levenberg-Marquardt.
+     * &lt;p&gt;
+     * The multidimension fitter is used with two samples per point (the third dimension of a sample selects the
+     * coordinate) because the degrees of freedom of the multivariate one do not count the outputs of each sample,
+     * and with 8 or fewer points and 8 parameters its chi square is infinite or negative. Standard deviations are
+     * {@code s / weight}, where {@code s} is the root mean square weighted residual of the start, because the
+     * convergence tolerance of the solver is also absolute, and so residuals must be scaled to have a chi square
+     * close to 1.
+     *
+     * @param start starting parameters.
+     * @param data  points with non-zero weight.
+     * @return refined parameters, or the start when the refinement is not needed, fails or does not improve it.
+     */
+    private static double[] refine(final double[] start, final Data data) {
+<span class="fc" id="L264">        final var m = data.size();</span>
+<span class="fc" id="L265">        final var startCost = cost(start, data);</span>
+<span class="fc" id="L266">        final var s = Math.sqrt(startCost / (NUM_COORDINATES * m));</span>
+<span class="pc bpc" id="L267" title="1 of 4 branches missed.">        if (Double.isNaN(s) || s &lt;= NEGLIGIBLE_RESIDUAL) {</span>
+<span class="fc" id="L268">            return start;</span>
+        }
+
+        try {
+<span class="fc" id="L272">            final var x = new Matrix(NUM_COORDINATES * m, 3);</span>
+<span class="fc" id="L273">            final var y = new double[NUM_COORDINATES * m];</span>
+<span class="fc" id="L274">            final var sig = new double[NUM_COORDINATES * m];</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">            for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">                for (var c = 0; c &lt; NUM_COORDINATES; c++) {</span>
+<span class="fc" id="L277">                    final var row = NUM_COORDINATES * i + c;</span>
+<span class="fc" id="L278">                    x.setElementAt(row, 0, data.ux[i]);</span>
+<span class="fc" id="L279">                    x.setElementAt(row, 1, data.uy[i]);</span>
+<span class="fc" id="L280">                    x.setElementAt(row, 2, c);</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">                    y[row] = c == 0 ? data.dx[i] : data.dy[i];</span>
+<span class="fc" id="L282">                    sig[row] = s / data.weights[i];</span>
+                }
+            }
+
+<span class="fc" id="L286">            final var fitter = new LevenbergMarquardtMultiDimensionFitter(new RationalEvaluator(start), x, y, sig);</span>
+<span class="fc" id="L287">            fitter.fit();</span>
+<span class="fc" id="L288">            final var refined = fitter.getA();</span>
+<span class="pc bpc" id="L289" title="1 of 2 branches missed.">            if (cost(refined, data) &lt; startCost) {</span>
+<span class="fc" id="L290">                return refined;</span>
+            }
+<span class="nc" id="L292">        } catch (final AlgebraException | NumericalException | RuntimeException e) {</span>
+            // refinement failed, keep the start
+<span class="nc" id="L294">            return start;</span>
+<span class="nc" id="L295">        }</span>
+<span class="nc" id="L296">        return start;</span>
+    }
+
+    /**
+     * Computes the sum of squared weighted distances between distorted and estimated points.
+     *
+     * @param parameters parameters of the model.
+     * @param data       points with non-zero weight.
+     * @return cost, or infinity when the denominator is not positive at some point or the cost is not finite.
+     */
+    private static double cost(final double[] parameters, final Data data) {
+<span class="fc" id="L307">        var sum = 0.0;</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        for (var i = 0; i &lt; data.size(); i++) {</span>
+<span class="fc" id="L309">            final var weight = data.weights[i];</span>
+<span class="fc" id="L310">            final var ex = evaluate(parameters, data.ux[i], data.uy[i], 0, null);</span>
+<span class="fc" id="L311">            final var ey = evaluate(parameters, data.ux[i], data.uy[i], 1, null);</span>
+<span class="fc" id="L312">            final var rx = weight * (ex - data.dx[i]);</span>
+<span class="fc" id="L313">            final var ry = weight * (ey - data.dy[i]);</span>
+<span class="fc" id="L314">            sum += rx * rx + ry * ry;</span>
+        }
+<span class="pc bpc" id="L316" title="1 of 2 branches missed.">        return Double.isFinite(sum) ? sum : Double.POSITIVE_INFINITY;</span>
+    }
+
+    /**
+     * Computes the denominator of the model.
+     *
+     * @param parameters parameters of the model.
+     * @param r2         squared radius.
+     * @return denominator.
+     */
+    private static double denominator(final double[] parameters, final double r2) {
+<span class="fc" id="L327">        final var r4 = r2 * r2;</span>
+<span class="fc" id="L328">        return 1.0 + parameters[5] * r2 + parameters[6] * r4 + parameters[7] * r4 * r2;</span>
+    }
+
+    /**
+     * Evaluates a coordinate of the distorted point, and its derivatives with respect to the parameters.
+     *
+     * @param parameters  parameters of the model.
+     * @param x           x coordinate of the undistorted point.
+     * @param y           y coordinate of the undistorted point.
+     * @param coordinate  0 for the x coordinate of the distorted point, 1 for the y coordinate.
+     * @param derivatives array where derivatives are stored, or null when they are not needed.
+     * @return the coordinate, or NaN when the denominator is not positive.
+     */
+    private static double evaluate(final double[] parameters, final double x, final double y, final int coordinate,
+                                   final double[] derivatives) {
+<span class="fc" id="L343">        final var r2 = x * x + y * y;</span>
+<span class="fc" id="L344">        final var r4 = r2 * r2;</span>
+<span class="fc" id="L345">        final var r6 = r4 * r2;</span>
+<span class="fc" id="L346">        final var numerator = 1.0 + parameters[0] * r2 + parameters[1] * r4 + parameters[4] * r6;</span>
+<span class="fc" id="L347">        final var denominator = denominator(parameters, r2);</span>
+<span class="pc bpc" id="L348" title="1 of 4 branches missed.">        if (Double.isNaN(denominator) || denominator &lt;= 0.0) {</span>
+<span class="pc bpc" id="L349" title="1 of 2 branches missed.">            if (derivatives != null) {</span>
+<span class="fc" id="L350">                Arrays.fill(derivatives, Double.NaN);</span>
+            }
+<span class="fc" id="L352">            return Double.NaN;</span>
+        }
+
+<span class="fc" id="L355">        final var f = numerator / denominator;</span>
+<span class="fc" id="L356">        final var p1 = parameters[2];</span>
+<span class="fc" id="L357">        final var p2 = parameters[3];</span>
+        // value is the coordinate of the undistorted point that is along the one that is evaluated
+<span class="fc bfc" id="L359" title="All 2 branches covered.">        final var value = coordinate == 0 ? x : y;</span>
+<span class="fc" id="L360">        final var xy = x * y;</span>
+<span class="fc bfc" id="L361" title="All 2 branches covered.">        final var dp1 = coordinate == 0 ? 2.0 * xy : r2 + 2.0 * y * y;</span>
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        final var dp2 = coordinate == 0 ? r2 + 2.0 * x * x : 2.0 * xy;</span>
+<span class="fc" id="L363">        final var result = value * f + p1 * dp1 + p2 * dp2;</span>
+
+<span class="fc bfc" id="L365" title="All 2 branches covered.">        if (derivatives != null) {</span>
+<span class="fc" id="L366">            final var g = -value * numerator / (denominator * denominator);</span>
+<span class="fc" id="L367">            derivatives[0] = value * r2 / denominator;</span>
+<span class="fc" id="L368">            derivatives[1] = value * r4 / denominator;</span>
+<span class="fc" id="L369">            derivatives[2] = dp1;</span>
+<span class="fc" id="L370">            derivatives[3] = dp2;</span>
+<span class="fc" id="L371">            derivatives[4] = value * r6 / denominator;</span>
+<span class="fc" id="L372">            derivatives[5] = g * r2;</span>
+<span class="fc" id="L373">            derivatives[6] = g * r4;</span>
+<span class="fc" id="L374">            derivatives[7] = g * r6;</span>
+        }
+<span class="fc" id="L376">        return result;</span>
+    }
+
+    /**
+     * Points with non-zero weight.
+     */
+    private static final class Data {
+
+        /**
+         * x coordinates of undistorted points.
+         */
+        private final double[] ux;
+
+        /**
+         * y coordinates of undistorted points.
+         */
+        private final double[] uy;
+
+        /**
+         * x coordinates of distorted points.
+         */
+        private final double[] dx;
+
+        /**
+         * y coordinates of distorted points.
+         */
+        private final double[] dy;
+
+        /**
+         * Weights of the points.
+         */
+        private final double[] weights;
+
+        /**
+         * Constructor.
+         *
+         * @param size number of points.
+         */
+<span class="fc" id="L414">        private Data(final int size) {</span>
+<span class="fc" id="L415">            ux = new double[size];</span>
+<span class="fc" id="L416">            uy = new double[size];</span>
+<span class="fc" id="L417">            dx = new double[size];</span>
+<span class="fc" id="L418">            dy = new double[size];</span>
+<span class="fc" id="L419">            weights = new double[size];</span>
+<span class="fc" id="L420">        }</span>
+
+        /**
+         * Gets the number of points.
+         *
+         * @return number of points.
+         */
+        private int size() {
+<span class="fc" id="L428">            return ux.length;</span>
+        }
+    }
+
+    /**
+     * Evaluator of the model for Levenberg-Marquardt. Each sample is a coordinate of a distorted point, and its
+     * input is the undistorted point followed by the index of the coordinate.
+     */
+    private static final class RationalEvaluator implements LevenbergMarquardtMultiDimensionFunctionEvaluator {
+
+        /**
+         * Initial parameters.
+         */
+        private final double[] initialParameters;
+
+        /**
+         * Constructor.
+         *
+         * @param initialParameters initial parameters.
+         */
+<span class="fc" id="L448">        private RationalEvaluator(final double[] initialParameters) {</span>
+<span class="fc" id="L449">            this.initialParameters = initialParameters.clone();</span>
+<span class="fc" id="L450">        }</span>
+
+        @Override
+        public int getNumberOfDimensions() {
+<span class="fc" id="L454">            return 3;</span>
+        }
+
+        @Override
+        public double[] createInitialParametersArray() {
+<span class="fc" id="L459">            return initialParameters.clone();</span>
+        }
+
+        @Override
+        public double evaluate(final int i, final double[] point, final double[] params,
+                               final double[] derivatives) throws EvaluationException {
+<span class="fc" id="L465">            return RationalDistortionFitter.evaluate(params, point[0], point[1], (int) point[2], derivatives);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

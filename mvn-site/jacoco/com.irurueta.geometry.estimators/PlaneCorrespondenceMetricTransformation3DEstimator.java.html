@@ -1,0 +1,513 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaneCorrespondenceMetricTransformation3DEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PlaneCorrespondenceMetricTransformation3DEstimator.java</span></div><h1>PlaneCorrespondenceMetricTransformation3DEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.SingularValueDecomposer;
+import com.irurueta.geometry.CoincidentPlanesException;
+import com.irurueta.geometry.InvalidRotationMatrixException;
+import com.irurueta.geometry.MatrixRotation3D;
+import com.irurueta.geometry.MetricTransformation3D;
+import com.irurueta.geometry.Plane;
+
+import java.util.List;
+
+/**
+ * Estimator of a 3D metric (similarity) transformation based on plane
+ * correspondences.
+ * A metric transformation maps points as {@code x' = s*R*x + t}, where s is a
+ * positive scale, R a 3D rotation and t a translation.
+ * Hence, a plane with unit normal n and offset d (i.e. {@code n·x + d = 0})
+ * is mapped to a plane having normal {@code n' = ±R*n} and offset
+ * {@code d' = ±(s*d - (R*n)·t)}, where the sign is unknown for each
+ * correspondence because planes are expressed in homogeneous coordinates.
+ * A minimum of 4 matched 3D input/output planes is required for estimation.
+ * Their normals must span the whole 3D space and the planes must not all pass
+ * through the same point.
+ * Three planes are never enough: they always meet at a single point (or along
+ * a line, or not at all if some of them are parallel), so the scale of the
+ * transformation cannot be observed. For that reason, unlike point-based
+ * metric estimators, this estimator has no weak minimum size.
+ * If more planes are provided an LMSE (Least Mean Squared Error) solution will
+ * be found.
+ * The estimation is done in closed form and decoupled: first the unknown sign
+ * of each output plane is resolved and the rotation is estimated from the
+ * oriented plane normals by solving an orthogonal Procrustes (Kabsch) problem
+ * using SVD, and then scale and translation are found by solving a linear
+ * least-squares system.
+ * To resolve the unknown signs, the two input planes having the least parallel
+ * normals are used to compute an initial rotation for each of the 4 possible
+ * sign combinations of their output planes, the remaining output planes are
+ * oriented with respect to each initial rotation, and the hypothesis having
+ * the smallest residual (and a positive scale) is kept. This is used instead of
+ * an affine plane DLT ({@code AffineTransformation3D#setTransformationFromPlanes})
+ * because such DLT only accepts exactly 4 planes and is degenerate for valid
+ * metric configurations (e.g. when two of the planes are parallel).
+ * Symmetric configurations admitting a non-identity rotation that maps every
+ * input plane onto itself (e.g. planes x = 0, x = 1, y = 0 and z = 0) are
+ * ambiguous, and any of the valid solutions is returned.
+ * Provided planes are never modified.
+ * Instances of this class are not thread-safe: they are meant to be configured
+ * and executed from a single thread for performance reasons.
+ */
+public class PlaneCorrespondenceMetricTransformation3DEstimator {
+
+    /**
+     * Minimum required number of matched planes.
+     */
+    public static final int MINIMUM_SIZE = 4;
+
+    /**
+     * Number of components of a plane normal vector.
+     */
+    private static final int NORMAL_LENGTH = PlaneEstimationHelper.NORMAL_LENGTH;
+
+    /**
+     * Number of unknowns of the linear system used to estimate scale and
+     * translation (scale and the 3 translation coordinates).
+     */
+    private static final int NUMBER_OF_LINEAR_UNKNOWNS = 4;
+
+    /**
+     * Minimum reciprocal condition number of the (column-normalized) linear
+     * system used to estimate scale and translation. Configurations below this
+     * value (normals not spanning 3D space or all planes passing through the
+     * same point) are considered degenerate. Columns of such system have unit
+     * root-mean-square magnitude, so this value only depends on the geometry of
+     * the planes and not on the units of the data.
+     */
+    private static final double MIN_RECIPROCAL_CONDITION_NUMBER = 1e-10;
+
+    /**
+     * 3D input planes.
+     */
+    private List&lt;Plane&gt; inputPlanes;
+
+    /**
+     * 3D output planes.
+     */
+    private List&lt;Plane&gt; outputPlanes;
+
+    /**
+     * Listener to be notified of events such as when estimation starts or ends.
+     */
+    private PlaneCorrespondenceMetricTransformation3DEstimatorListener listener;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being
+     * computed.
+     */
+    private boolean locked;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L119">    public PlaneCorrespondenceMetricTransformation3DEstimator() {</span>
+<span class="fc" id="L120">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param inputPlanes  3D input planes.
+     * @param outputPlanes 3D output planes.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than {@link #MINIMUM_SIZE}.
+     */
+    public PlaneCorrespondenceMetricTransformation3DEstimator(
+<span class="fc" id="L131">            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {</span>
+<span class="fc" id="L132">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L133">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts or ends.
+     */
+    public PlaneCorrespondenceMetricTransformation3DEstimator(
+<span class="fc" id="L142">            final PlaneCorrespondenceMetricTransformation3DEstimatorListener listener) {</span>
+<span class="fc" id="L143">        this.listener = listener;</span>
+<span class="fc" id="L144">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener     listener to be notified of events such as when estimation
+     *                     starts or ends.
+     * @param inputPlanes  3D input planes.
+     * @param outputPlanes 3D output planes.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than {@link #MINIMUM_SIZE}.
+     */
+    public PlaneCorrespondenceMetricTransformation3DEstimator(
+            final PlaneCorrespondenceMetricTransformation3DEstimatorListener listener,
+<span class="fc" id="L158">            final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {</span>
+<span class="fc" id="L159">        this.listener = listener;</span>
+<span class="fc" id="L160">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L161">    }</span>
+
+    /**
+     * Returns list of input planes to be used to estimate a metric 3D
+     * transformation.
+     * Each plane in the list of input planes must be matched with the
+     * corresponding plane in the list of output planes located at the same
+     * position. Hence, both input planes and output planes must have the same
+     * size, and their size must be greater or equal than {@link #MINIMUM_SIZE}.
+     *
+     * @return list of input planes to be used to estimate a metric 3D
+     * transformation.
+     */
+    public List&lt;Plane&gt; getInputPlanes() {
+<span class="fc" id="L175">        return inputPlanes;</span>
+    }
+
+    /**
+     * Returns list of output planes to be used to estimate a metric 3D
+     * transformation.
+     * Each plane in the list of output planes must be matched with the
+     * corresponding plane in the list of input planes located at the same
+     * position. Hence, both input planes and output planes must have the same
+     * size, and their size must be greater or equal than {@link #MINIMUM_SIZE}.
+     *
+     * @return list of output planes to be used to estimate a metric 3D
+     * transformation.
+     */
+    public List&lt;Plane&gt; getOutputPlanes() {
+<span class="fc" id="L190">        return outputPlanes;</span>
+    }
+
+    /**
+     * Sets lists of planes to be used to estimate a metric 3D transformation.
+     * Planes in the lists located at the same position are considered to be
+     * matched. Hence, both lists must have the same size, and their size must
+     * be greater or equal than {@link #MINIMUM_SIZE}.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a metric
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a metric
+     *                     3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than {@link #MINIMUM_SIZE}.
+     * @throws LockedException          if estimator is locked because a computation is
+     *                                  already in progress.
+     */
+    public void setPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) throws LockedException {
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L210">            throw new LockedException();</span>
+        }
+<span class="fc" id="L212">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L213">    }</span>
+
+    /**
+     * Returns reference to listener to be notified of events such as when
+     * estimation starts or ends.
+     *
+     * @return listener to be notified of events.
+     */
+    public PlaneCorrespondenceMetricTransformation3DEstimatorListener getListener() {
+<span class="fc" id="L222">        return listener;</span>
+    }
+
+    /**
+     * Sets listener to be notified of events such as when estimation starts or
+     * ends.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setListener(final PlaneCorrespondenceMetricTransformation3DEstimatorListener listener)
+            throws LockedException {
+<span class="fc bfc" id="L234" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L235">            throw new LockedException();</span>
+        }
+<span class="fc" id="L237">        this.listener = listener;</span>
+<span class="fc" id="L238">    }</span>
+
+    /**
+     * Indicates whether listener has been provided and is available for
+     * retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean isListenerAvailable() {
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        return listener != null;</span>
+    }
+
+    /**
+     * Indicates if this instance is locked because estimation is being
+     * computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L257">        return locked;</span>
+    }
+
+    /**
+     * Indicates if estimator is ready to start the metric 3D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched planes) are provided
+     * and a minimum of {@link #MINIMUM_SIZE} planes are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L269" title="2 of 6 branches missed.">        return inputPlanes != null &amp;&amp; outputPlanes != null &amp;&amp; inputPlanes.size() == outputPlanes.size()</span>
+<span class="pc bpc" id="L270" title="1 of 2 branches missed.">                &amp;&amp; inputPlanes.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Estimates a metric 3D transformation using the list of matched input
+     * and output 3D planes.
+     * A minimum of 4 matched planes is required. If more planes are provided
+     * an LMSE (Least Mean Squared Error) solution will be found.
+     *
+     * @return estimated metric 3D transformation.
+     * @throws LockedException           if estimator is locked.
+     * @throws NotReadyException         if not enough data has been provided.
+     * @throws CoincidentPlanesException raised if transformation cannot be
+     *                                   estimated for some reason (plane configuration degeneracy, such as
+     *                                   normals not spanning 3D space or all planes passing through the same
+     *                                   point, or numerical instabilities).
+     */
+    public MetricTransformation3D estimate() throws LockedException, NotReadyException, CoincidentPlanesException {
+<span class="fc" id="L288">        final var result = new MetricTransformation3D();</span>
+<span class="fc" id="L289">        estimate(result);</span>
+<span class="fc" id="L290">        return result;</span>
+    }
+
+    /**
+     * Estimates a metric 3D transformation using the list of matched input
+     * and output 3D planes.
+     * A minimum of 4 matched planes is required. If more planes are provided
+     * an LMSE (Least Mean Squared Error) solution will be found.
+     *
+     * @param result instance where result will be stored.
+     * @throws LockedException           if estimator is locked.
+     * @throws NotReadyException         if not enough data has been provided.
+     * @throws CoincidentPlanesException raised if transformation cannot be
+     *                                   estimated for some reason (plane configuration degeneracy, such as
+     *                                   normals not spanning 3D space or all planes passing through the same
+     *                                   point, or numerical instabilities).
+     */
+    public void estimate(final MetricTransformation3D result) throws LockedException, NotReadyException,
+            CoincidentPlanesException {
+<span class="fc bfc" id="L309" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L310">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L312" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L313">            throw new NotReadyException();</span>
+        }
+
+        try {
+<span class="fc" id="L317">            locked = true;</span>
+
+<span class="fc bfc" id="L319" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L320">                listener.onEstimateStart(this);</span>
+            }
+
+<span class="fc" id="L323">            internalEstimate(result);</span>
+
+<span class="fc bfc" id="L325" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L326">                listener.onEstimateEnd(this);</span>
+            }
+
+<span class="nc" id="L329">        } catch (final AlgebraException | InvalidRotationMatrixException e) {</span>
+<span class="nc" id="L330">            throw new CoincidentPlanesException(e);</span>
+        } finally {
+<span class="fc" id="L332">            locked = false;</span>
+        }
+<span class="fc" id="L334">    }</span>
+
+    /**
+     * Estimates the metric transformation from the current lists of planes.
+     * Provided planes are not modified: their parameters are read and
+     * normalized into local copies.
+     *
+     * @param result instance where result will be stored.
+     * @throws AlgebraException               if a numerical decomposition fails.
+     * @throws InvalidRotationMatrixException if estimated rotation is not valid.
+     * @throws CoincidentPlanesException      if plane configuration is degenerate.
+     */
+    private void internalEstimate(final MetricTransformation3D result) throws AlgebraException,
+            InvalidRotationMatrixException, CoincidentPlanesException {
+<span class="fc" id="L348">        final var n = inputPlanes.size();</span>
+
+<span class="fc" id="L350">        final var inNormals = new Matrix(n, NORMAL_LENGTH);</span>
+<span class="fc" id="L351">        final var inDistances = new double[n];</span>
+<span class="fc" id="L352">        PlaneEstimationHelper.normalizePlanes(inputPlanes, inNormals, inDistances);</span>
+
+<span class="fc" id="L354">        final var outNormals = new Matrix(n, NORMAL_LENGTH);</span>
+<span class="fc" id="L355">        final var outDistances = new double[n];</span>
+<span class="fc" id="L356">        PlaneEstimationHelper.normalizePlanes(outputPlanes, outNormals, outDistances);</span>
+
+        // root-mean-square of input offsets, used to normalize the scale column
+        // of the linear system so that its conditioning does not depend on
+        // data units
+<span class="fc" id="L361">        var sqrSum = 0.0;</span>
+<span class="fc bfc" id="L362" title="All 2 branches covered.">        for (final var d : inDistances) {</span>
+<span class="fc" id="L363">            sqrSum += d * d;</span>
+        }
+<span class="fc" id="L365">        final var distanceScale = Math.sqrt(sqrSum / n);</span>
+<span class="fc bfc" id="L366" title="All 2 branches covered.">        if (distanceScale == 0.0) {</span>
+            // all planes pass through the origin
+<span class="fc" id="L368">            throw new CoincidentPlanesException();</span>
+        }
+
+        // Each oriented correspondence gives sign*d' = s*d - (R*n)·t = s*d - n·(R^T*t).
+        // Hence, the system matrix [d / distanceScale, -n] does not depend on
+        // the rotation, and its unknowns are y = [s * distanceScale, R^T*t]
+<span class="fc" id="L374">        final var a = new Matrix(n, NUMBER_OF_LINEAR_UNKNOWNS);</span>
+<span class="fc bfc" id="L375" title="All 2 branches covered.">        for (var k = 0; k &lt; n; k++) {</span>
+<span class="fc" id="L376">            a.setElementAt(k, 0, inDistances[k] / distanceScale);</span>
+<span class="fc bfc" id="L377" title="All 2 branches covered.">            for (var c = 0; c &lt; NORMAL_LENGTH; c++) {</span>
+<span class="fc" id="L378">                a.setElementAt(k, c + 1, -inNormals.getElementAt(k, c));</span>
+            }
+        }
+
+<span class="fc" id="L382">        final var decomposer = new SingularValueDecomposer(a);</span>
+<span class="fc" id="L383">        decomposer.decompose();</span>
+<span class="fc bfc" id="L384" title="All 2 branches covered.">        if (decomposer.getReciprocalConditionNumber() &lt; MIN_RECIPROCAL_CONDITION_NUMBER) {</span>
+            // normals do not span 3D space or all planes meet at the same point
+<span class="fc" id="L386">            throw new CoincidentPlanesException();</span>
+        }
+
+<span class="fc" id="L389">        final var reference = PlaneEstimationHelper.findLeastParallelNormal(inNormals);</span>
+
+<span class="fc" id="L391">        final var signs = new double[n];</span>
+<span class="fc" id="L392">        final var b = new double[n];</span>
+<span class="fc" id="L393">        final var y = new double[NUMBER_OF_LINEAR_UNKNOWNS];</span>
+<span class="fc" id="L394">        final var rotated = new double[NORMAL_LENGTH];</span>
+<span class="fc" id="L395">        final var pairM = new Matrix(NORMAL_LENGTH, NORMAL_LENGTH);</span>
+<span class="fc" id="L396">        final var m = new Matrix(NORMAL_LENGTH, NORMAL_LENGTH);</span>
+
+<span class="fc" id="L398">        Matrix bestRotation = null;</span>
+<span class="fc" id="L399">        var bestResidual = Double.MAX_VALUE;</span>
+<span class="fc" id="L400">        var bestScale = 0.0;</span>
+<span class="fc" id="L401">        final var bestY = new double[NUMBER_OF_LINEAR_UNKNOWNS];</span>
+
+<span class="fc bfc" id="L403" title="All 2 branches covered.">        for (final var sign0 : PlaneEstimationHelper.SIGNS) {</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">            for (final var signRef : PlaneEstimationHelper.SIGNS) {</span>
+                // optimal rotation for all normals oriented with respect to the initial
+                // rotation computed from the two least parallel normals
+<span class="fc" id="L407">                final var rotation = PlaneEstimationHelper.orientationHypothesis(inNormals, outNormals, reference,</span>
+                        sign0, signRef, signs, rotated, pairM, m);
+
+                // scale and translation
+<span class="fc bfc" id="L411" title="All 2 branches covered.">                for (var k = 0; k &lt; n; k++) {</span>
+<span class="fc" id="L412">                    b[k] = signs[k] * outDistances[k];</span>
+                }
+<span class="fc" id="L414">                decomposer.solve(b, y);</span>
+
+<span class="fc" id="L416">                final var scale = y[0] / distanceScale;</span>
+<span class="fc bfc" id="L417" title="All 2 branches covered.">                if (scale &lt;= 0.0) {</span>
+<span class="fc" id="L418">                    continue;</span>
+                }
+
+<span class="fc" id="L421">                final var residual = computeResidual(rotation, inNormals, outNormals, signs, a, b, y,</span>
+                        distanceScale);
+<span class="fc bfc" id="L423" title="All 2 branches covered.">                if (residual &lt; bestResidual) {</span>
+<span class="fc" id="L424">                    bestResidual = residual;</span>
+<span class="fc" id="L425">                    bestRotation = rotation;</span>
+<span class="fc" id="L426">                    bestScale = scale;</span>
+<span class="fc" id="L427">                    System.arraycopy(y, 0, bestY, 0, NUMBER_OF_LINEAR_UNKNOWNS);</span>
+                }
+            }
+        }
+
+<span class="pc bpc" id="L432" title="1 of 2 branches missed.">        if (bestRotation == null) {</span>
+<span class="nc" id="L433">            throw new CoincidentPlanesException();</span>
+        }
+
+        // t = R * (R^T*t)
+<span class="fc" id="L437">        final var translation = new double[NORMAL_LENGTH];</span>
+<span class="fc bfc" id="L438" title="All 2 branches covered.">        for (var i = 0; i &lt; NORMAL_LENGTH; i++) {</span>
+<span class="fc" id="L439">            var value = 0.0;</span>
+<span class="fc bfc" id="L440" title="All 2 branches covered.">            for (var j = 0; j &lt; NORMAL_LENGTH; j++) {</span>
+<span class="fc" id="L441">                value += bestRotation.getElementAt(i, j) * bestY[j + 1];</span>
+            }
+<span class="fc" id="L443">            translation[i] = value;</span>
+        }
+
+<span class="fc" id="L446">        result.setRotation(new MatrixRotation3D(bestRotation));</span>
+<span class="fc" id="L447">        result.setTranslation(translation);</span>
+<span class="fc" id="L448">        result.setScale(bestScale);</span>
+<span class="fc" id="L449">    }</span>
+
+    /**
+     * Computes the residual of a hypothesis as the sum of the squared
+     * differences between oriented output normals and rotated input normals,
+     * plus the sum of squared residuals of the linear system for scale and
+     * translation, normalized by the root-mean-square of input offsets so that
+     * both terms are unitless.
+     *
+     * @param rotation      estimated rotation.
+     * @param inNormals     matrix of input unit normals, one per row.
+     * @param outNormals    matrix of output unit normals, one per row.
+     * @param signs         signs of output planes.
+     * @param a             matrix of linear system for scale and translation.
+     * @param b             oriented output offsets.
+     * @param y             solution of linear system.
+     * @param distanceScale root-mean-square of input offsets.
+     * @return residual of the hypothesis.
+     */
+    private static double computeResidual(
+            final Matrix rotation, final Matrix inNormals, final Matrix outNormals, final double[] signs,
+            final Matrix a, final double[] b, final double[] y, final double distanceScale) {
+<span class="fc" id="L471">        final var rotated = new double[NORMAL_LENGTH];</span>
+<span class="fc" id="L472">        var normalResidual = 0.0;</span>
+<span class="fc" id="L473">        var distanceResidual = 0.0;</span>
+<span class="fc bfc" id="L474" title="All 2 branches covered.">        for (var k = 0; k &lt; signs.length; k++) {</span>
+<span class="fc" id="L475">            PlaneEstimationHelper.rotate(rotation, inNormals, k, rotated);</span>
+<span class="fc bfc" id="L476" title="All 2 branches covered.">            for (var i = 0; i &lt; NORMAL_LENGTH; i++) {</span>
+<span class="fc" id="L477">                final var diff = signs[k] * outNormals.getElementAt(k, i) - rotated[i];</span>
+<span class="fc" id="L478">                normalResidual += diff * diff;</span>
+            }
+
+<span class="fc" id="L481">            var value = -b[k];</span>
+<span class="fc bfc" id="L482" title="All 2 branches covered.">            for (var j = 0; j &lt; NUMBER_OF_LINEAR_UNKNOWNS; j++) {</span>
+<span class="fc" id="L483">                value += a.getElementAt(k, j) * y[j];</span>
+            }
+<span class="fc" id="L485">            distanceResidual += value * value;</span>
+        }
+<span class="fc" id="L487">        return normalResidual + distanceResidual / (distanceScale * distanceScale);</span>
+    }
+
+    /**
+     * Internal method to set lists of planes to be used to estimate a metric
+     * 3D transformation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPlanes  list of input planes to be used to estimate a metric
+     *                     3D transformation.
+     * @param outputPlanes list of output planes to be used to estimate a metric
+     *                     3D transformation.
+     * @throws IllegalArgumentException if provided lists of planes don't have
+     *                                  the same size or their size is smaller than {@link #MINIMUM_SIZE}.
+     */
+    private void internalSetPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc bfc" id="L503" title="All 2 branches covered.">        if (inputPlanes.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L504">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L506" title="All 2 branches covered.">        if (inputPlanes.size() != outputPlanes.size()) {</span>
+<span class="fc" id="L507">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L509">        this.inputPlanes = inputPlanes;</span>
+<span class="fc" id="L510">        this.outputPlanes = outputPlanes;</span>
+<span class="fc" id="L511">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

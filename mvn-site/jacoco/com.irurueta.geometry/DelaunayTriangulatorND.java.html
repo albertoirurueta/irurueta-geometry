@@ -1,0 +1,831 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DelaunayTriangulatorND.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">DelaunayTriangulatorND.java</span></div><h1>DelaunayTriangulatorND.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.InPlaceLU;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.RobustPredicates;
+import com.irurueta.algebra.SingularValueDecomposer;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+
+/**
+ * Computes the Delaunay triangulation of a set of points in any number of dimensions {@code d}, that is, the
+ * decomposition of their convex hull into {@code d}-simplices whose circumscribed hyperspheres contain no other
+ * point of the set.
+ * &lt;p&gt;
+ * Points can be of any type implementing {@link Point} (e.g. {@link Point2D}, {@link Point3D} or
+ * {@link InhomogeneousPointND}). Only their dimension and inhomogeneous coordinates are read. The supported
+ * range of dimensions goes from {@link #MIN_DIMENSIONS} to {@link #MAX_DIMENSIONS}: the upper limit comes from
+ * the exact in-sphere predicate used by the algorithm (see
+ * {@link RobustPredicates#inSphereSign(double[], double[], int)}), and the cost of the triangulation grows
+ * quickly with the dimension (the number of simplices can be {@code O(n^ceil(d/2))}).
+ * &lt;p&gt;
+ * The triangulation is computed with an incremental Bowyer-Watson algorithm (see {@link DelaunayEngineND}).
+ * Because that algorithm uses a finite super-simplex, thin simplices lying along the convex hull (whose
+ * circumsphere would contain a super-simplex vertex) can be missing. This class restores them: every facet of the
+ * boundary of the computed region that is not a facet of the convex hull is completed with the Delaunay simplex
+ * on its outer side (gift wrapping: the outer point whose circumsphere with the facet is empty), until the
+ * boundary is exactly the convex hull. Hence the union of the simplices always equals the convex hull and the
+ * Delaunay property holds (for cospherical points, which have several valid triangulations, one of them is
+ * returned).
+ * &lt;p&gt;
+ * Additionally:
+ * &lt;ul&gt;
+ *     &lt;li&gt;Duplicated points are merged: simplices refer to the first occurrence of each point.&lt;/li&gt;
+ *     &lt;li&gt;Degenerate (zero volume) simplices, which might appear when degenerate points are fuzzed, are
+ *     discarded.&lt;/li&gt;
+ *     &lt;li&gt;Simplices are positively oriented: the determinant of the vectors {@code p_i - p_d} of their vertices
+ *     is positive.&lt;/li&gt;
+ *     &lt;li&gt;For each simplex, the neighbour at position {@code i} is the one sharing the facet opposite to the
+ *     vertex at position {@code i}, or -1 if that facet lies on the convex hull.&lt;/li&gt;
+ *     &lt;li&gt;Results are deterministic: the same points always produce the same simplices.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/voronoi-diagrams.html&quot;&gt;
+ * Voronoi diagrams&lt;/a&gt; for an explanation of the algorithm.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bowyer&quot;&gt;bib-bowyer&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-watson&quot;&gt;bib-watson&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-shewchuk&quot;&gt;bib-shewchuk&lt;/a&gt;.
+ * &lt;/p&gt;
+ *
+ * @param &lt;P&gt; type of the points.
+ */
+public class DelaunayTriangulatorND&lt;P extends Point&lt;P&gt;&gt; {
+
+    /**
+     * Minimum supported number of dimensions.
+     */
+    public static final int MIN_DIMENSIONS = DelaunayEngineND.MIN_DIMENSIONS;
+
+    /**
+     * Maximum supported number of dimensions. It is limited by the exact in-sphere predicate of
+     * {@link RobustPredicates}.
+     */
+    public static final int MAX_DIMENSIONS = DelaunayEngineND.MAX_DIMENSIONS;
+
+    /**
+     * Tolerance, relative to the size of the bounding box of the points (to the power of the number of
+     * dimensions for determinants), used to consider a distance or a determinant ({@code d!} times a volume) as
+     * zero.
+     */
+    static final double RELATIVE_TOLERANCE = 1e-12;
+
+    /**
+     * Maximum number of hull repair steps per point before giving up.
+     */
+    private static final int MAX_REPAIR_STEPS_PER_POINT = 1000;
+
+    /**
+     * Message of the exception raised when points contain null elements.
+     */
+    private static final String NULL_ELEMENTS_MESSAGE = &quot;points must not contain null elements&quot;;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L114">    public DelaunayTriangulatorND() {</span>
+        // no action needed
+<span class="fc" id="L116">    }</span>
+
+    /**
+     * Gets the minimum number of points needed to triangulate in a given number of dimensions.
+     *
+     * @param dimensions number of dimensions, between {@link #MIN_DIMENSIONS} and {@link #MAX_DIMENSIONS}.
+     * @return minimum number of points ({@code dimensions + 1}).
+     * @throws IllegalArgumentException if dimensions are out of range.
+     */
+    public static int minPoints(final int dimensions) {
+<span class="fc" id="L126">        checkDimensions(dimensions);</span>
+<span class="fc" id="L127">        return dimensions + 1;</span>
+    }
+
+    /**
+     * Triangulates a set of points. The result is the Delaunay triangulation of their convex hull.
+     *
+     * @param points points to be triangulated.
+     * @return triangulation of the points, using indices of the provided list.
+     * @throws IllegalArgumentException   if points are null or empty, contain null elements, do not share the
+     *                                    same number of dimensions, or their dimension is not between
+     *                                    {@link #MIN_DIMENSIONS} and {@link #MAX_DIMENSIONS}.
+     * @throws TriangulatorException      if there are less than {@code d + 1} points, any point has non-finite
+     *                                    coordinates, or the triangulation cannot be computed.
+     * @throws DegeneratePointsException if all points (after merging duplicates) lie in an affine subspace of
+     *                                    dimension lower than {@code d}, so that they do not enclose any volume.
+     */
+    public Triangulation triangulate(final List&lt;P&gt; points) throws TriangulatorException {
+<span class="fc" id="L144">        return triangulate(points, null);</span>
+    }
+
+    /**
+     * Triangulates a set of points. The result is the Delaunay triangulation of their convex hull. Duplicated
+     * points are merged (simplices refer to the first occurrence of each point), degenerate simplices are
+     * discarded and the thin simplices along the convex hull that the finite super-simplex of the algorithm can
+     * miss are restored, so the whole convex hull is always covered.
+     *
+     * @param points  points to be triangulated.
+     * @param indices list where the indices of the points of each simplex will be stored (cleared first),
+     *                positively oriented. If null, indices are not stored (they are still available in the
+     *                returned result).
+     * @return triangulation of the points, using indices of the provided list.
+     * @throws IllegalArgumentException   if points are null or empty, contain null elements, do not share the
+     *                                    same number of dimensions, or their dimension is not between
+     *                                    {@link #MIN_DIMENSIONS} and {@link #MAX_DIMENSIONS}.
+     * @throws TriangulatorException      if there are less than {@code d + 1} points, any point has non-finite
+     *                                    coordinates, or the triangulation cannot be computed.
+     * @throws DegeneratePointsException if all points (after merging duplicates) lie in an affine subspace of
+     *                                    dimension lower than {@code d}, so that they do not enclose any volume.
+     */
+    public Triangulation triangulate(final List&lt;P&gt; points, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L168">        final var d = readDimensions(points);</span>
+<span class="fc" id="L169">        final var n = points.size();</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        if (n &lt; d + 1) {</span>
+<span class="fc" id="L171">            throw new TriangulatorException(&quot;not enough points&quot;);</span>
+        }
+<span class="fc" id="L173">        final var raw = readCoordinates(points, d);</span>
+
+        // merge duplicated points so that they are not fuzzed into degenerate simplices
+<span class="fc" id="L176">        final var uniqueToOriginal = new ArrayList&lt;Integer&gt;(n);</span>
+<span class="fc" id="L177">        final var firstOccurrence = new HashMap&lt;PointKey, Integer&gt;();</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L179">            final var key = new PointKey(Arrays.copyOfRange(raw, i * d, (i + 1) * d));</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">            if (firstOccurrence.putIfAbsent(key, i) == null) {</span>
+<span class="fc" id="L181">                uniqueToOriginal.add(i);</span>
+            }
+        }
+<span class="fc" id="L184">        final var m = uniqueToOriginal.size();</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        if (m &lt; d + 1) {</span>
+<span class="fc" id="L186">            throw new DegeneratePointsException(&quot;not enough distinct points&quot;);</span>
+        }
+<span class="fc" id="L188">        final var coordinates = new double[m * d];</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">        for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc" id="L190">            System.arraycopy(raw, uniqueToOriginal.get(i) * d, coordinates, i * d, d);</span>
+        }
+<span class="fc" id="L192">        final var size = translateToCentre(coordinates, m, d);</span>
+
+<span class="fc" id="L194">        final var tolerance = RELATIVE_TOLERANCE * Math.pow(size, d);</span>
+        final int rank;
+        try {
+<span class="fc" id="L197">            rank = affineRank(coordinates, m, d, RELATIVE_TOLERANCE * size);</span>
+<span class="nc" id="L198">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L199">            throw new TriangulatorException(&quot;affine rank of the points cannot be computed&quot;, e);</span>
+<span class="fc" id="L200">        }</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">        if (rank &lt; d) {</span>
+<span class="fc" id="L202">            throw new DegeneratePointsException(&quot;points lie in an affine subspace of lower dimension&quot;);</span>
+        }
+
+<span class="fc" id="L205">        final var geometry = new Geometry(coordinates, d);</span>
+<span class="fc" id="L206">        final var engine = new DelaunayEngineND(coordinates, m, d);</span>
+<span class="fc" id="L207">        final var simplices = new ArrayList&lt;int[]&gt;();</span>
+<span class="fc" id="L208">        final var dropped = new ArrayList&lt;int[]&gt;();</span>
+<span class="fc" id="L209">        final var treeSize = engine.getTreeSize();</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        for (var s = 0; s &lt; treeSize; s++) {</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">            if (!engine.isResultSimplex(s)) {</span>
+<span class="fc" id="L212">                continue;</span>
+            }
+<span class="fc" id="L214">            final var simplex = new int[d + 1];</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            for (var i = 0; i &lt;= d; i++) {</span>
+<span class="fc" id="L216">                simplex[i] = engine.getVertex(s, i);</span>
+            }
+            // fuzzed points may produce degenerate or wrongly oriented simplices
+<span class="fc bfc" id="L219" title="All 2 branches covered.">            if (geometry.determinant(simplex) &gt; tolerance) {</span>
+<span class="fc" id="L220">                simplices.add(simplex);</span>
+            } else {
+<span class="fc" id="L222">                dropped.add(simplex);</span>
+            }
+        }
+<span class="pc bpc" id="L225" title="1 of 2 branches missed.">        if (simplices.isEmpty()) {</span>
+<span class="nc" id="L226">            throw new DegeneratePointsException(&quot;points do not enclose any volume&quot;);</span>
+        }
+
+<span class="fc" id="L229">        repairHull(simplices, dropped, m, geometry, tolerance);</span>
+
+<span class="fc" id="L231">        final var neighbours = buildNeighbours(simplices, d);</span>
+<span class="fc" id="L232">        final var result = new ArrayList&lt;int[]&gt;(simplices.size());</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">        for (final var simplex : simplices) {</span>
+<span class="fc" id="L234">            final var original = new int[d + 1];</span>
+<span class="fc bfc" id="L235" title="All 2 branches covered.">            for (var i = 0; i &lt;= d; i++) {</span>
+<span class="fc" id="L236">                original[i] = uniqueToOriginal.get(simplex[i]);</span>
+            }
+<span class="fc" id="L238">            result.add(original);</span>
+<span class="fc" id="L239">        }</span>
+
+<span class="fc bfc" id="L241" title="All 2 branches covered.">        if (indices != null) {</span>
+<span class="fc" id="L242">            indices.clear();</span>
+<span class="fc" id="L243">            indices.addAll(result);</span>
+        }
+<span class="fc" id="L245">        return new Triangulation(result, neighbours, uniqueToOriginal);</span>
+    }
+
+    /**
+     * Computes the affine rank of a set of points: the dimension of the smallest affine subspace containing them,
+     * up to a tolerance. It is the numerical rank of the matrix of the points centred at their centroid, computed
+     * with the singular value decomposition of {@code irurueta-algebra}: a singular value is negligible when it
+     * does not exceed {@code threshold}. Since the smallest singular value is the root of the sum of squared
+     * distances of the points to the best fitting hyperplane through the centroid, points are reported as
+     * degenerate only when all of them lie within {@code threshold} of a common hyperplane.
+     *
+     * @param coordinates row-major coordinates of the points.
+     * @param m           number of points.
+     * @param d           number of dimensions.
+     * @param threshold   distance below which a singular value is considered zero.
+     * @return affine rank, between 0 and {@code d}.
+     * @throws AlgebraException if the singular value decomposition fails.
+     */
+    static int affineRank(final double[] coordinates, final int m, final int d, final double threshold)
+            throws AlgebraException {
+<span class="fc bfc" id="L265" title="All 2 branches covered.">        if (m &lt; 2) {</span>
+<span class="fc" id="L266">            return 0;</span>
+        }
+<span class="fc" id="L268">        final var centroid = new double[d];</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">            for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L271">                centroid[j] += coordinates[i * d + j];</span>
+            }
+        }
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L275">            centroid[j] /= m;</span>
+        }
+        // extra zero rows (when there are fewer points than dimensions) do not change the rank
+<span class="fc" id="L278">        final var matrix = new Matrix(Math.max(m, d), d);</span>
+<span class="fc bfc" id="L279" title="All 2 branches covered.">        for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">            for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L281">                matrix.setElementAt(i, j, coordinates[i * d + j] - centroid[j]);</span>
+            }
+        }
+<span class="fc" id="L284">        final var decomposer = new SingularValueDecomposer(matrix);</span>
+<span class="fc" id="L285">        decomposer.decompose();</span>
+<span class="fc" id="L286">        return decomposer.getRank(threshold);</span>
+    }
+
+    /**
+     * Checks that a number of dimensions is supported.
+     *
+     * @param dimensions number of dimensions.
+     * @throws IllegalArgumentException if dimensions are out of range.
+     */
+    private static void checkDimensions(final int dimensions) {
+<span class="fc bfc" id="L296" title="All 4 branches covered.">        if (dimensions &lt; MIN_DIMENSIONS || dimensions &gt; MAX_DIMENSIONS) {</span>
+<span class="fc" id="L297">            throw new IllegalArgumentException(&quot;dimensions must be between &quot; + MIN_DIMENSIONS + &quot; and &quot;</span>
+                    + MAX_DIMENSIONS);
+        }
+<span class="fc" id="L300">    }</span>
+
+    /**
+     * Reads and validates the common number of dimensions of the points.
+     *
+     * @param points points.
+     * @param &lt;P&gt;    type of the points.
+     * @return number of dimensions.
+     * @throws IllegalArgumentException if points are null or empty, contain null elements, do not share the same
+     *                                  number of dimensions, or dimensions are out of range.
+     */
+    private static &lt;P extends Point&lt;P&gt;&gt; int readDimensions(final List&lt;P&gt; points) {
+<span class="fc bfc" id="L312" title="All 4 branches covered.">        if (points == null || points.isEmpty()) {</span>
+<span class="fc" id="L313">            throw new IllegalArgumentException(&quot;points must not be null or empty&quot;);</span>
+        }
+<span class="fc" id="L315">        final var first = points.get(0);</span>
+<span class="fc bfc" id="L316" title="All 2 branches covered.">        if (first == null) {</span>
+<span class="fc" id="L317">            throw new IllegalArgumentException(NULL_ELEMENTS_MESSAGE);</span>
+        }
+<span class="fc" id="L319">        final var d = first.getDimensions();</span>
+<span class="fc" id="L320">        checkDimensions(d);</span>
+<span class="fc bfc" id="L321" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc bfc" id="L322" title="All 2 branches covered.">            if (point == null) {</span>
+<span class="fc" id="L323">                throw new IllegalArgumentException(NULL_ELEMENTS_MESSAGE);</span>
+            }
+<span class="fc bfc" id="L325" title="All 2 branches covered.">            if (point.getDimensions() != d) {</span>
+<span class="fc" id="L326">                throw new IllegalArgumentException(&quot;all points must have the same number of dimensions&quot;);</span>
+            }
+<span class="fc" id="L328">        }</span>
+<span class="fc" id="L329">        return d;</span>
+    }
+
+    /**
+     * Reads the inhomogeneous coordinates of provided points, checking that they are finite.
+     *
+     * @param points points.
+     * @param d      number of dimensions.
+     * @param &lt;P&gt;    type of the points.
+     * @return row-major coordinates.
+     * @throws TriangulatorException if any point has non-finite coordinates.
+     */
+    private static &lt;P extends Point&lt;P&gt;&gt; double[] readCoordinates(final List&lt;P&gt; points, final int d)
+            throws TriangulatorException {
+<span class="fc" id="L343">        final var coordinates = new double[points.size() * d];</span>
+<span class="fc" id="L344">        var k = 0;</span>
+<span class="fc bfc" id="L345" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc bfc" id="L346" title="All 2 branches covered.">            for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L347">                final var value = point.getInhomogeneousCoordinate(j);</span>
+<span class="fc bfc" id="L348" title="All 2 branches covered.">                if (!Double.isFinite(value)) {</span>
+<span class="fc" id="L349">                    throw new TriangulatorException(&quot;non finite point&quot;);</span>
+                }
+<span class="fc" id="L351">                coordinates[k++] = value;</span>
+            }
+<span class="fc" id="L353">        }</span>
+<span class="fc" id="L354">        return coordinates;</span>
+    }
+
+    /**
+     * Translates points to the centre of their bounding box (in place), so that coordinates stay well
+     * conditioned for the exact predicates.
+     *
+     * @param coordinates row-major coordinates (modified).
+     * @param m           number of points.
+     * @param d           number of dimensions.
+     * @return largest extent of the bounding box.
+     */
+    private static double translateToCentre(final double[] coordinates, final int m, final int d) {
+<span class="fc" id="L367">        var size = 0.0;</span>
+<span class="fc bfc" id="L368" title="All 2 branches covered.">        for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L369">            var lo = coordinates[j];</span>
+<span class="fc" id="L370">            var hi = lo;</span>
+<span class="fc bfc" id="L371" title="All 2 branches covered.">            for (var i = 1; i &lt; m; i++) {</span>
+<span class="fc" id="L372">                final var v = coordinates[i * d + j];</span>
+<span class="fc" id="L373">                lo = Math.min(lo, v);</span>
+<span class="fc" id="L374">                hi = Math.max(hi, v);</span>
+            }
+<span class="fc" id="L376">            size = Math.max(size, hi - lo);</span>
+<span class="fc" id="L377">            final var centre = 0.5 * (lo + hi);</span>
+<span class="fc bfc" id="L378" title="All 2 branches covered.">            for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc" id="L379">                coordinates[i * d + j] -= centre;</span>
+            }
+        }
+<span class="fc" id="L382">        return size;</span>
+    }
+
+    /**
+     * Restores the simplices missing along the convex hull. The boundary facets of the current region are
+     * tracked; each one that is not a facet of the convex hull (there are points strictly on its outer side) is
+     * completed with the Delaunay simplex on its outer side, which may create new boundary facets to be
+     * processed in turn.
+     * &lt;p&gt;
+     * Checking whether a facet has points on its outer side scans every point, so only suspicious facets are
+     * scanned: facets of discarded degenerate simplices, facets where the boundary is not locally convex (a
+     * neighbouring boundary facet across one of its ridges has its opposite vertex strictly outside, or the ridge
+     * is not shared by exactly two boundary facets), facets created while repairing and the boundary facets
+     * sharing a ridge with them. A closed boundary that is locally convex at every ridge is the boundary of a
+     * convex region, which is the convex hull of the vertices of the kept simplices. That is the convex hull of
+     * all the points only when every point is a vertex of some kept simplex, so when any point is not (all its
+     * simplices were lost to the super-simplex or discarded), every boundary facet is scanned instead. Otherwise
+     * the remaining facets already lie on the convex hull, and the cost of the repair is proportional to the
+     * number of suspicious facets times the number of points instead of the number of boundary facets times the
+     * number of points.
+     *
+     * @param simplices positively oriented simplices (modified in place).
+     * @param dropped   discarded degenerate simplices.
+     * @param m         number of points.
+     * @param geometry  geometric predicates.
+     * @param tolerance tolerance of the orientation determinant.
+     * @throws TriangulatorException if the hull cannot be restored.
+     */
+    private static void repairHull(final List&lt;int[]&gt; simplices, final List&lt;int[]&gt; dropped, final int m,
+                                   final Geometry geometry, final double tolerance) throws TriangulatorException {
+<span class="fc" id="L412">        final var d = geometry.dimensions;</span>
+<span class="fc" id="L413">        final var boundary = new HashMap&lt;FacetKey, int[]&gt;();</span>
+<span class="fc" id="L414">        final var ridges = new HashMap&lt;FacetKey, List&lt;FacetKey&gt;&gt;();</span>
+<span class="fc bfc" id="L415" title="All 2 branches covered.">        for (var s = 0; s &lt; simplices.size(); s++) {</span>
+<span class="fc" id="L416">            toggleFacets(simplices.get(s), s, boundary, ridges, null);</span>
+        }
+
+<span class="fc" id="L419">        final var droppedFacets = new HashSet&lt;FacetKey&gt;();</span>
+<span class="fc bfc" id="L420" title="All 2 branches covered.">        for (final var simplex : dropped) {</span>
+<span class="fc bfc" id="L421" title="All 2 branches covered.">            for (var f = 0; f &lt;= d; f++) {</span>
+<span class="fc" id="L422">                droppedFacets.add(facetKey(simplex, f));</span>
+            }
+<span class="fc" id="L424">        }</span>
+
+<span class="fc" id="L426">        final var candidate = new int[d + 1];</span>
+<span class="fc" id="L427">        final var pending = new ArrayDeque&lt;FacetKey&gt;();</span>
+<span class="fc" id="L428">        final var scanAll = hasUnusedPoints(simplices, m);</span>
+<span class="fc bfc" id="L429" title="All 2 branches covered.">        for (final var entry : boundary.entrySet()) {</span>
+<span class="fc" id="L430">            final var key = entry.getKey();</span>
+<span class="pc bpc" id="L431" title="1 of 4 branches missed.">            if (scanAll || droppedFacets.contains(key)</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">                    || !isLocallyConvex(key, entry.getValue(), simplices, ridges, geometry, candidate)) {</span>
+<span class="fc" id="L433">                pending.add(key);</span>
+            }
+<span class="fc" id="L435">        }</span>
+
+<span class="fc" id="L437">        final var creator = new int[d + 1];</span>
+<span class="fc" id="L438">        var steps = 0;</span>
+<span class="fc" id="L439">        final var maxSteps = MAX_REPAIR_STEPS_PER_POINT * m;</span>
+<span class="fc bfc" id="L440" title="All 2 branches covered.">        while (!pending.isEmpty()) {</span>
+<span class="fc" id="L441">            final var key = pending.poll();</span>
+<span class="fc" id="L442">            final var owner = boundary.get(key);</span>
+<span class="fc bfc" id="L443" title="All 2 branches covered.">            if (owner == null) {</span>
+<span class="fc" id="L444">                continue;</span>
+            }
+<span class="fc" id="L446">            final var facet = key.vertices();</span>
+<span class="fc" id="L447">            candidate[d] = simplices.get(owner[0])[owner[1]];</span>
+<span class="fc" id="L448">            System.arraycopy(facet, 0, candidate, 0, d);</span>
+<span class="fc" id="L449">            final var insideSign = geometry.orientSign(candidate);</span>
+
+<span class="fc" id="L451">            var best = -1;</span>
+<span class="fc" id="L452">            var bestSign = 0;</span>
+<span class="fc bfc" id="L453" title="All 2 branches covered.">            for (var p = 0; p &lt; m; p++) {</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">                if (Arrays.binarySearch(facet, p) &gt;= 0) {</span>
+<span class="fc" id="L455">                    continue;</span>
+                }
+<span class="fc" id="L457">                candidate[d] = p;</span>
+<span class="fc" id="L458">                final var sign = geometry.orientSign(candidate);</span>
+<span class="fc bfc" id="L459" title="All 6 branches covered.">                if (sign == 0 || sign == insideSign || Math.abs(geometry.determinant(candidate)) &lt;= tolerance) {</span>
+<span class="fc" id="L460">                    continue;</span>
+                }
+<span class="pc bpc" id="L462" title="1 of 2 branches missed.">                if (best &lt; 0) {</span>
+<span class="fc" id="L463">                    best = p;</span>
+<span class="fc" id="L464">                    bestSign = sign;</span>
+<span class="fc" id="L465">                    continue;</span>
+                }
+                // p replaces the best point when it lies strictly inside the sphere through the facet and best
+<span class="nc" id="L468">                System.arraycopy(facet, 0, creator, 0, d);</span>
+<span class="nc" id="L469">                creator[d] = best;</span>
+<span class="nc bnc" id="L470" title="All 2 branches missed.">                if (geometry.inSphere(creator, bestSign, p) &gt; 0) {</span>
+<span class="nc" id="L471">                    best = p;</span>
+<span class="nc" id="L472">                    bestSign = sign;</span>
+                }
+            }
+<span class="fc bfc" id="L475" title="All 2 branches covered.">            if (best &lt; 0) {</span>
+                // convex hull facet
+<span class="fc" id="L477">                continue;</span>
+            }
+<span class="fc" id="L479">            steps++;</span>
+<span class="pc bpc" id="L480" title="1 of 2 branches missed.">            if (steps &gt; maxSteps) {</span>
+<span class="nc" id="L481">                throw new TriangulatorException(&quot;convex hull cannot be restored&quot;);</span>
+            }
+<span class="fc" id="L483">            final var created = new int[d + 1];</span>
+<span class="fc" id="L484">            System.arraycopy(facet, 0, created, 0, d);</span>
+<span class="fc" id="L485">            created[d] = best;</span>
+<span class="fc bfc" id="L486" title="All 2 branches covered.">            if (bestSign &lt; 0) {</span>
+<span class="fc" id="L487">                final var tmp = created[0];</span>
+<span class="fc" id="L488">                created[0] = created[1];</span>
+<span class="fc" id="L489">                created[1] = tmp;</span>
+            }
+<span class="fc" id="L491">            simplices.add(created);</span>
+<span class="fc" id="L492">            toggleFacets(created, simplices.size() - 1, boundary, ridges, pending);</span>
+<span class="fc" id="L493">        }</span>
+<span class="fc" id="L494">    }</span>
+
+    /**
+     * Checks whether any point is not a vertex of the provided simplices.
+     *
+     * @param simplices simplices.
+     * @param m         number of points.
+     * @return true if some point is not used by any simplex, false otherwise.
+     */
+    private static boolean hasUnusedPoints(final List&lt;int[]&gt; simplices, final int m) {
+<span class="fc" id="L504">        final var used = new boolean[m];</span>
+<span class="fc" id="L505">        var count = 0;</span>
+<span class="fc bfc" id="L506" title="All 2 branches covered.">        for (final var simplex : simplices) {</span>
+<span class="fc bfc" id="L507" title="All 2 branches covered.">            for (final var vertex : simplex) {</span>
+<span class="fc bfc" id="L508" title="All 2 branches covered.">                if (!used[vertex]) {</span>
+<span class="fc" id="L509">                    used[vertex] = true;</span>
+<span class="fc" id="L510">                    count++;</span>
+                }
+            }
+<span class="fc" id="L513">        }</span>
+<span class="pc bpc" id="L514" title="1 of 2 branches missed.">        return count &lt; m;</span>
+    }
+
+    /**
+     * Checks whether the boundary is locally convex around a boundary facet: every ridge of the facet must be
+     * shared by exactly one other boundary facet, whose vertex opposite to the ridge must not lie strictly on the
+     * outer side of the facet.
+     *
+     * @param key       boundary facet.
+     * @param owner     simplex id and facet position of the simplex owning the facet.
+     * @param simplices simplices.
+     * @param ridges    boundary facets containing each ridge.
+     * @param geometry  geometric predicates.
+     * @param candidate buffer of {@code d + 1} vertex indices.
+     * @return true if the boundary is locally convex around the facet, false otherwise.
+     */
+    private static boolean isLocallyConvex(final FacetKey key, final int[] owner, final List&lt;int[]&gt; simplices,
+                                           final Map&lt;FacetKey, List&lt;FacetKey&gt;&gt; ridges, final Geometry geometry,
+                                           final int[] candidate) {
+<span class="fc" id="L533">        final var d = geometry.dimensions;</span>
+<span class="fc" id="L534">        final var facet = key.vertices();</span>
+<span class="fc" id="L535">        System.arraycopy(facet, 0, candidate, 0, d);</span>
+<span class="fc" id="L536">        candidate[d] = simplices.get(owner[0])[owner[1]];</span>
+<span class="fc" id="L537">        final var insideSign = geometry.orientSign(candidate);</span>
+<span class="pc bpc" id="L538" title="1 of 2 branches missed.">        if (insideSign == 0) {</span>
+<span class="nc" id="L539">            return false;</span>
+        }
+<span class="fc bfc" id="L541" title="All 2 branches covered.">        for (var r = 0; r &lt; d; r++) {</span>
+<span class="fc" id="L542">            final var sharing = ridges.get(facetKey(facet, r));</span>
+<span class="pc bpc" id="L543" title="1 of 2 branches missed.">            if (sharing.size() != 2) {</span>
+<span class="nc" id="L544">                return false;</span>
+            }
+<span class="fc bfc" id="L546" title="All 2 branches covered.">            final var other = sharing.get(0).equals(key) ? sharing.get(1) : sharing.get(0);</span>
+<span class="fc" id="L547">            candidate[d] = oppositeVertex(other.vertices(), facet);</span>
+<span class="fc" id="L548">            final var sign = geometry.orientSign(candidate);</span>
+<span class="fc bfc" id="L549" title="All 4 branches covered.">            if (sign != 0 &amp;&amp; sign != insideSign) {</span>
+<span class="fc" id="L550">                return false;</span>
+            }
+        }
+<span class="fc" id="L553">        return true;</span>
+    }
+
+    /**
+     * Finds the vertex of a facet that does not belong to another facet sharing a ridge with it.
+     *
+     * @param facet     sorted vertices of the facet.
+     * @param reference sorted vertices of the other facet.
+     * @return vertex of facet not contained in reference.
+     */
+    private static int oppositeVertex(final int[] facet, final int[] reference) {
+<span class="pc bpc" id="L564" title="1 of 2 branches missed.">        for (final var vertex : facet) {</span>
+<span class="fc bfc" id="L565" title="All 2 branches covered.">            if (Arrays.binarySearch(reference, vertex) &lt; 0) {</span>
+<span class="fc" id="L566">                return vertex;</span>
+            }
+        }
+<span class="nc" id="L569">        throw new IllegalStateException(&quot;facets are equal&quot;);</span>
+    }
+
+    /**
+     * Adds the facets of a simplex to the set of boundary facets, removing the ones that were already there (they
+     * become interior facets), and keeps the ridges of the boundary facets updated.
+     *
+     * @param simplex  simplex vertices.
+     * @param id       simplex id.
+     * @param boundary boundary facets, mapped to simplex id and facet position.
+     * @param ridges   boundary facets containing each ridge.
+     * @param pending  queue of boundary facets to be checked, where newly added facets and the boundary facets
+     *                 sharing a ridge with them are appended, or null if nothing has to be queued.
+     */
+    private static void toggleFacets(final int[] simplex, final int id, final Map&lt;FacetKey, int[]&gt; boundary,
+                                     final Map&lt;FacetKey, List&lt;FacetKey&gt;&gt; ridges, final Queue&lt;FacetKey&gt; pending) {
+<span class="fc bfc" id="L585" title="All 2 branches covered.">        for (var f = 0; f &lt; simplex.length; f++) {</span>
+<span class="fc" id="L586">            final var key = facetKey(simplex, f);</span>
+<span class="fc" id="L587">            final var vertices = key.vertices();</span>
+<span class="fc bfc" id="L588" title="All 2 branches covered.">            if (boundary.remove(key) == null) {</span>
+<span class="fc" id="L589">                boundary.put(key, new int[]{id, f});</span>
+<span class="fc bfc" id="L590" title="All 2 branches covered.">                if (pending != null) {</span>
+<span class="fc" id="L591">                    pending.add(key);</span>
+                }
+<span class="fc bfc" id="L593" title="All 2 branches covered.">                for (var r = 0; r &lt; vertices.length; r++) {</span>
+<span class="fc" id="L594">                    final var sharing = ridges.computeIfAbsent(facetKey(vertices, r), k -&gt; new ArrayList&lt;&gt;());</span>
+<span class="fc bfc" id="L595" title="All 2 branches covered.">                    if (pending != null) {</span>
+<span class="fc" id="L596">                        pending.addAll(sharing);</span>
+                    }
+<span class="fc" id="L598">                    sharing.add(key);</span>
+                }
+            } else {
+<span class="fc bfc" id="L601" title="All 2 branches covered.">                for (var r = 0; r &lt; vertices.length; r++) {</span>
+<span class="fc" id="L602">                    final var ridge = facetKey(vertices, r);</span>
+<span class="fc" id="L603">                    final var sharing = ridges.get(ridge);</span>
+<span class="fc" id="L604">                    sharing.remove(key);</span>
+<span class="fc bfc" id="L605" title="All 2 branches covered.">                    if (sharing.isEmpty()) {</span>
+<span class="fc" id="L606">                        ridges.remove(ridge);</span>
+<span class="fc bfc" id="L607" title="All 2 branches covered.">                    } else if (pending != null) {</span>
+<span class="fc" id="L608">                        pending.addAll(sharing);</span>
+                    }
+                }
+            }
+        }
+<span class="fc" id="L613">    }</span>
+
+    /**
+     * Builds the key of a facet of a simplex.
+     *
+     * @param simplex simplex vertices.
+     * @param facet   facet position (opposite to the vertex at the same position).
+     * @return facet key.
+     */
+    private static FacetKey facetKey(final int[] simplex, final int facet) {
+<span class="fc" id="L623">        final var vertices = new int[simplex.length - 1];</span>
+<span class="fc" id="L624">        var k = 0;</span>
+<span class="fc bfc" id="L625" title="All 2 branches covered.">        for (var i = 0; i &lt; simplex.length; i++) {</span>
+<span class="fc bfc" id="L626" title="All 2 branches covered.">            if (i != facet) {</span>
+<span class="fc" id="L627">                vertices[k++] = simplex[i];</span>
+            }
+        }
+<span class="fc" id="L630">        Arrays.sort(vertices);</span>
+<span class="fc" id="L631">        return new FacetKey(vertices);</span>
+    }
+
+    /**
+     * Computes the neighbours of each simplex.
+     *
+     * @param simplices simplices.
+     * @param d         number of dimensions.
+     * @return neighbour of each simplex through each facet, or -1 on the convex hull.
+     */
+    private static List&lt;int[]&gt; buildNeighbours(final List&lt;int[]&gt; simplices, final int d) {
+<span class="fc" id="L642">        final var neighbours = new ArrayList&lt;int[]&gt;(simplices.size());</span>
+<span class="fc" id="L643">        final var facets = new HashMap&lt;FacetKey, int[]&gt;();</span>
+<span class="fc bfc" id="L644" title="All 2 branches covered.">        for (var s = 0; s &lt; simplices.size(); s++) {</span>
+<span class="fc" id="L645">            final var current = new int[d + 1];</span>
+<span class="fc" id="L646">            Arrays.fill(current, -1);</span>
+<span class="fc" id="L647">            neighbours.add(current);</span>
+<span class="fc bfc" id="L648" title="All 2 branches covered.">            for (var f = 0; f &lt;= d; f++) {</span>
+<span class="fc" id="L649">                final var key = facetKey(simplices.get(s), f);</span>
+<span class="fc" id="L650">                final var other = facets.remove(key);</span>
+<span class="fc bfc" id="L651" title="All 2 branches covered.">                if (other == null) {</span>
+<span class="fc" id="L652">                    facets.put(key, new int[]{s, f});</span>
+                } else {
+<span class="fc" id="L654">                    current[f] = other[0];</span>
+<span class="fc" id="L655">                    neighbours.get(other[0])[other[1]] = s;</span>
+                }
+            }
+        }
+<span class="fc" id="L659">        return neighbours;</span>
+    }
+
+    /**
+     * Result of a triangulation.
+     *
+     * @param simplices        positively oriented simplices, each one containing {@code d + 1} indices of the
+     *                         points provided by the caller (arrays are shared, not copied).
+     * @param neighbours       for each simplex, the index of the simplex sharing the facet opposite to the
+     *                         vertex at each position, or -1 if that facet lies on the convex hull.
+     * @param uniqueToOriginal index of the first occurrence in the provided list of each distinct point.
+     *                         Duplicated points are merged, so any duplicate is represented by its first
+     *                         occurrence.
+     */
+    public record Triangulation(List&lt;int[]&gt; simplices, List&lt;int[]&gt; neighbours, List&lt;Integer&gt; uniqueToOriginal) {
+
+        /**
+         * Constructor. Lists are defensively copied (arrays are shared).
+         */
+<span class="fc" id="L678">        public Triangulation {</span>
+<span class="fc" id="L679">            simplices = List.copyOf(simplices);</span>
+<span class="fc" id="L680">            neighbours = List.copyOf(neighbours);</span>
+<span class="fc" id="L681">            uniqueToOriginal = List.copyOf(uniqueToOriginal);</span>
+<span class="fc" id="L682">        }</span>
+    }
+
+    /**
+     * Geometric predicates over the (translated) points, using reusable buffers.
+     */
+    private static final class Geometry {
+
+        /**
+         * Number of dimensions.
+         */
+        private final int dimensions;
+
+        /**
+         * Row-major coordinates of the points.
+         */
+        private final double[] coordinates;
+
+        /**
+         * Buffer containing the vertices of a simplex (row-major).
+         */
+        private final double[] simplexBuffer;
+
+        /**
+         * Buffer containing the coordinates of a query point.
+         */
+        private final double[] queryBuffer;
+
+        /**
+         * Column-major matrix buffer used to compute determinants.
+         */
+        private final double[] matrix;
+
+        /**
+         * Constructor.
+         *
+         * @param coordinates row-major coordinates of the points.
+         * @param dimensions  number of dimensions.
+         */
+<span class="fc" id="L721">        private Geometry(final double[] coordinates, final int dimensions) {</span>
+<span class="fc" id="L722">            this.coordinates = coordinates;</span>
+<span class="fc" id="L723">            this.dimensions = dimensions;</span>
+<span class="fc" id="L724">            simplexBuffer = new double[(dimensions + 1) * dimensions];</span>
+<span class="fc" id="L725">            queryBuffer = new double[dimensions];</span>
+<span class="fc" id="L726">            matrix = new double[dimensions * dimensions];</span>
+<span class="fc" id="L727">        }</span>
+
+        /**
+         * Exact orientation sign of a simplex.
+         *
+         * @param simplex indices of the {@code d + 1} vertices.
+         * @return -1, 0 or +1.
+         */
+        private int orientSign(final int[] simplex) {
+<span class="fc" id="L736">            load(simplex);</span>
+<span class="fc" id="L737">            return RobustPredicates.orientSign(simplexBuffer, dimensions);</span>
+        }
+
+        /**
+         * Exact in-sphere sign of a point relative to a simplex, positive when the point lies strictly inside
+         * its circumsphere regardless of the orientation of the simplex.
+         *
+         * @param simplex     indices of the {@code d + 1} vertices.
+         * @param orientation orientation sign of the simplex (non-zero).
+         * @param point       index of the point.
+         * @return -1, 0 or +1.
+         */
+        private int inSphere(final int[] simplex, final int orientation, final int point) {
+<span class="nc" id="L750">            load(simplex);</span>
+<span class="nc" id="L751">            System.arraycopy(coordinates, point * dimensions, queryBuffer, 0, dimensions);</span>
+<span class="nc" id="L752">            return orientation * RobustPredicates.inSphereSign(simplexBuffer, queryBuffer, dimensions);</span>
+        }
+
+        /**
+         * Computes the determinant of the vectors {@code p_i - p_d} of a simplex ({@code d!} times its signed
+         * volume).
+         *
+         * @param simplex indices of the {@code d + 1} vertices.
+         * @return determinant.
+         */
+        private double determinant(final int[] simplex) {
+<span class="fc" id="L763">            final var d = dimensions;</span>
+<span class="fc" id="L764">            final var last = simplex[d] * d;</span>
+<span class="fc bfc" id="L765" title="All 2 branches covered.">            for (var i = 0; i &lt; d; i++) {</span>
+<span class="fc bfc" id="L766" title="All 2 branches covered.">                for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L767">                    matrix[i + j * d] = coordinates[simplex[i] * d + j] - coordinates[last + j];</span>
+                }
+            }
+<span class="fc" id="L770">            return InPlaceLU.detInPlace(matrix, d);</span>
+        }
+
+        /**
+         * Copies the vertices of a simplex into the simplex buffer.
+         *
+         * @param simplex indices of the {@code d + 1} vertices.
+         */
+        private void load(final int[] simplex) {
+<span class="fc bfc" id="L779" title="All 2 branches covered.">            for (var i = 0; i &lt;= dimensions; i++) {</span>
+<span class="fc" id="L780">                System.arraycopy(coordinates, simplex[i] * dimensions, simplexBuffer, i * dimensions,</span>
+                        dimensions);
+            }
+<span class="fc" id="L783">        }</span>
+    }
+
+    /**
+     * Coordinates of a point, used to detect duplicates.
+     *
+     * @param coordinates coordinates of the point.
+     */
+    private record PointKey(double[] coordinates) {
+
+        /**
+         * Constructor. Negative zeros are converted to positive zeros so that they compare as equal.
+         */
+<span class="fc" id="L796">        private PointKey {</span>
+<span class="fc bfc" id="L797" title="All 2 branches covered.">            for (var i = 0; i &lt; coordinates.length; i++) {</span>
+<span class="fc" id="L798">                coordinates[i] += 0.0;</span>
+            }
+<span class="fc" id="L800">        }</span>
+
+        @Override
+        public boolean equals(final Object obj) {
+<span class="pc bpc" id="L804" title="1 of 4 branches missed.">            return obj instanceof PointKey other &amp;&amp; Arrays.equals(coordinates, other.coordinates);</span>
+        }
+
+        @Override
+        public int hashCode() {
+<span class="fc" id="L809">            return Arrays.hashCode(coordinates);</span>
+        }
+    }
+
+    /**
+     * Key of a facet, made of its {@code d} vertex indices in ascending order.
+     *
+     * @param vertices vertex indices in ascending order.
+     */
+<span class="fc" id="L818">    private record FacetKey(int[] vertices) {</span>
+
+        @Override
+        public boolean equals(final Object obj) {
+<span class="pc bpc" id="L822" title="1 of 4 branches missed.">            return obj instanceof FacetKey other &amp;&amp; Arrays.equals(vertices, other.vertices);</span>
+        }
+
+        @Override
+        public int hashCode() {
+<span class="fc" id="L827">            return Arrays.hashCode(vertices);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

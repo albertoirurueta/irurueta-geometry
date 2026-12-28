@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="720" height="300" fill="#ffffff"/>
+  <text x="360" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">weld: vertices closer than the tolerance are merged</text>
+  <rect x="20" y="44" width="335" height="236" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <rect x="365" y="44" width="335" height="236" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="187" y="68" text-anchor="middle" font-size="13" fill="#374151">before: 6 vertices, 2 triangles</text>
+  <text x="532" y="68" text-anchor="middle" font-size="13" fill="#374151">after: 4 vertices, 2 triangles</text>
+  <polygon points="60,240 190,240 60,110" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <polygon points="196,236 196,106 326,236" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2"/>
+  <circle cx="190" cy="240" r="4.5" fill="#dc2626"/>
+  <circle cx="196" cy="236" r="4.5" fill="#dc2626"/>
+  <circle cx="60" cy="110" r="4" fill="#111827"/>
+  <circle cx="60" cy="240" r="4" fill="#111827"/>
+  <circle cx="196" cy="106" r="4" fill="#111827"/>
+  <circle cx="326" cy="236" r="4" fill="#111827"/>
+  <text x="187" y="264" text-anchor="middle" font-size="12" fill="#dc2626">two vertices at distance &lt;= tolerance</text>
+  <polygon points="405,240 535,240 405,110" fill="#bfdbfe" fill-opacity="0.7" stroke="#2563eb" stroke-width="2"/>
+  <polygon points="535,240 535,106 665,240" fill="#bbf7d0" fill-opacity="0.7" stroke="#16a34a" stroke-width="2"/>
+  <circle cx="535" cy="240" r="4.5" fill="#dc2626"/>
+  <circle cx="405" cy="110" r="4" fill="#111827"/>
+  <circle cx="405" cy="240" r="4" fill="#111827"/>
+  <circle cx="535" cy="106" r="4" fill="#111827"/>
+  <circle cx="665" cy="240" r="4" fill="#111827"/>
+  <text x="532" y="264" text-anchor="middle" font-size="12" fill="#dc2626">the first vertex is kept, triangles share it</text>
+</svg>

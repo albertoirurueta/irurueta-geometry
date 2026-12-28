@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.java</span></div><h1>LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.Plane;
+import com.irurueta.numerical.robust.LMedSRobustEstimator;
+import com.irurueta.numerical.robust.RobustEstimatorException;
+import com.irurueta.numerical.robust.RobustEstimatorMethod;
+
+import java.util.List;
+
+/**
+ * Finds the best pinhole camera for provided collections of matched lines and
+ * planes using LMedS algorithm.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator extends
+        DLTLinePlaneCorrespondencePinholeCameraRobustEstimator {
+
+    /**
+     * Default value to be used for stop threshold. Once a solution is found
+     * whose median of residuals produces an estimated threshold below the stop
+     * threshold, the algorithm stops iterating.
+     * &lt;p&gt;
+     * The residual of a line/plane correspondence is {@code 1 - |cos(angle)|},
+     * where {@code angle} is the angle between the parameter vectors
+     * {@code (a, b, c, d)} of the plane obtained by back-projecting the line and
+     * of the provided plane. Hence, it ranges from 0 (equal planes) to 1
+     * (orthogonal parameter vectors) and it is about {@code angle^2 / 2} for
+     * small angles (1e-9 corresponds to about 4.5e-5 radians).
+     * &lt;p&gt;
+     * A stop threshold of 1 or more always accepts the first camera found, even
+     * if it has been estimated from outliers.
+     * &lt;p&gt;
+     * The stop threshold is also the minimum standard deviation used in the
+     * refinement of the result. The covariance kept after the refinement is
+     * proportional to the square of that standard deviation, so the covariance
+     * obtained with this default value can be up to 1e18 times smaller than
+     * the one obtained with a stop threshold of 1. The refined camera does not
+     * depend on it.
+     */
+    public static final double DEFAULT_STOP_THRESHOLD = 1e-9;
+
+    /**
+     * Minimum allowed stop threshold value.
+     */
+    public static final double MIN_STOP_THRESHOLD = 0.0;
+
+    /**
+     * Threshold to stop the algorithm once the estimated threshold is below it.
+     * See {@link #DEFAULT_STOP_THRESHOLD} for its units and effects.
+     */
+    private double stopThreshold;
+
+    /**
+     * Constructor.
+     */
+    public LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator() {
+<span class="fc" id="L74">        super();</span>
+<span class="fc" id="L75">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L76">    }</span>
+
+    /**
+     * Constructor with lists of matched planes and 2D lines to estimate a
+     * pinhole camera.
+     * Points and lines in the lists located at the same position are considered
+     * to be matched. Hence, both lists must have the same size, and their size
+     * must be greater or equal than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES
+     * (4 matches).
+     *
+     * @param planes list of planes used to estimate a pinhole camera.
+     * @param lines  list of corresponding projected 2D lines used to estimate
+     *               a pinhole camera.
+     * @throws IllegalArgumentException if provided lists don't have the same
+     *                                  size or their size is smaller than required minimum size (4 matches).
+     */
+    public LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines) {
+<span class="fc" id="L94">        super(planes, lines);</span>
+<span class="fc" id="L95">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L96">    }</span>
+
+    /**
+     * Constructor with listener.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    public LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener) {
+<span class="fc" id="L106">        super(listener);</span>
+<span class="fc" id="L107">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L108">    }</span>
+
+    /**
+     * Constructor with listener and lists of matched planes and 2D lines to
+     * estimate a pinhole camera.
+     * Points and lines in the lists located at the same position are considered
+     * to be matched. Hence, both lists must have the same size, and their size
+     * must be greater or equal than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES
+     * (4 matches).
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param planes   list of planes used to estimate a pinhole camera.
+     * @param lines    list of corresponding projected 2D lines used to estimate
+     *                 a pinhole camera.
+     * @throws IllegalArgumentException if provided lists don't have the same
+     *                                  size or their size is smaller than required minimum size (4 matches).
+     */
+    public LMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines) {
+<span class="fc" id="L128">        super(listener, planes, lines);</span>
+<span class="fc" id="L129">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L130">    }</span>
+
+    /**
+     * Returns threshold to stop the algorithm once the estimated threshold is
+     * below it.
+     * See {@link #DEFAULT_STOP_THRESHOLD} for its units and effects.
+     *
+     * @return stop threshold to stop the algorithm prematurely when a certain
+     * accuracy has been reached.
+     */
+    public double getStopThreshold() {
+<span class="fc" id="L141">        return stopThreshold;</span>
+    }
+
+    /**
+     * Sets threshold to stop the algorithm once the estimated threshold is
+     * below it.
+     * See {@link #DEFAULT_STOP_THRESHOLD} for its units and effects.
+     *
+     * @param stopThreshold stop threshold to stop the algorithm prematurely
+     *                      when a certain accuracy has been reached.
+     * @throws IllegalArgumentException if provided value is zero or negative.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     */
+    public void setStopThreshold(final double stopThreshold) throws LockedException {
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L157">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (stopThreshold &lt;= MIN_STOP_THRESHOLD) {</span>
+<span class="fc" id="L160">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L163">        this.stopThreshold = stopThreshold;</span>
+<span class="fc" id="L164">    }</span>
+
+    /**
+     * Estimates a pinhole camera using a robust estimator and
+     * the best set of matched 2D line/3D plane correspondences found using the
+     * robust estimator.
+     *
+     * @return a pinhole camera.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    @Override
+    public PinholeCamera estimate() throws LockedException, NotReadyException, RobustEstimatorException {
+<span class="fc bfc" id="L181" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L182">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L185">            throw new NotReadyException();</span>
+        }
+
+        // pinhole camera estimator using DLT (Direct Linear Transform) algorithm
+<span class="fc" id="L189">        final var nonRobustEstimator = new DLTLinePlaneCorrespondencePinholeCameraEstimator();</span>
+
+<span class="fc" id="L191">        nonRobustEstimator.setLMSESolutionAllowed(false);</span>
+
+        // suggestions
+<span class="fc" id="L194">        copySuggestionsTo(nonRobustEstimator);</span>
+
+<span class="fc" id="L196">        final var innerEstimator = new LMedSRobustEstimator&lt;&gt;(new RobustListener(nonRobustEstimator));</span>
+
+        try {
+<span class="fc" id="L199">            locked = true;</span>
+<span class="fc" id="L200">            inliersData = null;</span>
+<span class="fc" id="L201">            innerEstimator.setConfidence(confidence);</span>
+<span class="fc" id="L202">            innerEstimator.setMaxIterations(maxIterations);</span>
+<span class="fc" id="L203">            innerEstimator.setProgressDelta(progressDelta);</span>
+<span class="fc" id="L204">            innerEstimator.setSeed(seed);</span>
+<span class="fc" id="L205">            innerEstimator.setStopThreshold(stopThreshold);</span>
+<span class="fc" id="L206">            final var result = innerEstimator.estimate();</span>
+<span class="fc" id="L207">            inliersData = innerEstimator.getInliersData();</span>
+<span class="fc" id="L208">            return attemptRefine(result, nonRobustEstimator.getMaxSuggestionWeight());</span>
+
+<span class="nc" id="L210">        } catch (final com.irurueta.numerical.LockedException e) {</span>
+<span class="nc" id="L211">            throw new LockedException(e);</span>
+<span class="nc" id="L212">        } catch (final com.irurueta.numerical.NotReadyException e) {</span>
+<span class="nc" id="L213">            throw new NotReadyException(e);</span>
+        } finally {
+<span class="fc" id="L215">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    @Override
+    public RobustEstimatorMethod getMethod() {
+<span class="fc" id="L226">        return RobustEstimatorMethod.LMEDS;</span>
+    }
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    @Override
+    protected double getRefinementStandardDeviation() {
+<span class="fc" id="L242">        final var inliersData = (LMedSRobustEstimator.LMedSInliersData) getInliersData();</span>
+
+        // avoid setting a threshold too strict
+<span class="fc" id="L245">        final var threshold = inliersData.getEstimatedThreshold();</span>
+<span class="fc" id="L246">        return Math.max(threshold, stopThreshold);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

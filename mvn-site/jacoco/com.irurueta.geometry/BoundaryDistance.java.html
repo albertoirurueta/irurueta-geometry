@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BoundaryDistance.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">BoundaryDistance.java</span></div><h1>BoundaryDistance.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+/**
+ * Computes the closest point of a closed polygonal boundary (e.g. the sides of a triangle or a polygon) to a given
+ * point, for any number of dimensions. Sides are segments, so the closest point of a side is either the orthogonal
+ * projection of the point, when it falls within the side, or the closest end of the side.
+ * Inhomogeneous coordinates are used.
+ */
+final class BoundaryDistance {
+
+    /**
+     * Constructor.
+     * Prevents instantiation, because this class only has static methods.
+     */
+    private BoundaryDistance() {
+    }
+
+    /**
+     * Computes the closest point of the boundary.
+     *
+     * @param point    coordinates of the point to be checked.
+     * @param vertices coordinates of the vertices of the boundary. The last vertex is joined to the first one.
+     *                 Consecutive vertices can be coincident.
+     * @param result   array where coordinates of the closest point are stored.
+     * @return distance from the point to the closest point of the boundary.
+     */
+    static double closestPoint(final double[] point, final double[][] vertices, final double[] result) {
+<span class="fc" id="L43">        final var candidate = new double[point.length];</span>
+<span class="fc" id="L44">        var best = Double.POSITIVE_INFINITY;</span>
+<span class="fc" id="L45">        var previous = vertices[vertices.length - 1];</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        for (final var vertex : vertices) {</span>
+<span class="fc" id="L47">            final var sqrDistance = closestPointOfSide(point, previous, vertex, candidate);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">            if (sqrDistance &lt; best) {</span>
+<span class="fc" id="L49">                best = sqrDistance;</span>
+<span class="fc" id="L50">                System.arraycopy(candidate, 0, result, 0, result.length);</span>
+            }
+<span class="fc" id="L52">            previous = vertex;</span>
+        }
+<span class="fc" id="L54">        return Math.sqrt(best);</span>
+    }
+
+    /**
+     * Gets inhomogeneous coordinates of a 2D point.
+     *
+     * @param point a point.
+     * @return inhomogeneous coordinates.
+     */
+    static double[] coordinates(final Point2D point) {
+<span class="fc" id="L64">        return new double[]{point.getInhomX(), point.getInhomY()};</span>
+    }
+
+    /**
+     * Gets inhomogeneous coordinates of a 3D point.
+     *
+     * @param point a point.
+     * @return inhomogeneous coordinates.
+     */
+    static double[] coordinates(final Point3D point) {
+<span class="fc" id="L74">        return new double[]{point.getInhomX(), point.getInhomY(), point.getInhomZ()};</span>
+    }
+
+    /**
+     * Computes the closest point of a side.
+     *
+     * @param point  coordinates of the point to be checked.
+     * @param start  coordinates of one end of the side.
+     * @param end    coordinates of the other end of the side.
+     * @param result array where coordinates of the closest point are stored.
+     * @return squared distance from the point to the closest point of the side.
+     */
+    private static double closestPointOfSide(
+            final double[] point, final double[] start, final double[] end, final double[] result) {
+<span class="fc" id="L88">        var projection = 0.0;</span>
+<span class="fc" id="L89">        var sqrLength = 0.0;</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        for (var i = 0; i &lt; point.length; i++) {</span>
+<span class="fc" id="L91">            final var direction = end[i] - start[i];</span>
+<span class="fc" id="L92">            projection += (point[i] - start[i]) * direction;</span>
+<span class="fc" id="L93">            sqrLength += direction * direction;</span>
+        }
+
+        // ends are copied, so that they are returned without rounding errors
+<span class="pc bpc" id="L97" title="1 of 4 branches missed.">        final var sideStart = projection &lt;= 0.0 || sqrLength &lt;= 0.0;</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        final var sideEnd = projection &gt;= sqrLength;</span>
+<span class="fc" id="L99">        var sqrDistance = 0.0;</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        for (var i = 0; i &lt; point.length; i++) {</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">            if (sideStart) {</span>
+<span class="fc" id="L102">                result[i] = start[i];</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">            } else if (sideEnd) {</span>
+<span class="fc" id="L104">                result[i] = end[i];</span>
+            } else {
+<span class="fc" id="L106">                result[i] = start[i] + projection / sqrLength * (end[i] - start[i]);</span>
+            }
+<span class="fc" id="L108">            final var difference = point[i] - result[i];</span>
+<span class="fc" id="L109">            sqrDistance += difference * difference;</span>
+        }
+<span class="fc" id="L111">        return sqrDistance;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

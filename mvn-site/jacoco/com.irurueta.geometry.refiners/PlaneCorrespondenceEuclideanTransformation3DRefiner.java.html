@@ -1,0 +1,495 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaneCorrespondenceEuclideanTransformation3DRefiner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.refiners</a> &gt; <span class="el_source">PlaneCorrespondenceEuclideanTransformation3DRefiner.java</span></div><h1>PlaneCorrespondenceEuclideanTransformation3DRefiner.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.refiners;
+
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.EuclideanTransformation3D;
+import com.irurueta.geometry.Plane;
+import com.irurueta.geometry.Quaternion;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.numerical.EvaluationException;
+import com.irurueta.numerical.GradientEstimator;
+import com.irurueta.numerical.fitting.FittingException;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFitter;
+import com.irurueta.numerical.fitting.LevenbergMarquardtMultiDimensionFunctionEvaluator;
+import com.irurueta.numerical.robust.InliersData;
+
+import java.util.BitSet;
+import java.util.List;
+
+/**
+ * Refines a 3D Euclidean transformation by taking into account an initial
+ * estimation, inlier plane matches and their residuals.
+ * This class can be used to find a solution that minimizes error of inliers in
+ * LMSE terms.
+ * Refinement is done using a Levenberg-Marquardt fitter over the parameters
+ * {@code [qa, qb, qc, qd, tx, ty, tz]}, where
+ * {@code (qa, qb, qc, qd)} is the quaternion of the rotation and
+ * {@code (tx, ty, tz)} is the translation, and minimizes the algebraic residual
+ * {@code 1 - |outputPlane · T(inputPlane)|} computed on normalized planes (the
+ * same residual used by {@link PlaneCorrespondenceMetricTransformation3DRefiner}).
+ * When covariance is kept, it is expressed over the same 7 parameters, but it
+ * is propagated through the quaternion normalization, so that it has no
+ * variance along the (unobservable) quaternion norm and its rank is at most 6.
+ * Provided planes are never modified: residuals are computed on normalized
+ * copies.
+ * If refinement fails for any reason (e.g. the fitter does not converge or a
+ * numerical failure occurs), a {@link RefinerException} is thrown, as done by
+ * the other refiners of this package.
+ * Typically, a refiner is used by a robust estimator, however it can also be
+ * useful in some other situations.
+ * Instances of this class are not thread-safe: they are meant to be configured
+ * and executed from a single thread for performance reasons.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class PlaneCorrespondenceEuclideanTransformation3DRefiner extends
+        PairMatchesAndInliersDataRefiner&lt;EuclideanTransformation3D, Plane, Plane&gt; {
+
+    /**
+     * Default standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * It matches the default threshold used by plane correspondence robust
+     * estimators, since residuals of found inliers are within the range of such
+     * threshold.
+     */
+    public static final double DEFAULT_REFINEMENT_STANDARD_DEVIATION = 1e-6;
+
+    /**
+     * Number of parameters being refined (quaternion and translation).
+     */
+    private static final int N_PARAMS = Quaternion.N_PARAMS + EuclideanTransformation3D.NUM_TRANSLATION_COORDS;
+
+    /**
+     * Position of the first translation coordinate within the parameters
+     * array.
+     */
+    private static final int TRANSLATION_POS = Quaternion.N_PARAMS;
+
+    /**
+     * Copy of the input plane to be reused when computing residuals.
+     */
+<span class="fc" id="L86">    private final Plane residualInputPlane = new Plane();</span>
+
+    /**
+     * Copy of the output plane to be reused when computing residuals.
+     */
+<span class="fc" id="L91">    private final Plane residualOutputPlane = new Plane();</span>
+
+    /**
+     * Plane to be reused when computing residuals, containing the transformed
+     * input plane.
+     */
+<span class="fc" id="L97">    private final Plane residualTestPlane = new Plane();</span>
+
+    /**
+     * Standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     */
+<span class="fc" id="L108">    private double refinementStandardDeviation = DEFAULT_REFINEMENT_STANDARD_DEVIATION;</span>
+
+    /**
+     * Constructor.
+     * Uses {@link #DEFAULT_REFINEMENT_STANDARD_DEVIATION} as refinement
+     * standard deviation.
+     */
+<span class="fc" id="L115">    public PlaneCorrespondenceEuclideanTransformation3DRefiner() {</span>
+<span class="fc" id="L116">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after
+     *                                    refinement, false otherwise.
+     * @param inliers                     set indicating which of the provided matches are inliers.
+     * @param residuals                   residuals for matched samples.
+     * @param numInliers                  number of inliers on initial estimation.
+     * @param samples1                    1st set of paired samples (input planes).
+     * @param samples2                    2nd set of paired samples (output planes).
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    Levenberg-Marquardt fitting.
+     */
+    public PlaneCorrespondenceEuclideanTransformation3DRefiner(
+            final EuclideanTransformation3D initialEstimation, final boolean keepCovariance,
+            final BitSet inliers, final double[] residuals, final int numInliers,
+            final List&lt;Plane&gt; samples1, final List&lt;Plane&gt; samples2, final double refinementStandardDeviation) {
+<span class="fc" id="L136">        super(initialEstimation, keepCovariance, inliers, residuals, numInliers, samples1, samples2);</span>
+<span class="fc" id="L137">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L138">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param initialEstimation           initial estimation to be set.
+     * @param keepCovariance              true if covariance of estimation must be kept after
+     *                                    refinement, false otherwise.
+     * @param inliersData                 inlier data, typically obtained from a robust
+     *                                    estimator.
+     * @param samples1                    1st set of paired samples (input planes).
+     * @param samples2                    2nd set of paired samples (output planes).
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    Levenberg-Marquardt fitting.
+     */
+    public PlaneCorrespondenceEuclideanTransformation3DRefiner(
+            final EuclideanTransformation3D initialEstimation, final boolean keepCovariance,
+            final InliersData inliersData, final List&lt;Plane&gt; samples1, final List&lt;Plane&gt; samples2,
+            final double refinementStandardDeviation) {
+<span class="fc" id="L157">        super(initialEstimation, keepCovariance, inliersData, samples1, samples2);</span>
+<span class="fc" id="L158">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L159">    }</span>
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     * By default, this is {@link #DEFAULT_REFINEMENT_STANDARD_DEVIATION}.
+     *
+     * @return standard deviation used for refinement.
+     */
+    public double getRefinementStandardDeviation() {
+<span class="fc" id="L174">        return refinementStandardDeviation;</span>
+    }
+
+    /**
+     * Sets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Provided value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of such
+     * threshold.
+     *
+     * @param refinementStandardDeviation standard deviation used for
+     *                                    refinement.
+     * @throws LockedException if refiner is locked.
+     */
+    public void setRefinementStandardDeviation(final double refinementStandardDeviation) throws LockedException {
+<span class="fc bfc" id="L191" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L192">            throw new LockedException();</span>
+        }
+<span class="fc" id="L194">        this.refinementStandardDeviation = refinementStandardDeviation;</span>
+<span class="fc" id="L195">    }</span>
+
+    /**
+     * Refines provided initial estimation.
+     *
+     * @return refined estimation, or a copy of the initial estimation if
+     * refinement failed.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if refiner is locked because refinement is
+     *                           already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result or a numerical failure).
+     */
+    @Override
+    public EuclideanTransformation3D refine() throws NotReadyException, LockedException, RefinerException {
+<span class="fc" id="L210">        final var result = new EuclideanTransformation3D();</span>
+<span class="fc" id="L211">        refine(result);</span>
+<span class="fc" id="L212">        return result;</span>
+    }
+
+    /**
+     * Refines provided initial estimation.
+     * This method always sets a value into provided result instance regardless
+     * of the fact that error has actually improved in LMSE terms or not.
+     *
+     * @param result instance where refined estimation will be stored.
+     * @return true if result improves (error decreases) in LMSE terms respect
+     * to initial estimation, false if no improvement has been achieved.
+     * @throws NotReadyException if not enough input data has been provided.
+     * @throws LockedException   if refiner is locked because refinement is
+     *                           already in progress.
+     * @throws RefinerException  if refinement fails for some reason (e.g. unable
+     *                           to converge to a result or a numerical failure).
+     */
+    @Override
+    public boolean refine(final EuclideanTransformation3D result) throws NotReadyException, LockedException,
+            RefinerException {
+<span class="fc bfc" id="L232" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L233">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L236">            throw new NotReadyException();</span>
+        }
+
+<span class="fc" id="L239">        locked = true;</span>
+
+<span class="fc bfc" id="L241" title="All 2 branches covered.">        if (listener != null) {</span>
+<span class="fc" id="L242">            listener.onRefineStart(this, initialEstimation);</span>
+        }
+
+        try {
+<span class="fc" id="L246">            final var errorDecreased = internalRefine(result);</span>
+
+<span class="fc bfc" id="L248" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L249">                listener.onRefineEnd(this, initialEstimation, result, errorDecreased);</span>
+            }
+
+<span class="fc" id="L252">            return errorDecreased;</span>
+<span class="fc" id="L253">        } catch (final WrongSizeException | FittingException | com.irurueta.numerical.NotReadyException</span>
+                       | RuntimeException e) {
+<span class="fc" id="L255">            throw new RefinerException(e);</span>
+        } finally {
+<span class="fc" id="L257">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Internally refines initial estimation using Levenberg-Marquardt.
+     *
+     * @param result instance where refined estimation will be stored.
+     * @return true if result improves (error decreases) in LMSE terms respect
+     * to initial estimation, false otherwise.
+     * @throws WrongSizeException                         never thrown (sizes are always consistent).
+     * @throws FittingException                           if Levenberg-Marquardt fitting fails.
+     * @throws com.irurueta.numerical.NotReadyException if fitter is not ready.
+     */
+    private boolean internalRefine(final EuclideanTransformation3D result) throws WrongSizeException,
+            FittingException, com.irurueta.numerical.NotReadyException {
+<span class="fc" id="L273">        final var initialTotalResidual = totalResidual(initialEstimation);</span>
+
+        // parameters: quaternion + translation
+<span class="fc" id="L276">        final var initParams = new double[N_PARAMS];</span>
+        // toQuaternion() may return the very same instance held by the initial estimation, hence
+        // it is copied before normalizing so that the caller's rotation is never modified
+<span class="fc" id="L279">        final var initQuaternion = new Quaternion(initialEstimation.getRotation().toQuaternion());</span>
+<span class="fc" id="L280">        initQuaternion.normalize();</span>
+
+<span class="fc" id="L282">        initParams[0] = initQuaternion.getA();</span>
+<span class="fc" id="L283">        initParams[1] = initQuaternion.getB();</span>
+<span class="fc" id="L284">        initParams[2] = initQuaternion.getC();</span>
+<span class="fc" id="L285">        initParams[3] = initQuaternion.getD();</span>
+<span class="fc" id="L286">        System.arraycopy(initialEstimation.getTranslation(), 0, initParams, TRANSLATION_POS,</span>
+                EuclideanTransformation3D.NUM_TRANSLATION_COORDS);
+
+        // output values to be fitted/optimized are the residuals of each inlier, whose
+        // ideal value is zero
+<span class="fc" id="L291">        final var y = new double[numInliers];</span>
+        // input values will contain 2 sets of planes to compute residuals
+<span class="fc" id="L293">        final var nDims = 2 * Plane.PLANE_NUMBER_PARAMS;</span>
+<span class="fc" id="L294">        final var x = new Matrix(numInliers, nDims);</span>
+<span class="fc" id="L295">        final var nSamples = inliers.length();</span>
+<span class="fc" id="L296">        var pos = 0;</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">        for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">            if (inliers.get(i)) {</span>
+                // sample is inlier, normalize copies so that provided planes are not modified
+<span class="fc" id="L300">                copyAndNormalize(samples1.get(i), residualInputPlane);</span>
+<span class="fc" id="L301">                copyAndNormalize(samples2.get(i), residualOutputPlane);</span>
+<span class="fc" id="L302">                x.setElementAt(pos, 0, residualInputPlane.getA());</span>
+<span class="fc" id="L303">                x.setElementAt(pos, 1, residualInputPlane.getB());</span>
+<span class="fc" id="L304">                x.setElementAt(pos, 2, residualInputPlane.getC());</span>
+<span class="fc" id="L305">                x.setElementAt(pos, 3, residualInputPlane.getD());</span>
+<span class="fc" id="L306">                x.setElementAt(pos, 4, residualOutputPlane.getA());</span>
+<span class="fc" id="L307">                x.setElementAt(pos, 5, residualOutputPlane.getB());</span>
+<span class="fc" id="L308">                x.setElementAt(pos, 6, residualOutputPlane.getC());</span>
+<span class="fc" id="L309">                x.setElementAt(pos, 7, residualOutputPlane.getD());</span>
+
+<span class="fc" id="L311">                y[pos] = 0.0;</span>
+<span class="fc" id="L312">                pos++;</span>
+            }
+        }
+
+<span class="fc" id="L316">        final var evaluator = new LevenbergMarquardtMultiDimensionFunctionEvaluator() {</span>
+
+            /**
+             * Input 3D plane being evaluated.
+             */
+<span class="fc" id="L321">            private final Plane inputPlane = new Plane();</span>
+
+            /**
+             * Output 3D plane being evaluated.
+             */
+<span class="fc" id="L326">            private final Plane outputPlane = new Plane();</span>
+
+            /**
+             * Transformation being evaluated.
+             */
+<span class="fc" id="L331">            private final EuclideanTransformation3D transformation = new EuclideanTransformation3D();</span>
+
+            /**
+             * Numerical estimator of residual gradient respect to parameters.
+             */
+<span class="fc" id="L336">            private final GradientEstimator gradientEstimator = new GradientEstimator(params -&gt; {</span>
+<span class="fc" id="L337">                setTransformationParams(params, transformation);</span>
+<span class="fc" id="L338">                return residual(transformation, inputPlane, outputPlane);</span>
+            });
+
+            @Override
+            public int getNumberOfDimensions() {
+<span class="fc" id="L343">                return nDims;</span>
+            }
+
+            @Override
+            public double[] createInitialParametersArray() {
+<span class="fc" id="L348">                return initParams;</span>
+            }
+
+            @Override
+            public double evaluate(final int i, final double[] point, final double[] params,
+                                   final double[] derivatives) throws EvaluationException {
+<span class="fc" id="L354">                inputPlane.setParameters(point[0], point[1], point[2], point[3]);</span>
+<span class="fc" id="L355">                outputPlane.setParameters(point[4], point[5], point[6], point[7]);</span>
+
+<span class="fc" id="L357">                setTransformationParams(params, transformation);</span>
+
+<span class="fc" id="L359">                final var value = residual(transformation, inputPlane, outputPlane);</span>
+<span class="fc" id="L360">                gradientEstimator.gradient(params, derivatives);</span>
+
+<span class="fc" id="L362">                return value;</span>
+            }
+        };
+
+<span class="fc" id="L366">        final var fitter = new LevenbergMarquardtMultiDimensionFitter(evaluator, x, y,</span>
+<span class="fc" id="L367">                getRefinementStandardDeviation());</span>
+
+<span class="fc" id="L369">        fitter.fit();</span>
+
+        // obtain estimated params and update transformation
+<span class="fc" id="L372">        final var params = fitter.getA();</span>
+<span class="fc" id="L373">        setTransformationParams(params, result);</span>
+
+<span class="fc bfc" id="L375" title="All 2 branches covered.">        if (keepCovariance) {</span>
+            // keep covariance of the parameters actually stored into result
+            // (with normalized quaternion)
+<span class="fc" id="L378">            covariance = propagateCovariance(fitter.getCovar(), params);</span>
+        }
+
+<span class="fc" id="L381">        final var finalTotalResidual = totalResidual(result);</span>
+<span class="fc bfc" id="L382" title="All 2 branches covered.">        return finalTotalResidual &lt; initialTotalResidual;</span>
+    }
+
+    /**
+     * Propagates the covariance of the fitted parameters
+     * {@code [qa, qb, qc, qd, tx, ty, tz]} through the quaternion
+     * normalization {@code q -&gt; q / |q|} applied when parameters are stored
+     * into a transformation.
+     * Since residuals are invariant to the quaternion norm, the fitted
+     * covariance has an undefined variance along that direction. Propagating
+     * it with the Jacobian of the normalization {@code (I - q̂*q̂^T) / |q|}
+     * removes that direction, so that the returned covariance describes the
+     * parameters of the stored transformation (unit quaternion and
+     * translation), with rank at most 7 (the degrees of freedom of a Euclidean
+     * transformation).
+     *
+     * @param covariance covariance of fitted parameters.
+     * @param params     fitted parameters.
+     * @return propagated covariance.
+     * @throws WrongSizeException never thrown (sizes are always consistent).
+     */
+    private static Matrix propagateCovariance(final Matrix covariance, final double[] params)
+            throws WrongSizeException {
+<span class="fc" id="L405">        final var jacobian = Matrix.identity(N_PARAMS, N_PARAMS);</span>
+
+<span class="fc" id="L407">        var sqrNorm = 0.0;</span>
+<span class="fc bfc" id="L408" title="All 2 branches covered.">        for (var i = 0; i &lt; Quaternion.N_PARAMS; i++) {</span>
+<span class="fc" id="L409">            sqrNorm += params[i] * params[i];</span>
+        }
+<span class="fc" id="L411">        final var norm = Math.sqrt(sqrNorm);</span>
+
+<span class="fc bfc" id="L413" title="All 2 branches covered.">        for (var i = 0; i &lt; Quaternion.N_PARAMS; i++) {</span>
+<span class="fc bfc" id="L414" title="All 2 branches covered.">            for (var j = 0; j &lt; Quaternion.N_PARAMS; j++) {</span>
+<span class="fc bfc" id="L415" title="All 2 branches covered.">                final var delta = i == j ? 1.0 : 0.0;</span>
+<span class="fc" id="L416">                jacobian.setElementAt(i, j, (delta - params[i] * params[j] / sqrNorm) / norm);</span>
+            }
+        }
+
+<span class="fc" id="L420">        final var result = jacobian.multiplyAndReturnNew(covariance);</span>
+<span class="fc" id="L421">        result.multiply(jacobian.transposeAndReturnNew());</span>
+<span class="fc" id="L422">        return result;</span>
+    }
+
+    /**
+     * Sets provided parameters {@code [qa, qb, qc, qd, tx, ty, tz]} into
+     * provided transformation.
+     * A new quaternion is created so that the transformation does not share
+     * its rotation with any other instance. The quaternion is normalized so
+     * that the transformation is always a proper rigid motion.
+     *
+     * @param params         parameters to be set.
+     * @param transformation transformation where parameters will be set.
+     */
+    private static void setTransformationParams(final double[] params, final EuclideanTransformation3D transformation) {
+<span class="fc" id="L436">        final var quaternion = new Quaternion(params[0], params[1], params[2], params[3]);</span>
+<span class="fc" id="L437">        quaternion.normalize();</span>
+<span class="fc" id="L438">        transformation.setRotation(quaternion);</span>
+<span class="fc" id="L439">        System.arraycopy(params, TRANSLATION_POS, transformation.getTranslation(), 0,</span>
+                EuclideanTransformation3D.NUM_TRANSLATION_COORDS);
+<span class="fc" id="L441">    }</span>
+
+    /**
+     * Copies source plane into destination plane and normalizes the
+     * destination, leaving source plane untouched.
+     *
+     * @param source      plane to be copied.
+     * @param destination plane where normalized copy will be stored.
+     */
+    private static void copyAndNormalize(final Plane source, final Plane destination) {
+<span class="fc" id="L451">        destination.setParameters(source.getA(), source.getB(), source.getC(), source.getD());</span>
+<span class="fc" id="L452">        destination.normalize();</span>
+<span class="fc" id="L453">    }</span>
+
+    /**
+     * Computes the algebraic residual between the Euclidean transformation and a
+     * pair of matched planes.
+     * Provided planes are not modified, since residual is computed on
+     * normalized copies.
+     *
+     * @param transformation a transformation.
+     * @param inputPlane     input 3D plane.
+     * @param outputPlane    output 3D plane.
+     * @return residual.
+     */
+    private double residual(final EuclideanTransformation3D transformation, final Plane inputPlane,
+                            final Plane outputPlane) {
+<span class="fc" id="L468">        copyAndNormalize(inputPlane, residualInputPlane);</span>
+<span class="fc" id="L469">        copyAndNormalize(outputPlane, residualOutputPlane);</span>
+
+<span class="fc" id="L471">        transformation.transform(residualInputPlane, residualTestPlane);</span>
+<span class="fc" id="L472">        return 1.0 - Math.abs(residualOutputPlane.dotProduct(residualTestPlane));</span>
+    }
+
+    /**
+     * Computes total residual among all provided inlier samples.
+     *
+     * @param transformation a transformation.
+     * @return total residual.
+     */
+    private double totalResidual(final EuclideanTransformation3D transformation) {
+<span class="fc" id="L482">        var result = 0.0;</span>
+
+<span class="fc" id="L484">        final var nSamples = inliers.length();</span>
+<span class="fc bfc" id="L485" title="All 2 branches covered.">        for (var i = 0; i &lt; nSamples; i++) {</span>
+<span class="fc bfc" id="L486" title="All 2 branches covered.">            if (inliers.get(i)) {</span>
+                // sample is inlier
+<span class="fc" id="L488">                result += residual(transformation, samples1.get(i), samples2.get(i));</span>
+            }
+        }
+
+<span class="fc" id="L492">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

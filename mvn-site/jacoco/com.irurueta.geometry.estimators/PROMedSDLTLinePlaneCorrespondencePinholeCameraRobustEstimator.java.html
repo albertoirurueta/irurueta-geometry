@@ -1,0 +1,420 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.java</span></div><h1>PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.Line2D;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.Plane;
+import com.irurueta.numerical.robust.*;
+
+import java.util.List;
+
+/**
+ * Finds the best pinhole camera for provided collections of matched lines and
+ * planes using PROMedS algorithm.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator
+        extends DLTLinePlaneCorrespondencePinholeCameraRobustEstimator {
+
+    /**
+     * Default value to be used for stop threshold. Once a solution is found
+     * whose median of residuals produces an estimated threshold below the stop
+     * threshold, the algorithm stops iterating.
+     * &lt;p&gt;
+     * The residual of a line/plane correspondence is {@code 1 - |cos(angle)|},
+     * where {@code angle} is the angle between the parameter vectors
+     * {@code (a, b, c, d)} of the plane obtained by back-projecting the line and
+     * of the provided plane. Hence, it ranges from 0 (equal planes) to 1
+     * (orthogonal parameter vectors) and it is about {@code angle^2 / 2} for
+     * small angles (1e-9 corresponds to about 4.5e-5 radians).
+     * &lt;p&gt;
+     * A stop threshold of 1 or more always accepts the first camera found, even
+     * if it has been estimated from outliers.
+     * &lt;p&gt;
+     * The stop threshold is also the minimum standard deviation used in the
+     * refinement of the result. The covariance kept after the refinement is
+     * proportional to the square of that standard deviation, so the covariance
+     * obtained with this default value can be up to 1e18 times smaller than
+     * the one obtained with a stop threshold of 1. The refined camera does not
+     * depend on it.
+     * &lt;p&gt;
+     * In this estimator the stop threshold is the inlier threshold too. Hence,
+     * with noisy data (about 1e-4 or more in the parameters of the unit-norm
+     * planes) the default value makes the estimator do all its iterations and
+     * report very few inliers, and a larger value should be set.
+     */
+    public static final double DEFAULT_STOP_THRESHOLD = 1e-9;
+
+    /**
+     * Minimum allowed stop threshold value.
+     */
+    public static final double MIN_STOP_THRESHOLD = 0.0;
+
+    /**
+     * Threshold to stop the algorithm once the estimated threshold is below it.
+     * It is also the inlier threshold.
+     * See {@link #DEFAULT_STOP_THRESHOLD} for its units and effects.
+     */
+    private double stopThreshold;
+
+    /**
+     * Quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     */
+    private double[] qualityScores;
+
+    /**
+     * Constructor.
+     */
+    public PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator() {
+<span class="fc" id="L84">        super();</span>
+<span class="fc" id="L85">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L86">    }</span>
+
+    /**
+     * Constructor with lists of matched planes and 2D lines to estimate a
+     * pinhole camera.
+     * Points and lines in the lists located at the same position are considered
+     * to be matched. Hence, both lists must have the same size, and their size
+     * must be greater or equal than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES
+     * (4 matches).
+     *
+     * @param planes list of planes used to estimate a pinhole camera.
+     * @param lines  list of corresponding projected 2D lines used to estimate
+     *               a pinhole camera.
+     * @throws IllegalArgumentException if provided lists don't have the same
+     *                                  size or their size is smaller than required minimum size (4 matches).
+     */
+    public PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines) {
+<span class="fc" id="L104">        super(planes, lines);</span>
+<span class="fc" id="L105">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L106">    }</span>
+
+    /**
+     * Constructor with listener.
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     */
+    public PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener) {
+<span class="fc" id="L116">        super(listener);</span>
+<span class="fc" id="L117">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L118">    }</span>
+
+    /**
+     * Constructor with listener and lists of matched planes and 2D lines to
+     * estimate a pinhole camera.
+     * Points and lines in the lists located at the same position are considered
+     * to be matched. Hence, both lists must have the same size, and their size
+     * must be greater or equal than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES
+     * (4 matches).
+     *
+     * @param listener listener to be notified of events such as when estimation
+     *                 starts, ends or its progress significantly changes.
+     * @param planes   list of planes used to estimate a pinhole camera.
+     * @param lines    list of corresponding projected 2D lines used to estimate
+     *                 a pinhole camera.
+     * @throws IllegalArgumentException if provided lists don't have the same
+     *                                  size or their size is smaller than required minimum size (4 matches).
+     */
+    public PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines) {
+<span class="fc" id="L138">        super(listener, planes, lines);</span>
+<span class="fc" id="L139">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L140">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES (i.e. 4 samples).
+     */
+    public PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(final double[] qualityScores) {
+<span class="fc" id="L151">        super();</span>
+<span class="fc" id="L152">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L153">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L154">    }</span>
+
+    /**
+     * Constructor with lists of matched planes and 2D lines to estimate a
+     * pinhole camera.
+     * Points and lines in the lists located at the same position are considered
+     * to be matched. Hence, both lists must have the same size, and their size
+     * must be greater or equal than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES
+     * (4 matches).
+     *
+     * @param planes        list of planes used to estimate a pinhole camera.
+     * @param lines         list of corresponding projected 2D lines used to estimate
+     *                      a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided lists or quality scores
+     *                                  don't have the same size or their size is smaller than required minimum
+     *                                  size (4 matches).
+     */
+    public PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines, final double[] qualityScores) {
+<span class="fc" id="L175">        super(planes, lines);</span>
+
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        if (qualityScores.length != planes.size()) {</span>
+<span class="fc" id="L178">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L181">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L182">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L183">    }</span>
+
+    /**
+     * Constructor with listener.
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES (i.e. 4 samples).
+     */
+    public PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final double[] qualityScores) {
+<span class="fc" id="L197">        super(listener);</span>
+<span class="fc" id="L198">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L199">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L200">    }</span>
+
+    /**
+     * Constructor with listener and lists of matched planes and 2D lines to
+     * estimate a pinhole camera.
+     * Points and lines in the lists located at the same position are considered
+     * to be matched. Hence, both lists must have the same size, and their size
+     * must be greater or equal than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES
+     * (4 matches).
+     *
+     * @param listener      listener to be notified of events such as when estimation
+     *                      starts, ends or its progress significantly changes.
+     * @param planes        list of planes used to estimate a pinhole camera.
+     * @param lines         list of corresponding projected 2D lines used to estimate
+     *                      a pinhole camera.
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws IllegalArgumentException if provided lists don't have the same
+     *                                  size or their size is smaller than required minimum size (4 matches).
+     */
+    public PROMedSDLTLinePlaneCorrespondencePinholeCameraRobustEstimator(
+            final PinholeCameraRobustEstimatorListener listener, final List&lt;Plane&gt; planes, final List&lt;Line2D&gt; lines,
+            final double[] qualityScores) {
+<span class="fc" id="L223">        super(listener, planes, lines);</span>
+
+<span class="fc bfc" id="L225" title="All 2 branches covered.">        if (qualityScores.length != planes.size()) {</span>
+<span class="fc" id="L226">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L229">        stopThreshold = DEFAULT_STOP_THRESHOLD;</span>
+<span class="fc" id="L230">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L231">    }</span>
+
+    /**
+     * Returns threshold to stop the algorithm once the estimated threshold is
+     * below it. It is also the inlier threshold.
+     * See {@link #DEFAULT_STOP_THRESHOLD} for its units and effects.
+     *
+     * @return stop threshold to stop the algorithm prematurely when a certain
+     * accuracy has been reached.
+     */
+    public double getStopThreshold() {
+<span class="fc" id="L242">        return stopThreshold;</span>
+    }
+
+    /**
+     * Sets threshold to stop the algorithm once the estimated threshold is
+     * below it. It is also the inlier threshold.
+     * See {@link #DEFAULT_STOP_THRESHOLD} for its units and effects.
+     *
+     * @param stopThreshold stop threshold to stop the algorithm prematurely
+     *                      when a certain accuracy has been reached.
+     * @throws IllegalArgumentException if provided value is zero or negative.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     */
+    public void setStopThreshold(final double stopThreshold) throws LockedException {
+<span class="fc bfc" id="L257" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L258">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L260" title="All 2 branches covered.">        if (stopThreshold &lt;= MIN_STOP_THRESHOLD) {</span>
+<span class="fc" id="L261">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L264">        this.stopThreshold = stopThreshold;</span>
+<span class="fc" id="L265">    }</span>
+
+    /**
+     * Returns quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     *
+     * @return quality scores corresponding to each pair of matched points.
+     */
+    @Override
+    public double[] getQualityScores() {
+<span class="fc" id="L275">        return qualityScores;</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched points.
+     * The larger the score value the better the quality of the matching.
+     *
+     * @param qualityScores quality scores corresponding to each pair of matched
+     *                      points.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES (i.e. 4 samples).
+     */
+    @Override
+    public void setQualityScores(final double[] qualityScores) throws LockedException {
+<span class="fc bfc" id="L291" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L292">            throw new LockedException();</span>
+        }
+<span class="fc" id="L294">        internalSetQualityScores(qualityScores);</span>
+<span class="fc" id="L295">    }</span>
+
+    /**
+     * Indicates if estimator is ready to start the affine 2D transformation
+     * estimation.
+     * This is true when input data (i.e. lists of matched points and quality
+     * scores) are provided and a minimum of MINIMUM_SIZE points are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="pc bpc" id="L307" title="1 of 6 branches missed.">        return super.isReady() &amp;&amp; qualityScores != null &amp;&amp; qualityScores.length == planes.size();</span>
+    }
+
+    /**
+     * Estimates a pinhole camera using a robust estimator and
+     * the best set of matched 2D line/3D plane correspondences found using the
+     * robust estimator.
+     *
+     * @return a pinhole camera.
+     * @throws LockedException          if robust estimator is locked because an
+     *                                  estimation is already in progress.
+     * @throws NotReadyException        if provided input data is not enough to start
+     *                                  the estimation.
+     * @throws RobustEstimatorException if estimation fails for any reason
+     *                                  (i.e. numerical instability, no solution available, etc).
+     */
+    @Override
+    public PinholeCamera estimate() throws LockedException, NotReadyException, RobustEstimatorException {
+<span class="fc bfc" id="L325" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L326">            throw new LockedException();</span>
+        }
+<span class="pc bpc" id="L328" title="1 of 2 branches missed.">        if (!isReady()) {</span>
+<span class="nc" id="L329">            throw new NotReadyException();</span>
+        }
+
+        // pinhole camera estimator using DLT (Direct Linear Transform) algorithm
+<span class="fc" id="L333">        final var nonRobustEstimator = new DLTLinePlaneCorrespondencePinholeCameraEstimator();</span>
+
+<span class="fc" id="L335">        nonRobustEstimator.setLMSESolutionAllowed(false);</span>
+
+        // suggestions
+<span class="fc" id="L338">        copySuggestionsTo(nonRobustEstimator);</span>
+
+<span class="fc" id="L340">        final var innerEstimator = new PROMedSRobustEstimator&lt;&gt;(new RobustListener(nonRobustEstimator) {</span>
+
+            @Override
+            public double getThreshold() {
+<span class="fc" id="L344">                return stopThreshold;</span>
+            }
+            
+            @Override
+            public double[] getQualityScores() {
+<span class="fc" id="L349">                return qualityScores;</span>
+            }
+        });
+
+        try {
+<span class="fc" id="L354">            locked = true;</span>
+<span class="fc" id="L355">            inliersData = null;</span>
+<span class="fc" id="L356">            innerEstimator.setConfidence(confidence);</span>
+<span class="fc" id="L357">            innerEstimator.setMaxIterations(maxIterations);</span>
+<span class="fc" id="L358">            innerEstimator.setProgressDelta(progressDelta);</span>
+<span class="fc" id="L359">            innerEstimator.setSeed(seed);</span>
+<span class="fc" id="L360">            final var result = innerEstimator.estimate();</span>
+<span class="fc" id="L361">            inliersData = innerEstimator.getInliersData();</span>
+<span class="fc" id="L362">            return attemptRefine(result, nonRobustEstimator.getMaxSuggestionWeight());</span>
+
+<span class="nc" id="L364">        } catch (final com.irurueta.numerical.LockedException e) {</span>
+<span class="nc" id="L365">            throw new LockedException(e);</span>
+<span class="nc" id="L366">        } catch (final com.irurueta.numerical.NotReadyException e) {</span>
+<span class="nc" id="L367">            throw new NotReadyException(e);</span>
+        } finally {
+<span class="fc" id="L369">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Returns method being used for robust estimation.
+     *
+     * @return method being used for robust estimation.
+     */
+    @Override
+    public RobustEstimatorMethod getMethod() {
+<span class="fc" id="L380">        return RobustEstimatorMethod.PROMEDS;</span>
+    }
+
+    /**
+     * Gets standard deviation used for Levenberg-Marquardt fitting during
+     * refinement.
+     * Returned value gives an indication of how much variance each residual
+     * has.
+     * Typically, this value is related to the threshold used on each robust
+     * estimation, since residuals of found inliers are within the range of
+     * such threshold.
+     *
+     * @return standard deviation used for refinement.
+     */
+    @Override
+    protected double getRefinementStandardDeviation() {
+<span class="fc" id="L396">        final var inliersData = (PROMedSRobustEstimator.PROMedSInliersData) getInliersData();</span>
+
+        // avoid setting a threshold too strict
+<span class="fc" id="L399">        final var threshold = inliersData.getEstimatedThreshold();</span>
+<span class="fc" id="L400">        return Math.max(threshold, stopThreshold);</span>
+    }
+
+    /**
+     * Sets quality scores corresponding to each pair of matched points.
+     * This method is used internally and does not check whether instance is
+     * locked or not.
+     *
+     * @param qualityScores quality scores to be set.
+     * @throws IllegalArgumentException if provided quality scores length is
+     *                                  smaller than MINIMUM_SIZE.
+     */
+    private void internalSetQualityScores(final double[] qualityScores) {
+<span class="fc bfc" id="L413" title="All 2 branches covered.">        if (qualityScores.length &lt; MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES) {</span>
+<span class="fc" id="L414">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L417">        this.qualityScores = qualityScores;</span>
+<span class="fc" id="L418">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

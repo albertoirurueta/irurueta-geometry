@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InverseDistortion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion</a> &gt; <span class="el_source">InverseDistortion.java</span></div><h1>InverseDistortion.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+import com.irurueta.geometry.NotSupportedException;
+import com.irurueta.geometry.Point2D;
+
+/**
+ * Distortion that inverts the direction of another distortion: distorting a point with this instance
+ * un-distorts it with the wrapped distortion, and un-distorting a point with this instance distorts it with the
+ * wrapped distortion.
+ * &lt;p&gt;
+ * This is useful for tools that store a distortion parameter that is applied to the distorted point to obtain the
+ * undistorted one. For instance, NVM files (Visual SfM) use {@code x_u = x_d (1 + k r_d^2)}, where
+ * {@code r_d^2 = x_d^2 + y_d^2}. This is the inverse of a radial distortion whose distorting direction is closed
+ * form, hence it can be modelled as
+ * {@code new InverseDistortion(new BrownConradyDistortion(k, 0.0, 0.0, 0.0, 0.0))}: un-distorting is closed
+ * form, while distorting is iterative.
+ * &lt;p&gt;
+ * The closed form flags and the ability to distort or un-distort are swapped respect to the wrapped
+ * distortion. Parameters are delegated to the wrapped distortion, and {@link #getKind()} returns the kind of the
+ * &lt;b&gt;wrapped&lt;/b&gt; distortion, so the direction of the distortion is not part of the kind and must be stored
+ * separately by callers that need to persist and re-create this instance.
+ * &lt;p&gt;
+ * This class has no copy constructor on purpose: {@code new InverseDistortion(inverseDistortion)} already exists
+ * (through the constructor taking a {@link Distortion}) and wraps its argument, so that the result inverts twice.
+ * Adding a constructor taking an {@code InverseDistortion} would silently change that behavior. Use
+ * {@link #copy()} to obtain a deep copy: it wraps a deep copy of the wrapped distortion.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/lens-distortion.html&quot;&gt;Lens Distortion&lt;/a&gt;.
+ */
+public class InverseDistortion extends Distortion {
+
+    /**
+     * Serialization version. It is the value that was computed for the class before it declared one, so that
+     * previously serialized instances can still be read.
+     */
+    private static final long serialVersionUID = -2090752702515849555L;
+
+    /**
+     * Wrapped distortion whose direction is inverted.
+     */
+    private Distortion distortion;
+
+    /**
+     * Constructor.
+     *
+     * @param distortion distortion to be inverted.
+     * @throws IllegalArgumentException if provided distortion is null.
+     */
+<span class="fc" id="L68">    public InverseDistortion(final Distortion distortion) {</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (distortion == null) {</span>
+<span class="fc" id="L70">            throw new IllegalArgumentException(&quot;distortion must not be null&quot;);</span>
+        }
+<span class="fc" id="L72">        this.distortion = distortion;</span>
+<span class="fc" id="L73">    }</span>
+
+    /**
+     * Creates a deep copy of this instance, which wraps a deep copy of the wrapped distortion.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public InverseDistortion copy() {
+<span class="fc" id="L82">        return new InverseDistortion(distortion.copy());</span>
+    }
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance: this instance will wrap a
+     * deep copy of the distortion wrapped by provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Distortion other) {
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        if (other.getClass() != getClass()) {</span>
+<span class="fc" id="L97">            throw new IllegalArgumentException(&quot;Instances must be of the same class&quot;);</span>
+        }
+<span class="fc" id="L99">        distortion = ((InverseDistortion) other).distortion.copy();</span>
+<span class="fc" id="L100">    }</span>
+
+    /**
+     * Gets the wrapped distortion, whose direction is inverted by this instance.
+     *
+     * @return wrapped distortion.
+     */
+    public Distortion getDistortion() {
+<span class="fc" id="L108">        return distortion;</span>
+    }
+
+    /**
+     * Distorts provided 2D point and stores result into provided distorted point, by un-distorting it with the
+     * wrapped distortion.
+     *
+     * @param undistortedPoint undistorted point to be distorted.
+     * @param distortedPoint   distorted point where result is stored.
+     * @throws NotSupportedException raised if the wrapped distortion does not support un-distorting points.
+     * @throws DistortionException   raised if computation failed.
+     */
+    @Override
+    public void distort(final Point2D undistortedPoint, final Point2D distortedPoint)
+            throws NotSupportedException, DistortionException {
+<span class="fc" id="L123">        distortion.undistort(undistortedPoint, distortedPoint);</span>
+<span class="fc" id="L124">    }</span>
+
+    /**
+     * Un-distorts provided 2D point and stores result into provided undistorted point, by distorting it with the
+     * wrapped distortion.
+     *
+     * @param distortedPoint   distorted point to be undistorted.
+     * @param undistortedPoint undistorted point where result is stored.
+     * @throws NotSupportedException raised if the wrapped distortion does not support distorting points.
+     * @throws DistortionException   raised if computation failed.
+     */
+    @Override
+    public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint)
+            throws NotSupportedException, DistortionException {
+<span class="fc" id="L138">        distortion.distort(distortedPoint, undistortedPoint);</span>
+<span class="fc" id="L139">    }</span>
+
+    /**
+     * Indicates whether this instance can distort points, which happens when the wrapped distortion can
+     * un-distort them.
+     *
+     * @return true if points can be distorted, false otherwise.
+     */
+    @Override
+    public boolean canDistort() {
+<span class="fc" id="L149">        return distortion.canUndistort();</span>
+    }
+
+    /**
+     * Indicates whether this instance can un-distort points, which happens when the wrapped distortion can
+     * distort them.
+     *
+     * @return true if points can be undistorted, false otherwise.
+     */
+    @Override
+    public boolean canUndistort() {
+<span class="fc" id="L160">        return distortion.canDistort();</span>
+    }
+
+    /**
+     * Returns the kind of the &lt;b&gt;wrapped&lt;/b&gt; distortion. The direction is not reflected by the kind.
+     *
+     * @return kind of the wrapped distortion.
+     */
+    @Override
+    public DistortionKind getKind() {
+<span class="fc" id="L170">        return distortion.getKind();</span>
+    }
+
+    /**
+     * Gets the parameters of the wrapped distortion.
+     *
+     * @return a new array containing the parameters; never null.
+     */
+    @Override
+    public double[] getParameters() {
+<span class="fc" id="L180">        return distortion.getParameters();</span>
+    }
+
+    /**
+     * Sets the parameters of the wrapped distortion.
+     *
+     * @param parameters parameters to be set.
+     * @throws IllegalArgumentException if parameters is null or its length is not valid for the wrapped
+     *                                  distortion.
+     */
+    @Override
+    public void setParameters(final double[] parameters) {
+<span class="fc" id="L192">        distortion.setParameters(parameters);</span>
+<span class="fc" id="L193">    }</span>
+
+    /**
+     * Gets the number of parameters of the wrapped distortion.
+     *
+     * @return number of parameters.
+     */
+    @Override
+    public int getNumberOfParameters() {
+<span class="fc" id="L202">        return distortion.getNumberOfParameters();</span>
+    }
+
+    /**
+     * Copies the parameters of the wrapped distortion into a range of an array.
+     *
+     * @param result array where the values are stored.
+     * @param offset position of the first parameter in the array.
+     * @throws IllegalArgumentException if result is null or the range does not fit in it.
+     */
+    @Override
+    public void parameters(final double[] result, final int offset) {
+<span class="fc" id="L214">        distortion.parameters(result, offset);</span>
+<span class="fc" id="L215">    }</span>
+
+    /**
+     * Sets the parameters of the wrapped distortion from a range of an array.
+     *
+     * @param parameters array containing the values.
+     * @param offset     position of the first parameter in the array.
+     * @throws IllegalArgumentException if parameters is null, the range does not fit in it or the values are not
+     *                                  valid for the wrapped distortion.
+     */
+    @Override
+    public void setParameters(final double[] parameters, final int offset) {
+<span class="fc" id="L227">        distortion.setParameters(parameters, offset);</span>
+<span class="fc" id="L228">    }</span>
+
+    /**
+     * Indicates whether {@link #distort(Point2D, Point2D)} is closed form, which happens when un-distorting
+     * is closed form in the wrapped distortion.
+     *
+     * @return true if distorting a point has a closed form, false otherwise.
+     */
+    @Override
+    public boolean isDistortClosedForm() {
+<span class="fc" id="L238">        return distortion.isUndistortClosedForm();</span>
+    }
+
+    /**
+     * Indicates whether {@link #undistort(Point2D, Point2D)} is closed form, which happens when distorting
+     * is closed form in the wrapped distortion.
+     *
+     * @return true if un-distorting a point has a closed form, false otherwise.
+     */
+    @Override
+    public boolean isUndistortClosedForm() {
+<span class="fc" id="L249">        return distortion.isDistortClosedForm();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

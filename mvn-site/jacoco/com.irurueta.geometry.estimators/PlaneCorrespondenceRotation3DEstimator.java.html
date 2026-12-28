@@ -1,0 +1,539 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlaneCorrespondenceRotation3DEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">PlaneCorrespondenceRotation3DEstimator.java</span></div><h1>PlaneCorrespondenceRotation3DEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.geometry.CoincidentPlanesException;
+import com.irurueta.geometry.InvalidRotationMatrixException;
+import com.irurueta.geometry.MatrixRotation3D;
+import com.irurueta.geometry.Plane;
+import com.irurueta.geometry.Rotation3D;
+
+import java.util.List;
+
+/**
+ * Estimator of a 3D rotation about the origin based on plane correspondences.
+ * A rotation maps points as {@code x' = R*x}, hence a plane with unit normal n and offset d (i.e.
+ * {@code n·x + d = 0}) is mapped to a plane having normal {@code n' = ±R*n} and offset {@code d' = ±d}, where the
+ * sign is unknown for each correspondence because planes are expressed in homogeneous coordinates.
+ * A minimum of 2 matched 3D input/output planes is required, and their normals must not be all parallel.
+ * If more planes are provided an LMSE (Least Mean Squared Error) solution will be found.
+ * &lt;p&gt;
+ * The sign of each output plane is resolved first. Planes having a non-negligible offset are oriented using the
+ * fact that rotations preserve the offset: the sign is {@code sign(d·d')}. If at least two of such oriented planes
+ * have non-parallel normals, an initial rotation is computed from them by solving an orthogonal Procrustes (Kabsch)
+ * problem using SVD, the remaining output planes are oriented with respect to that rotation, and the final
+ * rotation is obtained by solving the Kabsch problem for all the oriented normals. Otherwise (e.g. all planes
+ * pass through the origin) the two input planes having the least parallel normals are used to compute an initial
+ * rotation for each of the 4 possible sign combinations of their output planes, the remaining output planes are
+ * oriented with respect to each initial rotation, and the hypothesis having the smallest residual (sum of squared
+ * differences of normals plus sum of squared differences of offsets) is kept.
+ * &lt;p&gt;
+ * Ambiguity: planes passing through the origin only constrain the direction of their normals, and a normal and
+ * its opposite define the same plane. Hence, with exactly 2 planes through the origin there are two valid
+ * rotations (both map every input plane onto its output plane), and any of them is returned. With 3 or more
+ * planes through the origin having linearly independent normals the rotation is unique. Symmetric
+ * configurations admitting a non-identity rotation that maps every input plane onto itself are ambiguous too.
+ * Provided planes are never modified.
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ */
+public class PlaneCorrespondenceRotation3DEstimator {
+
+    /**
+     * Minimum required number of matched planes.
+     */
+    public static final int MINIMUM_SIZE = 2;
+
+    /**
+     * Number of components of a plane normal vector.
+     */
+    private static final int NORMAL_LENGTH = PlaneEstimationHelper.NORMAL_LENGTH;
+
+    /**
+     * Minimum norm of the cross product of two unit normals for them to be considered non-parallel.
+     */
+    private static final double MIN_CROSS_NORM = 1e-9;
+
+    /**
+     * Offsets whose absolute value is below this fraction of the largest absolute offset are considered
+     * negligible (planes passing through the origin), so their sign cannot be determined from offsets.
+     */
+    private static final double RELATIVE_NEGLIGIBLE_OFFSET = 1e-9;
+
+    /**
+     * Maximum number of times plane signs are re-derived from normal alignment once an initial rotation is known.
+     */
+    private static final int MAX_SIGN_ITERATIONS = 5;
+
+    /**
+     * 3D input planes.
+     */
+    private List&lt;Plane&gt; inputPlanes;
+
+    /**
+     * 3D output planes.
+     */
+    private List&lt;Plane&gt; outputPlanes;
+
+    /**
+     * Listener to be notified of events such as when estimation starts or ends.
+     */
+    private PlaneCorrespondenceRotation3DEstimatorListener listener;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being computed.
+     */
+    private boolean locked;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L106">    public PlaneCorrespondenceRotation3DEstimator() {</span>
+<span class="fc" id="L107">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param inputPlanes  3D input planes.
+     * @param outputPlanes 3D output planes.
+     * @throws IllegalArgumentException if provided lists of planes don't have the same size or their size is
+     *                                  smaller than {@link #MINIMUM_SIZE}.
+     */
+<span class="fc" id="L117">    public PlaneCorrespondenceRotation3DEstimator(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {</span>
+<span class="fc" id="L118">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L119">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener listener to be notified of events such as when estimation starts or ends.
+     */
+<span class="fc" id="L126">    public PlaneCorrespondenceRotation3DEstimator(final PlaneCorrespondenceRotation3DEstimatorListener listener) {</span>
+<span class="fc" id="L127">        this.listener = listener;</span>
+<span class="fc" id="L128">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param listener     listener to be notified of events such as when estimation starts or ends.
+     * @param inputPlanes  3D input planes.
+     * @param outputPlanes 3D output planes.
+     * @throws IllegalArgumentException if provided lists of planes don't have the same size or their size is
+     *                                  smaller than {@link #MINIMUM_SIZE}.
+     */
+    public PlaneCorrespondenceRotation3DEstimator(
+            final PlaneCorrespondenceRotation3DEstimatorListener listener, final List&lt;Plane&gt; inputPlanes,
+<span class="fc" id="L141">            final List&lt;Plane&gt; outputPlanes) {</span>
+<span class="fc" id="L142">        this.listener = listener;</span>
+<span class="fc" id="L143">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L144">    }</span>
+
+    /**
+     * Returns list of input planes to be used to estimate a 3D rotation.
+     * Each plane in the list of input planes must be matched with the corresponding plane in the list of output
+     * planes located at the same position. Hence, both lists must have the same size, and their size must be
+     * greater or equal than {@link #MINIMUM_SIZE}.
+     *
+     * @return list of input planes.
+     */
+    public List&lt;Plane&gt; getInputPlanes() {
+<span class="fc" id="L155">        return inputPlanes;</span>
+    }
+
+    /**
+     * Returns list of output planes to be used to estimate a 3D rotation.
+     * Each plane in the list of output planes must be matched with the corresponding plane in the list of input
+     * planes located at the same position. Hence, both lists must have the same size, and their size must be
+     * greater or equal than {@link #MINIMUM_SIZE}.
+     *
+     * @return list of output planes.
+     */
+    public List&lt;Plane&gt; getOutputPlanes() {
+<span class="fc" id="L167">        return outputPlanes;</span>
+    }
+
+    /**
+     * Sets lists of planes to be used to estimate a 3D rotation.
+     * Planes in the lists located at the same position are considered to be matched. Hence, both lists must have
+     * the same size, and their size must be greater or equal than {@link #MINIMUM_SIZE}.
+     *
+     * @param inputPlanes  list of input planes.
+     * @param outputPlanes list of output planes.
+     * @throws IllegalArgumentException if provided lists of planes don't have the same size or their size is
+     *                                  smaller than {@link #MINIMUM_SIZE}.
+     * @throws LockedException          if estimator is locked because a computation is already in progress.
+     */
+    public void setPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) throws LockedException {
+<span class="fc bfc" id="L182" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L183">            throw new LockedException();</span>
+        }
+<span class="fc" id="L185">        internalSetPlanes(inputPlanes, outputPlanes);</span>
+<span class="fc" id="L186">    }</span>
+
+    /**
+     * Returns reference to listener to be notified of events such as when estimation starts or ends.
+     *
+     * @return listener to be notified of events.
+     */
+    public PlaneCorrespondenceRotation3DEstimatorListener getListener() {
+<span class="fc" id="L194">        return listener;</span>
+    }
+
+    /**
+     * Sets listener to be notified of events such as when estimation starts or ends.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if estimator is locked.
+     */
+    public void setListener(final PlaneCorrespondenceRotation3DEstimatorListener listener) throws LockedException {
+<span class="fc bfc" id="L204" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L205">            throw new LockedException();</span>
+        }
+<span class="fc" id="L207">        this.listener = listener;</span>
+<span class="fc" id="L208">    }</span>
+
+    /**
+     * Indicates whether listener has been provided and is available for retrieval.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean isListenerAvailable() {
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        return listener != null;</span>
+    }
+
+    /**
+     * Indicates if this instance is locked because estimation is being computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L225">        return locked;</span>
+    }
+
+    /**
+     * Indicates if estimator is ready to start the 3D rotation estimation.
+     * This is true when input data (i.e. lists of matched planes) are provided and a minimum of
+     * {@link #MINIMUM_SIZE} planes are available.
+     *
+     * @return true if estimator is ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="pc bpc" id="L236" title="2 of 6 branches missed.">        return inputPlanes != null &amp;&amp; outputPlanes != null &amp;&amp; inputPlanes.size() == outputPlanes.size()</span>
+<span class="pc bpc" id="L237" title="1 of 2 branches missed.">                &amp;&amp; inputPlanes.size() &gt;= MINIMUM_SIZE;</span>
+    }
+
+    /**
+     * Estimates a 3D rotation using the list of matched input and output 3D planes.
+     * A minimum of 2 matched planes is required. If more planes are provided an LMSE (Least Mean Squared Error)
+     * solution will be found. With 2 planes passing through the origin there are two valid solutions and any of
+     * them is returned.
+     *
+     * @return estimated 3D rotation.
+     * @throws LockedException           if estimator is locked.
+     * @throws NotReadyException         if not enough data has been provided.
+     * @throws CoincidentPlanesException raised if rotation cannot be estimated for some reason (plane
+     *                                   configuration degeneracy, such as all normals being parallel, or
+     *                                   numerical instabilities).
+     */
+    public MatrixRotation3D estimate() throws LockedException, NotReadyException, CoincidentPlanesException {
+<span class="fc" id="L254">        final var result = new MatrixRotation3D();</span>
+<span class="fc" id="L255">        estimate(result);</span>
+<span class="fc" id="L256">        return result;</span>
+    }
+
+    /**
+     * Estimates a 3D rotation using the list of matched input and output 3D planes.
+     * A minimum of 2 matched planes is required. If more planes are provided an LMSE (Least Mean Squared Error)
+     * solution will be found. With 2 planes passing through the origin there are two valid solutions and any of
+     * them is returned.
+     *
+     * @param result instance (of any rotation type) where result will be stored.
+     * @throws LockedException           if estimator is locked.
+     * @throws NotReadyException         if not enough data has been provided.
+     * @throws CoincidentPlanesException raised if rotation cannot be estimated for some reason (plane
+     *                                   configuration degeneracy, such as all normals being parallel, or
+     *                                   numerical instabilities).
+     */
+    public void estimate(final Rotation3D result) throws LockedException, NotReadyException,
+            CoincidentPlanesException {
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L275">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L277" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L278">            throw new NotReadyException();</span>
+        }
+
+        try {
+<span class="fc" id="L282">            locked = true;</span>
+
+<span class="fc bfc" id="L284" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L285">                listener.onEstimateStart(this);</span>
+            }
+
+<span class="fc" id="L288">            result.fromMatrix(internalEstimate());</span>
+
+<span class="fc bfc" id="L290" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L291">                listener.onEstimateEnd(this);</span>
+            }
+
+<span class="fc" id="L294">        } catch (final AlgebraException | InvalidRotationMatrixException e) {</span>
+<span class="fc" id="L295">            throw new CoincidentPlanesException(e);</span>
+        } finally {
+<span class="fc" id="L297">            locked = false;</span>
+        }
+<span class="fc" id="L299">    }</span>
+
+    /**
+     * Estimates the rotation matrix from the current lists of planes.
+     * Provided planes are not modified: their parameters are read and normalized into local copies.
+     *
+     * @return estimated rotation matrix.
+     * @throws AlgebraException          if a numerical decomposition fails.
+     * @throws CoincidentPlanesException if plane configuration is degenerate.
+     */
+    private Matrix internalEstimate() throws AlgebraException, CoincidentPlanesException {
+<span class="fc" id="L310">        final var n = inputPlanes.size();</span>
+
+<span class="fc" id="L312">        final var inNormals = new Matrix(n, NORMAL_LENGTH);</span>
+<span class="fc" id="L313">        final var inDistances = new double[n];</span>
+<span class="fc" id="L314">        PlaneEstimationHelper.normalizePlanes(inputPlanes, inNormals, inDistances);</span>
+
+<span class="fc" id="L316">        final var outNormals = new Matrix(n, NORMAL_LENGTH);</span>
+<span class="fc" id="L317">        final var outDistances = new double[n];</span>
+<span class="fc" id="L318">        PlaneEstimationHelper.normalizePlanes(outputPlanes, outNormals, outDistances);</span>
+
+<span class="fc" id="L320">        final var reference = PlaneEstimationHelper.findLeastParallelNormal(inNormals);</span>
+<span class="fc bfc" id="L321" title="All 2 branches covered.">        if (crossNorm(inNormals, 0, reference) &lt; MIN_CROSS_NORM) {</span>
+            // all input normals are parallel, so the rotation about their axis is unobservable
+<span class="fc" id="L323">            throw new CoincidentPlanesException();</span>
+        }
+
+        // signs deduced from offsets (0.0 when not available)
+<span class="fc" id="L327">        final var signs = new double[n];</span>
+<span class="fc" id="L328">        var maxDistance = 0.0;</span>
+<span class="fc bfc" id="L329" title="All 2 branches covered.">        for (var k = 0; k &lt; n; k++) {</span>
+<span class="fc" id="L330">            maxDistance = Math.max(maxDistance, Math.max(Math.abs(inDistances[k]), Math.abs(outDistances[k])));</span>
+        }
+<span class="fc" id="L332">        final var tolerance = RELATIVE_NEGLIGIBLE_OFFSET * maxDistance;</span>
+<span class="fc" id="L333">        var first = -1;</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        for (var k = 0; k &lt; n; k++) {</span>
+<span class="pc bpc" id="L335" title="1 of 4 branches missed.">            if (Math.abs(inDistances[k]) &gt; tolerance &amp;&amp; Math.abs(outDistances[k]) &gt; tolerance) {</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">                signs[k] = inDistances[k] * outDistances[k] &gt; 0.0 ? 1.0 : -1.0;</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">                if (first &lt; 0) {</span>
+<span class="fc" id="L338">                    first = k;</span>
+                }
+            }
+        }
+
+<span class="fc bfc" id="L343" title="All 2 branches covered.">        if (first &gt;= 0) {</span>
+            // search the oriented plane having the least parallel normal with respect to the first oriented one
+<span class="fc" id="L345">            var second = -1;</span>
+<span class="fc" id="L346">            var best = MIN_CROSS_NORM;</span>
+<span class="fc bfc" id="L347" title="All 2 branches covered.">            for (var k = first + 1; k &lt; n; k++) {</span>
+<span class="fc bfc" id="L348" title="All 2 branches covered.">                if (signs[k] != 0.0) {</span>
+<span class="fc" id="L349">                    final var norm = crossNorm(inNormals, first, k);</span>
+<span class="fc bfc" id="L350" title="All 2 branches covered.">                    if (norm &gt; best) {</span>
+<span class="fc" id="L351">                        best = norm;</span>
+<span class="fc" id="L352">                        second = k;</span>
+                    }
+                }
+            }
+<span class="pc bpc" id="L356" title="1 of 2 branches missed.">            if (second &gt;= 0) {</span>
+                // Offsets close to noise level can yield a wrong sign. The oriented solution re-derives every sign
+                // from the alignment of normals, and is kept only when it explains the data at least as well as
+                // the best hypothesis obtained without using offset signs at all.
+<span class="fc" id="L360">                final var oriented = orientedEstimate(inNormals, outNormals, signs);</span>
+<span class="fc" id="L361">                final var orientedResidual = residual(oriented, inNormals, outNormals, inDistances, outDistances);</span>
+<span class="fc" id="L362">                final var fallback = fallbackEstimate(inNormals, outNormals, inDistances, outDistances, reference);</span>
+<span class="pc bpc" id="L363" title="1 of 2 branches missed.">                if (fallback == null) {</span>
+<span class="nc bnc" id="L364" title="All 2 branches missed.">                    if (!Double.isFinite(orientedResidual)) {</span>
+                        // planes containing NaN or infinite values
+<span class="nc" id="L366">                        throw new CoincidentPlanesException();</span>
+                    }
+<span class="nc" id="L368">                    return oriented;</span>
+                }
+<span class="fc bfc" id="L370" title="All 2 branches covered.">                return orientedResidual &lt;= residual(fallback, inNormals, outNormals, inDistances, outDistances)</span>
+<span class="fc" id="L371">                        ? oriented : fallback;</span>
+            }
+        }
+
+<span class="fc" id="L375">        final var result = fallbackEstimate(inNormals, outNormals, inDistances, outDistances, reference);</span>
+<span class="fc bfc" id="L376" title="All 2 branches covered.">        if (result == null) {</span>
+            // no hypothesis had a finite residual (e.g. planes containing NaN or infinite values)
+<span class="fc" id="L378">            throw new CoincidentPlanesException();</span>
+        }
+<span class="fc" id="L380">        return result;</span>
+    }
+
+    /**
+     * Estimates the rotation when the sign of at least two output planes with non-parallel normals is known.
+     * Signs deduced from offsets only provide an initial rotation. Afterwards, the sign of every plane is
+     * re-derived from the alignment between its output normal and its rotated input normal, and the rotation is
+     * recomputed until signs no longer change, so that a sign wrongly deduced from an offset close to noise level
+     * does not flip a normal in the final solution.
+     *
+     * @param inNormals  matrix of input unit normals, one per row.
+     * @param outNormals matrix of output unit normals, one per row.
+     * @param signs      signs of output planes deduced from offsets, or zero if unknown.
+     * @return estimated rotation matrix.
+     * @throws AlgebraException if SVD fails.
+     */
+    private static Matrix orientedEstimate(final Matrix inNormals, final Matrix outNormals, final double[] signs)
+            throws AlgebraException {
+<span class="fc" id="L398">        final var n = signs.length;</span>
+<span class="fc" id="L399">        final var initialM = new Matrix(NORMAL_LENGTH, NORMAL_LENGTH);</span>
+<span class="fc bfc" id="L400" title="All 2 branches covered.">        for (var k = 0; k &lt; n; k++) {</span>
+<span class="fc bfc" id="L401" title="All 2 branches covered.">            if (signs[k] != 0.0) {</span>
+<span class="fc" id="L402">                PlaneEstimationHelper.addOuterProduct(inNormals, outNormals, k, signs[k], initialM);</span>
+            }
+        }
+<span class="fc" id="L405">        var rotation = PlaneEstimationHelper.computeRotation(initialM);</span>
+
+<span class="fc" id="L407">        final var currentSigns = signs.clone();</span>
+<span class="fc" id="L408">        final var rotated = new double[NORMAL_LENGTH];</span>
+<span class="fc" id="L409">        final var m = new Matrix(NORMAL_LENGTH, NORMAL_LENGTH);</span>
+<span class="pc bpc" id="L410" title="1 of 2 branches missed.">        for (var iteration = 0; iteration &lt; MAX_SIGN_ITERATIONS; iteration++) {</span>
+<span class="fc" id="L411">            var changed = false;</span>
+<span class="fc" id="L412">            m.initialize(0.0);</span>
+<span class="fc bfc" id="L413" title="All 2 branches covered.">            for (var k = 0; k &lt; n; k++) {</span>
+<span class="fc" id="L414">                PlaneEstimationHelper.rotate(rotation, inNormals, k, rotated);</span>
+<span class="fc bfc" id="L415" title="All 2 branches covered.">                final var sign = PlaneEstimationHelper.dotProduct(outNormals, k, rotated) &gt;= 0.0 ? 1.0 : -1.0;</span>
+<span class="fc bfc" id="L416" title="All 2 branches covered.">                if (sign != currentSigns[k]) {</span>
+<span class="fc" id="L417">                    currentSigns[k] = sign;</span>
+<span class="fc" id="L418">                    changed = true;</span>
+                }
+<span class="fc" id="L420">                PlaneEstimationHelper.addOuterProduct(inNormals, outNormals, k, sign, m);</span>
+            }
+<span class="fc" id="L422">            rotation = PlaneEstimationHelper.computeRotation(m);</span>
+<span class="fc bfc" id="L423" title="All 2 branches covered.">            if (!changed) {</span>
+<span class="fc" id="L424">                break;</span>
+            }
+        }
+<span class="fc" id="L427">        return rotation;</span>
+    }
+
+    /**
+     * Estimates the rotation testing the 4 sign hypotheses of the two least parallel planes, and keeping the one
+     * having the smallest residual.
+     *
+     * @param inNormals    matrix of input unit normals, one per row.
+     * @param outNormals   matrix of output unit normals, one per row.
+     * @param inDistances  input offsets.
+     * @param outDistances output offsets.
+     * @param reference    row of the input normal least parallel to the one at row 0.
+     * @return estimated rotation matrix, or null if no hypothesis has a finite residual.
+     * @throws AlgebraException if SVD fails.
+     */
+    private static Matrix fallbackEstimate(
+            final Matrix inNormals, final Matrix outNormals, final double[] inDistances,
+            final double[] outDistances, final int reference) throws AlgebraException {
+<span class="fc" id="L445">        final var n = inDistances.length;</span>
+<span class="fc" id="L446">        final var signs = new double[n];</span>
+<span class="fc" id="L447">        final var rotated = new double[NORMAL_LENGTH];</span>
+<span class="fc" id="L448">        final var pairM = new Matrix(NORMAL_LENGTH, NORMAL_LENGTH);</span>
+<span class="fc" id="L449">        final var m = new Matrix(NORMAL_LENGTH, NORMAL_LENGTH);</span>
+
+<span class="fc" id="L451">        Matrix bestRotation = null;</span>
+<span class="fc" id="L452">        var bestResidual = Double.MAX_VALUE;</span>
+<span class="fc bfc" id="L453" title="All 2 branches covered.">        for (final var sign0 : PlaneEstimationHelper.SIGNS) {</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">            for (final var signRef : PlaneEstimationHelper.SIGNS) {</span>
+<span class="fc" id="L455">                final var rotation = PlaneEstimationHelper.orientationHypothesis(inNormals, outNormals, reference,</span>
+                        sign0, signRef, signs, rotated, pairM, m);
+
+<span class="fc" id="L458">                final var residual = residual(rotation, inNormals, outNormals, inDistances, outDistances);</span>
+<span class="fc bfc" id="L459" title="All 2 branches covered.">                if (residual &lt; bestResidual) {</span>
+<span class="fc" id="L460">                    bestResidual = residual;</span>
+<span class="fc" id="L461">                    bestRotation = rotation;</span>
+                }
+            }
+        }
+<span class="fc" id="L465">        return bestRotation;</span>
+    }
+
+    /**
+     * Computes the residual of a rotation with respect to the planes. The sign of each output plane is the one
+     * that best aligns its normal with the rotated input normal, and both normal and offset differences are
+     * accumulated.
+     *
+     * @param rotation     rotation matrix to evaluate.
+     * @param inNormals    matrix of input unit normals, one per row.
+     * @param outNormals   matrix of output unit normals, one per row.
+     * @param inDistances  input offsets.
+     * @param outDistances output offsets.
+     * @return sum of squared differences.
+     */
+    private static double residual(
+            final Matrix rotation, final Matrix inNormals, final Matrix outNormals, final double[] inDistances,
+            final double[] outDistances) {
+<span class="fc" id="L483">        final var rotated = new double[NORMAL_LENGTH];</span>
+<span class="fc" id="L484">        var residual = 0.0;</span>
+<span class="fc bfc" id="L485" title="All 2 branches covered.">        for (var k = 0; k &lt; inDistances.length; k++) {</span>
+<span class="fc" id="L486">            PlaneEstimationHelper.rotate(rotation, inNormals, k, rotated);</span>
+<span class="fc bfc" id="L487" title="All 2 branches covered.">            final var sign = PlaneEstimationHelper.dotProduct(outNormals, k, rotated) &gt;= 0.0 ? 1.0 : -1.0;</span>
+<span class="fc bfc" id="L488" title="All 2 branches covered.">            for (var i = 0; i &lt; NORMAL_LENGTH; i++) {</span>
+<span class="fc" id="L489">                final var diff = sign * outNormals.getElementAt(k, i) - rotated[i];</span>
+<span class="fc" id="L490">                residual += diff * diff;</span>
+            }
+<span class="fc" id="L492">            final var distanceDiff = sign * outDistances[k] - inDistances[k];</span>
+<span class="fc" id="L493">            residual += distanceDiff * distanceDiff;</span>
+        }
+<span class="fc" id="L495">        return residual;</span>
+    }
+
+    /**
+     * Computes the norm of the cross product of the unit normals at provided rows.
+     *
+     * @param normals matrix of unit normals, one per row.
+     * @param row1    first row.
+     * @param row2    second row.
+     * @return norm of the cross product.
+     */
+    private static double crossNorm(final Matrix normals, final int row1, final int row2) {
+<span class="fc" id="L507">        final var x1 = normals.getElementAt(row1, 0);</span>
+<span class="fc" id="L508">        final var y1 = normals.getElementAt(row1, 1);</span>
+<span class="fc" id="L509">        final var z1 = normals.getElementAt(row1, 2);</span>
+<span class="fc" id="L510">        final var x2 = normals.getElementAt(row2, 0);</span>
+<span class="fc" id="L511">        final var y2 = normals.getElementAt(row2, 1);</span>
+<span class="fc" id="L512">        final var z2 = normals.getElementAt(row2, 2);</span>
+<span class="fc" id="L513">        final var cx = y1 * z2 - z1 * y2;</span>
+<span class="fc" id="L514">        final var cy = z1 * x2 - x1 * z2;</span>
+<span class="fc" id="L515">        final var cz = x1 * y2 - y1 * x2;</span>
+<span class="fc" id="L516">        return Math.sqrt(cx * cx + cy * cy + cz * cz);</span>
+    }
+
+    /**
+     * Internal method to set lists of planes to be used to estimate a 3D rotation.
+     * This method does not check whether estimator is locked or not.
+     *
+     * @param inputPlanes  list of input planes.
+     * @param outputPlanes list of output planes.
+     * @throws IllegalArgumentException if provided lists of planes don't have the same size or their size is
+     *                                  smaller than {@link #MINIMUM_SIZE}.
+     */
+    private void internalSetPlanes(final List&lt;Plane&gt; inputPlanes, final List&lt;Plane&gt; outputPlanes) {
+<span class="fc bfc" id="L529" title="All 2 branches covered.">        if (inputPlanes.size() &lt; MINIMUM_SIZE) {</span>
+<span class="fc" id="L530">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L532" title="All 2 branches covered.">        if (inputPlanes.size() != outputPlanes.size()) {</span>
+<span class="fc" id="L533">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L535">        this.inputPlanes = inputPlanes;</span>
+<span class="fc" id="L536">        this.outputPlanes = outputPlanes;</span>
+<span class="fc" id="L537">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

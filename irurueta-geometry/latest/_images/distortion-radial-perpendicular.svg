@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="360" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" fill="#111827" font-weight="600">A displacement splits into a radial part and a perpendicular part</text>
+  <rect x="20" y="50" width="420" height="270" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="230" y="72" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">BrownConradyDistortion (k1 = -0.12, p1 = 0.05, p2 = -0.04)</text>
+  <clipPath id="c1"><rect x="21" y="80" width="418" height="180"/></clipPath>
+  <g clip-path="url(#c1)">
+  <line x1="-739.7" y1="775.1" x2="819.1" y2="-124.9" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <path d="M417.4 427.9 L415 421.3 L412.5 414.8 L410.1 408.2 L407.6 401.7 L405.1 395.2 L402.5 388.7 L400 382.2 L397.3 375.7 L394.7 369.3 L392.1 362.8 L389.4 356.4 L386.7 349.9 L383.9 343.5 L381.2 337.1 L378.4 330.7 L375.5 324.3 L372.7 318 L369.8 311.6 L366.9 305.3 L363.9 298.9 L361 292.6 L358 286.3 L355 280 L351.9 273.7 L348.9 267.4 L345.8 261.2 L342.6 255 L339.5 248.7 L336.3 242.5 L333.1 236.3 L329.8 230.1 L326.6 224 L323.3 217.8 L320 211.7 L316.6 205.5 L313.2 199.4 L309.8 193.3 L306.4 187.2 L303 181.2 L299.5 175.1 L296 169.1 L292.5 163 L288.9 157 L285.3 151 L281.7 145.1 L278.1 139.1 L274.4 133.2 L270.7 127.2 L267 121.3 L263.3 115.4 L259.5 109.6 L255.7 103.7 L251.9 97.8 L248.1 92 L244.2 86.2 L240.3 80.4 L236.4 74.6 L232.5 68.9 L228.5 63.1 L224.5 57.4 L220.5 51.7 L216.4 46 L212.4 40.3 L208.3 34.7 L204.2 29 L200 23.4 L195.9 17.8 L191.7 12.2 L187.5 6.6 L183.2 1.1 L179 -4.4 L174.7 -9.9 L170.4 -15.4 L166 -20.9 L161.7 -26.4 L157.3 -31.8 L152.9 -37.2 L148.5 -42.6 L144 -48 L139.5 -53.4" fill="none" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="2 4" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="299.5" y1="175.1" x2="167.9" y2="251.1" stroke="#dc2626" stroke-width="2.5"/>
+  <polygon points="161,255.1 171.7,253.5 167.7,246.6" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="1" stroke-linejoin="round"/>
+  <line x1="161" y1="255.1" x2="124.5" y2="191.8" stroke="#16a34a" stroke-width="2.5"/>
+  <polygon points="120.5,184.9 122,195.6 129,191.6" fill="#16a34a" fill-opacity="1" stroke="#16a34a" stroke-width="1" stroke-linejoin="round"/>
+  <line x1="299.5" y1="175.1" x2="128.5" y2="184.5" stroke="#334155" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <polygon points="120.5,184.9 130.7,188.3 130.3,180.4" fill="#334155" fill-opacity="1" stroke="#334155" stroke-width="1" stroke-linejoin="round"/>
+  <circle cx="299.5" cy="175.1" r="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="120.5" cy="184.9" r="5.5" fill="#d97706"/>
+  </g>
+  <text x="311.5" y="167.1" text-anchor="start" font-size="13" fill="#2563eb" font-weight="600">undistorted u</text>
+  <text x="108.5" y="206.9" text-anchor="end" font-size="13" fill="#d97706" font-weight="600">observed d</text>
+  <text x="428" y="98" text-anchor="end" font-size="12" fill="#334155">zoom: O is far to the lower left</text>
+  <text x="157" y="243.1" text-anchor="start" font-size="13" fill="#16a34a">perpendicular</text>
+  <text x="34" y="286" text-anchor="start" font-size="13" fill="#111827">radial: k1 r^3 + k2 r^5 + k3 r^7 + 3 r (p1 y + p2 x)</text>
+  <text x="34" y="306" text-anchor="start" font-size="13" fill="#111827">perpendicular: r (p1 x - p2 y), without k</text>
+  <rect x="460" y="50" width="420" height="270" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="670" y="72" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">KannalaBrandtDistortion (k1 = 0.15)</text>
+  <clipPath id="c2"><rect x="461" y="80" width="418" height="180"/></clipPath>
+  <g clip-path="url(#c2)">
+  <line x1="-320.7" y1="740.4" x2="1238.2" y2="-159.6" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <path d="M836.4 393.2 L834 386.6 L831.6 380.1 L829.1 373.5 L826.7 367 L824.1 360.5 L821.6 354 L819 347.5 L816.4 341 L813.8 334.6 L811.1 328.1 L808.5 321.7 L805.7 315.2 L803 308.8 L800.2 302.4 L797.4 296 L794.6 289.6 L791.8 283.3 L788.9 276.9 L786 270.6 L783 264.2 L780.1 257.9 L777.1 251.6 L774 245.3 L771 239 L767.9 232.7 L764.8 226.5 L761.7 220.3 L758.5 214 L755.4 207.8 L752.1 201.6 L748.9 195.4 L745.6 189.3 L742.4 183.1 L739 177 L735.7 170.8 L732.3 164.7 L728.9 158.6 L725.5 152.5 L722 146.5 L718.6 140.4 L715.1 134.4 L711.5 128.3 L708 122.3 L704.4 116.3 L700.8 110.4 L697.2 104.4 L693.5 98.5 L689.8 92.5 L686.1 86.6 L682.4 80.7 L678.6 74.9 L674.8 69 L671 63.1 L667.1 57.3 L663.3 51.5 L659.4 45.7 L655.5 39.9 L651.5 34.2 L647.6 28.4 L643.6 22.7 L639.6 17 L635.5 11.3 L631.4 5.6 L627.4 -0 L623.2 -5.7 L619.1 -11.3 L614.9 -16.9 L610.7 -22.5 L606.5 -28.1 L602.3 -33.6 L598 -39.1 L593.7 -44.6 L589.4 -50.1 L585.1 -55.6 L580.7 -61.1 L576.4 -66.5 L572 -71.9 L567.5 -77.3 L563.1 -82.7 L558.6 -88.1" fill="none" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="2 4" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="718.6" y1="140.4" x2="588.4" y2="215.6" stroke="#dc2626" stroke-width="2.5"/>
+  <polygon points="581.4,219.6 592.1,218.1 588.1,211.1" fill="#dc2626" fill-opacity="1" stroke="#dc2626" stroke-width="1" stroke-linejoin="round"/>
+  <circle cx="718.6" cy="140.4" r="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="581.4" cy="219.6" r="5.5" fill="#d97706"/>
+  </g>
+  <text x="730.6" y="132.4" text-anchor="start" font-size="13" fill="#2563eb" font-weight="600">undistorted u</text>
+  <text x="569.4" y="241.6" text-anchor="end" font-size="13" fill="#d97706" font-weight="600">observed d</text>
+  <text x="868" y="98" text-anchor="end" font-size="12" fill="#334155">zoom: O is far to the lower left</text>
+  <text x="577.4" y="207.6" text-anchor="start" font-size="13" fill="#16a34a"></text>
+  <text x="474" y="286" text-anchor="start" font-size="13" fill="#111827">radial: only the four coefficients k1 .. k4</text>
+  <text x="474" y="306" text-anchor="start" font-size="13" fill="#111827">perpendicular: always zero</text>
+  <line x1="300" y1="338" x2="330" y2="338" stroke="#dc2626" stroke-width="2.5"/>
+  <text x="336" y="343" text-anchor="start" font-size="13" fill="#111827">radial part</text>
+  <line x1="430" y1="338" x2="460" y2="338" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="466" y="343" text-anchor="start" font-size="13" fill="#111827">perpendicular part</text>
+  <line x1="610" y1="338" x2="640" y2="338" stroke="#334155" stroke-width="1.8" stroke-dasharray="5 3"/>
+  <text x="646" y="343" text-anchor="start" font-size="13" fill="#111827">displacement d - u</text>
+</svg>

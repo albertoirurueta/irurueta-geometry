@@ -1,0 +1,2539 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PinholeCamera.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">PinholeCamera.java</span></div><h1>PinholeCamera.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.ArrayUtils;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.RQDecomposer;
+import com.irurueta.algebra.SingularValueDecomposer;
+import com.irurueta.algebra.Utils;
+import com.irurueta.algebra.WrongSizeException;
+import com.irurueta.geometry.estimators.DLTLinePlaneCorrespondencePinholeCameraEstimator;
+import com.irurueta.geometry.estimators.DLTPointCorrespondencePinholeCameraEstimator;
+import com.irurueta.geometry.estimators.LinePlaneCorrespondencePinholeCameraEstimator;
+import com.irurueta.geometry.estimators.PointCorrespondencePinholeCameraEstimator;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This class implements the behavior of a pinhole camera.
+ * A pinhole camera is a linear mapping between 3D and 2D worlds.
+ * Pinhole cameras only take into account translation, rotation and camera
+ * intrinsic parameters such as focal length, aspect ratio, skewness and
+ * principal point.
+ * Pinhole cameras perform projective mappings between 3D and 2D worlds,
+ * in other words, the farther an object is, the smaller is represented or
+ * parallel lines converge into vanishing points.
+ * Pinhole cameras cannot be used for orthographic projections (where
+ * parallelism between lines is preserved and there are no vanishing points).
+ * &lt;p&gt;
+ * The camera is a 3x4 homogeneous projection matrix P. Its left 3x3 block is decomposed by an RQ
+ * decomposition into the intrinsic parameters K and a rotation R, and the camera center is the null space of
+ * P, see Hartley and Zisserman, Multiple View Geometry in Computer Vision, 2nd ed., Cambridge University
+ * Press, 2003, chapter 6 (camera models, depth and decomposition, sections 6.1 and 6.2), chapter 8
+ * (back-projection of points, lines, conics and quadrics, and the image of the absolute conic) and chapter 21
+ * (cheirality), and appendix A4.1.1 (RQ decomposition). See also chapter 2 of the PhD thesis of the author
+ * (&lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/_attachments/irurueta-phd-thesis.pdf&quot;&gt;irurueta-phd-thesis.pdf&lt;/a&gt;,
+ * sections 2.2 to 2.8). The mathematical details are explained in the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/pinhole-camera.html&quot;&gt;Pinhole
+ * Camera&lt;/a&gt; (see also the bibliography entries
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-hartley-zisserman&quot;&gt;bib-hartley-zisserman&lt;/a&gt;
+ * and
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-phd-report&quot;&gt;bib-phd-report&lt;/a&gt;).
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class PinholeCamera extends Camera implements Serializable {
+
+    /**
+     * Defines the number of rows of a pinhole camera.
+     */
+    public static final int PINHOLE_CAMERA_MATRIX_ROWS = 3;
+
+    /**
+     * Defines the number of columns of a pinhole camera.
+     */
+    public static final int PINHOLE_CAMERA_MATRIX_COLS = 4;
+
+    /**
+     * Constant defining the number of inhomogeneous coordinates.
+     */
+    public static final int INHOM_COORDS = 3;
+
+    /**
+     * Constant defining a tiny value close to machine precision.
+     */
+    public static final double EPS = 1e-12;
+
+    /**
+     * Indicates if camera should be decomposed into intrinsic parameters and
+     * rotation by default after creation or setting new parameters.
+     */
+    private static final boolean DEFAULT_DECOMPOSE_INTRINSICS_AND_ROTATION =
+            true;
+
+    /**
+     * Indicates if camera should be decomposed to obtain its center after
+     * creation or setting new parameters.
+     */
+    private static final boolean DEFAULT_DECOMPOSE_CAMERA_CENTER = true;
+
+    /**
+     * Threshold to determine whether a point is in front or behind the camera.
+     */
+    private static final double FRONT_THRESHOLD = 0.0;
+
+    /**
+     * Threshold to determine camera sign. If camera sign is negative, its sign
+     * must be fixed (multiplying its matrix by -1) so that point cheirality
+     * to determine whether points are in front or behind the camera can be
+     * correctly determined. When sign is reversed, cheirality gets reversed
+     * too. Notice that camera matrix is expressed in homogeneous coordinates,
+     * hence multiplying it by -1.0 has no effect on point projection.
+     */
+    private static final double SIGN_THRESHOLD = 0.0;
+
+    /**
+     * Relative tolerance to consider that cached parameters still correspond to the camera matrix.
+     */
+    private static final double CONSISTENCY_THRESHOLD = 1e-8;
+
+    /**
+     * Serialization version. It is the value computed for this class before it was declared, so that previously
+     * serialized cameras can still be read.
+     */
+    private static final long serialVersionUID = 8470477238320761886L;
+
+    /**
+     * Internal matrix defining this camera.
+     */
+    private Matrix internalMatrix;
+
+    /**
+     * Boolean indicating whether this camera has already been normalized.
+     * Normalization can help to increase numerical accuracy on camera
+     * computations.
+     */
+    private boolean normalized;
+
+    /**
+     * Boolean indicating whether camera sign has been fixed (it is 1.0).
+     * When camera sign is negative, cheirality is reversed, hence it cannot be
+     * correctly determined whether points are located in front or behind the
+     * camera.
+     */
+    private boolean cameraSignFixed;
+
+    /**
+     * Intrinsic parameters of the camera after decomposition.
+     */
+    private PinholeCameraIntrinsicParameters intrinsicParameters;
+
+    /**
+     * 3D rotation of the camera after decomposition.
+     */
+    private Rotation3D cameraRotation;
+
+    /**
+     * Camera center after decomposition.
+     */
+    private Point3D cameraCenter;
+
+    /**
+     * Camera matrix created by this instance, which {@link #setParameters} can overwrite. The current matrix
+     * might be a different one, which might be shared with the caller of {@link #setInternalMatrix(Matrix)}.
+     */
+    private transient Matrix ownedMatrix;
+
+    /**
+     * Intrinsic parameters owned by this instance, which {@link #setParameters} overwrites.
+     */
+    private transient PinholeCameraIntrinsicParameters ownedIntrinsicParameters;
+
+    /**
+     * Rotation owned by this instance, which {@link #setParameters} overwrites.
+     */
+    private transient Quaternion ownedRotation;
+
+    /**
+     * Camera center owned by this instance, which {@link #setParameters} overwrites.
+     */
+    private transient InhomogeneousPoint3D ownedCenter;
+
+    /**
+     * Buffer for the 3x3 matrix of a rotation.
+     */
+    private transient Matrix rotationBuffer;
+
+    /**
+     * Buffer for a camera matrix built from parameters.
+     */
+    private transient Matrix matrixBuffer;
+
+    /**
+     * Constructor.
+     * Creates a canonical camera, which is equal to the identity 3x4 matrix.
+     */
+    public PinholeCamera() {
+<span class="fc" id="L193">        super();</span>
+<span class="fc" id="L194">        normalized = false;</span>
+<span class="fc" id="L195">        cameraSignFixed = false;</span>
+
+<span class="fc" id="L197">        intrinsicParameters = null;</span>
+<span class="fc" id="L198">        cameraRotation = null;</span>
+<span class="fc" id="L199">        cameraCenter = null;</span>
+
+        try {
+<span class="fc" id="L202">            internalMatrix = Matrix.identity(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);</span>
+<span class="nc" id="L203">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L205">        }</span>
+<span class="fc" id="L206">    }</span>
+
+    /**
+     * Constructor.
+     * Creates a camera using provided matrix.
+     *
+     * @param internalMatrix matrix to create the camera from.
+     * @throws WrongSizeException If provided matrix is not 3x4.
+     */
+    public PinholeCamera(final Matrix internalMatrix) throws WrongSizeException {
+<span class="fc" id="L216">        super();</span>
+<span class="fc" id="L217">        normalized = false;</span>
+<span class="fc" id="L218">        cameraSignFixed = false;</span>
+
+<span class="fc" id="L220">        intrinsicParameters = null;</span>
+<span class="fc" id="L221">        cameraRotation = null;</span>
+<span class="fc" id="L222">        cameraCenter = null;</span>
+
+<span class="fc" id="L224">        setInternalMatrix(internalMatrix);</span>
+<span class="fc" id="L225">    }</span>
+
+    /**
+     * Constructor.
+     * Creates a camera using provided intrinsic parameters, 3D rotation and
+     * 2D coordinates of the world origin.
+     *
+     * @param intrinsicParameters    Intrinsic parameters of the camera.
+     * @param rotation               3D rotation of the camera.
+     * @param originImageCoordinates 2D coordinates of the world origin.
+     */
+    public PinholeCamera(
+            final PinholeCameraIntrinsicParameters intrinsicParameters, final Rotation3D rotation,
+            final Point2D originImageCoordinates) {
+<span class="fc" id="L239">        super();</span>
+<span class="fc" id="L240">        normalized = false;</span>
+<span class="fc" id="L241">        cameraSignFixed = false;</span>
+
+<span class="fc" id="L243">        this.intrinsicParameters = null;</span>
+<span class="fc" id="L244">        cameraRotation = null;</span>
+<span class="fc" id="L245">        cameraCenter = null;</span>
+        try {
+<span class="fc" id="L247">            internalMatrix = Matrix.identity(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);</span>
+<span class="nc" id="L248">        } catch (final WrongSizeException ignore) {</span>
+            // this will never happen
+<span class="fc" id="L250">        }</span>
+
+<span class="fc" id="L252">        setIntrinsicAndExtrinsicParameters(intrinsicParameters, rotation, originImageCoordinates);</span>
+<span class="fc" id="L253">    }</span>
+
+    /**
+     * Constructor.
+     * Creates a camera using provided intrinsic parameters, 3D rotation and
+     * 3D coordinates of the camera center.
+     *
+     * @param intrinsicParameters Intrinsic parameters of the camera.
+     * @param rotation            3D rotation of the camera.
+     * @param cameraCenter        3D coordinates of the camera center.
+     */
+    public PinholeCamera(final PinholeCameraIntrinsicParameters intrinsicParameters, final Rotation3D rotation,
+                         final Point3D cameraCenter) {
+<span class="fc" id="L266">        super();</span>
+<span class="fc" id="L267">        normalized = false;</span>
+<span class="fc" id="L268">        cameraSignFixed = false;</span>
+
+<span class="fc" id="L270">        this.intrinsicParameters = null;</span>
+<span class="fc" id="L271">        cameraRotation = null;</span>
+<span class="fc" id="L272">        this.cameraCenter = null;</span>
+        try {
+<span class="fc" id="L274">            internalMatrix = Matrix.identity(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);</span>
+<span class="nc" id="L275">        } catch (final WrongSizeException ignore) {</span>
+            // this will never happen
+<span class="fc" id="L277">        }</span>
+
+<span class="fc" id="L279">        setIntrinsicAndExtrinsicParameters(intrinsicParameters, rotation, cameraCenter);</span>
+<span class="fc" id="L280">    }</span>
+
+    /**
+     * Creates an instance of a pinhole camera by estimating its parameters from
+     * 2D-3D point correspondences.
+     *
+     * @param point3D1 1st 3D point.
+     * @param point3D2 2nd 3D point.
+     * @param point3D3 3rd 3D point.
+     * @param point3D4 4th 3D point.
+     * @param point3D5 5th 3D point.
+     * @param point3D6 6th 3D point.
+     * @param point2D1 1st 2D point corresponding to the projection of 1st 3D
+     *                 point.
+     * @param point2D2 2nd 2D point corresponding to the projection of 2nd 3D
+     *                 point.
+     * @param point2D3 3rd 2D point corresponding to the projection of 3rd 3D
+     *                 point.
+     * @param point2D4 4th 2D point corresponding to the projection of 4th 3D
+     *                 point.
+     * @param point2D5 5th 2D point corresponding to the projection of 5th 3D
+     *                 point.
+     * @param point2D6 6th 2D point corresponding to the projection of 6th 3D
+     *                 point.
+     * @throws CameraException if camera cannot be estimated using provided
+     *                         points because of a degeneracy.
+     */
+    public PinholeCamera(
+            final Point3D point3D1, final Point3D point3D2, final Point3D point3D3, final Point3D point3D4,
+            final Point3D point3D5, final Point3D point3D6, final Point2D point2D1, final Point2D point2D2,
+            final Point2D point2D3, final Point2D point2D4, final Point2D point2D5, final Point2D point2D6)
+            throws CameraException {
+<span class="fc" id="L312">        super();</span>
+<span class="fc" id="L313">        normalized = false;</span>
+<span class="fc" id="L314">        cameraSignFixed = false;</span>
+
+<span class="fc" id="L316">        intrinsicParameters = null;</span>
+<span class="fc" id="L317">        cameraRotation = null;</span>
+<span class="fc" id="L318">        cameraCenter = null;</span>
+
+        try {
+<span class="fc" id="L321">            internalMatrix = Matrix.identity(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);</span>
+<span class="nc" id="L322">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L324">        }</span>
+
+<span class="fc" id="L326">        setFromPointCorrespondences(point3D1, point3D2, point3D3, point3D4, point3D5, point3D6, point2D1, point2D2,</span>
+                point2D3, point2D4, point2D5, point2D6);
+<span class="fc" id="L328">    }</span>
+
+    /**
+     * Creates an instance of a pinhole camera by estimating its parameters from
+     * line/plane correspondences.
+     *
+     * @param plane1 1st 3D plane.
+     * @param plane2 2nd 3D plane.
+     * @param plane3 3rd 3D plane.
+     * @param plane4 4th 3D plane.
+     * @param line1  1st 2D line corresponding to 1st 3D plane.
+     * @param line2  2nd 2D line corresponding to 2nd 3D plane.
+     * @param line3  3rd 2D line corresponding to 3rd 3D plane.
+     * @param line4  4th 2D line corresponding to 4th 3D plane.
+     * @throws CameraException if camera cannot be estimated using provided
+     *                         lines and planes because of a degeneracy.
+     */
+    public PinholeCamera(
+            final Plane plane1, final Plane plane2, final Plane plane3, final Plane plane4, final Line2D line1,
+            final Line2D line2, final Line2D line3, final Line2D line4) throws CameraException {
+<span class="fc" id="L348">        super();</span>
+<span class="fc" id="L349">        normalized = false;</span>
+<span class="fc" id="L350">        cameraSignFixed = false;</span>
+
+<span class="fc" id="L352">        intrinsicParameters = null;</span>
+<span class="fc" id="L353">        cameraRotation = null;</span>
+<span class="fc" id="L354">        cameraCenter = null;</span>
+
+        try {
+<span class="fc" id="L357">            internalMatrix = Matrix.identity(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);</span>
+<span class="nc" id="L358">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L360">        }</span>
+
+<span class="fc" id="L362">        setFromLineAndPlaneCorrespondences(plane1, plane2, plane3, plane4, line1, line2, line3, line4);</span>
+<span class="fc" id="L363">    }</span>
+
+
+    /**
+     * Copy constructor.
+     * Creates a deep copy of provided camera, including its flags and cached decomposition.
+     *
+     * @param camera camera to be copied.
+     * @throws NullPointerException if {@code camera} is {@code null}.
+     */
+    public PinholeCamera(final PinholeCamera camera) {
+<span class="fc" id="L374">        this();</span>
+<span class="fc" id="L375">        copyFrom(camera);</span>
+<span class="fc" id="L376">    }</span>
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new {@link PinholeCamera} with the same state.
+     */
+    @Override
+    public PinholeCamera copy() {
+<span class="fc" id="L385">        return new PinholeCamera(this);</span>
+    }
+
+    /**
+     * Replaces the state of this instance with a deep copy of the state of provided instance.
+     * Flags and cached intrinsic parameters, rotation and camera center are copied as they are, without
+     * decomposing or normalizing anything.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance.
+     */
+    @Override
+    public void copyFrom(final Camera other) {
+<span class="fc bfc" id="L399" title="All 2 branches covered.">        if (other.getClass() != getClass()) {</span>
+<span class="fc" id="L400">            throw new IllegalArgumentException(&quot;Instances must be of the same class&quot;);</span>
+        }
+<span class="fc" id="L402">        final var camera = (PinholeCamera) other;</span>
+        // build all copies first, so that this instance is not modified if any of them fails
+<span class="fc bfc" id="L404" title="All 2 branches covered.">        final var intrinsicCopy = camera.intrinsicParameters != null ? camera.intrinsicParameters.copy() : null;</span>
+<span class="fc bfc" id="L405" title="All 2 branches covered.">        final var rotationCopy = camera.cameraRotation != null ? camera.cameraRotation.copy() : null;</span>
+<span class="fc bfc" id="L406" title="All 2 branches covered.">        final var centerCopy = camera.cameraCenter != null ? camera.cameraCenter.copy() : null;</span>
+<span class="fc" id="L407">        internalMatrix = new Matrix(camera.internalMatrix);</span>
+<span class="fc" id="L408">        normalized = camera.normalized;</span>
+<span class="fc" id="L409">        cameraSignFixed = camera.cameraSignFixed;</span>
+<span class="fc" id="L410">        intrinsicParameters = intrinsicCopy;</span>
+<span class="fc" id="L411">        cameraRotation = rotationCopy;</span>
+<span class="fc" id="L412">        cameraCenter = centerCopy;</span>
+<span class="fc" id="L413">    }</span>
+
+    /**
+     * Projects a 3D point into a 2D point in a retinal plane.
+     *
+     * @param inputPoint 3D point to be projected.
+     * @param result     2D projected point.
+     */
+    @Override
+    public void project(final Point3D inputPoint, final Point2D result) {
+        // convert input point to homogeneous and normalize to increase accuracy
+<span class="fc" id="L424">        final var point3D = new HomogeneousPoint3D(inputPoint);</span>
+<span class="fc" id="L425">        point3D.normalize();</span>
+        // normalize this camera to increase accuracy
+<span class="fc" id="L427">        normalize();</span>
+
+        try {
+            // copy point3D coordinates in a matrix
+<span class="fc" id="L431">            final var m3D = new Matrix(Point3D.POINT3D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L432">            m3D.setElementAtIndex(0, point3D.getHomX());</span>
+<span class="fc" id="L433">            m3D.setElementAtIndex(1, point3D.getHomY());</span>
+<span class="fc" id="L434">            m3D.setElementAtIndex(2, point3D.getHomZ());</span>
+<span class="fc" id="L435">            m3D.setElementAtIndex(3, point3D.getHomW());</span>
+
+            // make product of 3D point column matrix with pinhole camera
+            // internal matrix
+<span class="fc" id="L439">            final var m = internalMatrix.multiplyAndReturnNew(m3D);</span>
+
+<span class="fc" id="L441">            result.setHomogeneousCoordinates(m.getElementAtIndex(0), m.getElementAtIndex(1), m.getElementAtIndex(2));</span>
+            // to increase accuracy
+<span class="fc" id="L443">            result.normalize();</span>
+<span class="nc" id="L444">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L446">        }</span>
+<span class="fc" id="L447">    }</span>
+
+    /**
+     * Projects a 3D dual quadric into a 2D dual conic and stores the result
+     * into provided instance.
+     *
+     * @param dualQuadric 3D dual quadric to be projected.
+     * @param result      Instance where data of projected 2D dual conic will be
+     *                    stored.
+     */
+    @Override
+    public void project(final DualQuadric dualQuadric, final DualConic result) {
+        // We need to compute:
+        // C^-1 = P * Q^-1 * P^T
+<span class="fc" id="L461">        dualQuadric.normalize();</span>
+<span class="fc" id="L462">        normalize();</span>
+
+        try {
+<span class="fc" id="L465">            var m = internalMatrix.multiplyAndReturnNew(dualQuadric.asMatrix());</span>
+<span class="fc" id="L466">            m.multiply(internalMatrix.transposeAndReturnNew());</span>
+            // resulting matrix m is the internal matrix of a dual conic
+<span class="fc" id="L468">            result.setParameters(m);</span>
+<span class="nc" id="L469">        } catch (final WrongSizeException | NonSymmetricMatrixException ignore) {</span>
+            //never happens
+<span class="fc" id="L471">        }</span>
+<span class="fc" id="L472">    }</span>
+
+    /**
+     * Back-projects a line into a plane and stores the result into provided
+     * instance.
+     *
+     * @param line   2D line to be back-projected.
+     * @param result Instance where computed back-projected 3D plane data is stored.
+     */
+    @Override
+    public void backProject(final Line2D line, final Plane result) {
+
+        // normalize input line and camera to increase accuracy
+<span class="fc" id="L485">        line.normalize();</span>
+<span class="fc" id="L486">        normalize();</span>
+
+        try {
+<span class="fc" id="L489">            final var l = new Matrix(Line2D.LINE_NUMBER_PARAMS, 1);</span>
+<span class="fc" id="L490">            l.setElementAtIndex(0, line.getA());</span>
+<span class="fc" id="L491">            l.setElementAtIndex(1, line.getB());</span>
+<span class="fc" id="L492">            l.setElementAtIndex(2, line.getC());</span>
+
+            // Compute transposed of pinhole camera matrix
+<span class="fc" id="L495">            final var m = internalMatrix.transposeAndReturnNew();</span>
+            // PLANE = P^T * l
+<span class="fc" id="L497">            m.multiply(l);</span>
+
+            // set coordinates on plane
+<span class="fc" id="L500">            result.setParameters(m.getElementAtIndex(0), m.getElementAtIndex(1), m.getElementAtIndex(2),</span>
+<span class="fc" id="L501">                    m.getElementAtIndex(3));</span>
+            // to increase accuracy
+<span class="fc" id="L503">            result.normalize();</span>
+<span class="nc" id="L504">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L506">        }</span>
+<span class="fc" id="L507">    }</span>
+
+    /**
+     * Back-projects provided 2D point into a 3D point and stores the result into
+     * provided instance.
+     * Notice that estimated solution is not unique, since back-projecting a 2D
+     * point results in an infinite number of 3D points located in the same
+     * ray of light.
+     * This method only computes one possible solution. Any other solution can
+     * be computed as a linear combination between the camera center and the
+     * estimated back-projected point.
+     *
+     * @param point  2D point to be back-projected.
+     * @param result Instance where back-projected 3D point data will be stored.
+     * @throws CameraException thrown if 2D point cannot be back-projected
+     *                         because camera is degenerate.
+     */
+    @Override
+    public void backProject(final Point2D point, final Point3D result) throws CameraException {
+        // convert to homogeneous and normalize to increase accuracy
+<span class="fc" id="L527">        final var p = new HomogeneousPoint2D(point);</span>
+<span class="fc" id="L528">        p.normalize();</span>
+        // normalize camera to increase accuracy
+<span class="fc" id="L530">        normalize();</span>
+
+        try {
+<span class="fc" id="L533">            final var m = new Matrix(Point2D.POINT2D_HOMOGENEOUS_COORDINATES_LENGTH, 1);</span>
+<span class="fc" id="L534">            m.setElementAtIndex(0, p.getHomX());</span>
+<span class="fc" id="L535">            m.setElementAtIndex(1, p.getHomY());</span>
+<span class="fc" id="L536">            m.setElementAtIndex(2, p.getHomW());</span>
+
+            // Compute pseudo-inverse of internal matrix
+<span class="fc" id="L539">            final var pseudoInverseInternalMatrix = Utils.pseudoInverse(internalMatrix);</span>
+
+            // normalize pseudo-inverse
+<span class="fc" id="L542">            final var norm = Utils.normF(pseudoInverseInternalMatrix);</span>
+<span class="fc" id="L543">            pseudoInverseInternalMatrix.multiplyByScalar(1.0 / norm);</span>
+
+            // back-projected point (ray of light) is the product of pseudo-inverse
+            // of internal matrix with image point matrix
+<span class="fc" id="L547">            pseudoInverseInternalMatrix.multiply(m);</span>
+
+<span class="fc" id="L549">            result.setHomogeneousCoordinates(</span>
+<span class="fc" id="L550">                    pseudoInverseInternalMatrix.getElementAtIndex(0),</span>
+<span class="fc" id="L551">                    pseudoInverseInternalMatrix.getElementAtIndex(1),</span>
+<span class="fc" id="L552">                    pseudoInverseInternalMatrix.getElementAtIndex(2),</span>
+<span class="fc" id="L553">                    pseudoInverseInternalMatrix.getElementAtIndex(3));</span>
+<span class="nc" id="L554">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L555">            throw new CameraException(e);</span>
+<span class="fc" id="L556">        }</span>
+<span class="fc" id="L557">    }</span>
+
+    /**
+     * Back-projects a 2D conic into a 3D quadric and stores the result into
+     * provided instance.
+     *
+     * @param conic  2D conic to be back-projected.
+     * @param result Instance where data of back-projected 3D quadric will be stored.
+     */
+    @Override
+    public void backProject(final Conic conic, final Quadric result) {
+        // We need to compute:
+        // Q = P^T * C * P
+
+        // normalize conic and camera to increase accuracy
+<span class="fc" id="L572">        conic.normalize();</span>
+<span class="fc" id="L573">        normalize();</span>
+
+        // get transposed internal matrix
+<span class="fc" id="L576">        final var m = internalMatrix.transposeAndReturnNew();</span>
+        try {
+            // multiply by conic
+<span class="fc" id="L579">            m.multiply(conic.asMatrix());</span>
+            // and then by internal matrix
+<span class="fc" id="L581">            m.multiply(internalMatrix);</span>
+            // resulting matrix m is the internal matrix of a quadric
+<span class="fc" id="L583">            result.setParameters(m);</span>
+<span class="nc" id="L584">        } catch (final WrongSizeException | NonSymmetricMatrixException ignore) {</span>
+            // never happens
+<span class="fc" id="L586">        }</span>
+<span class="fc" id="L587">    }</span>
+
+    /**
+     * Returns the type of this camera, which is always PINHOLE_CAMERA for
+     * instance of this class.
+     *
+     * @return Type of this camera.
+     */
+    @Override
+    public CameraType getType() {
+<span class="fc" id="L597">        return CameraType.PINHOLE_CAMERA;</span>
+    }
+
+    /**
+     * Decomposes current camera matrix to determine its intrinsic and extrinsic
+     * parameters (rotation and translation).
+     * Because a camera matrix is defined up to scale (and sign), the decomposed rotation is always a proper
+     * rotation (determinant +1) whatever the sign of the camera matrix. The matrix itself is not modified.
+     *
+     * @throws CameraException thrown if camera matrix is degenerate.
+     */
+    public void decompose() throws CameraException {
+<span class="fc" id="L609">        decompose(DEFAULT_DECOMPOSE_INTRINSICS_AND_ROTATION);</span>
+<span class="fc" id="L610">    }</span>
+
+    /**
+     * Decomposes current camera matrix to determine its camera center.
+     * Intrinsic parameters and rotation will be decomposed as well depending on
+     * provided value.
+     *
+     * @param decomposeIntrinsicsAndRotation if true, intrinsic parameters and
+     *                                       rotation are computed as well.
+     * @throws CameraException thrown if camera matrix is degenerate.
+     */
+    public void decompose(final boolean decomposeIntrinsicsAndRotation) throws CameraException {
+<span class="fc" id="L622">        decompose(decomposeIntrinsicsAndRotation, DEFAULT_DECOMPOSE_CAMERA_CENTER);</span>
+<span class="fc" id="L623">    }</span>
+
+    /**
+     * Decomposes current camera matrix.
+     * Intrinsic parameters, rotation and camera center will be computed
+     * depending on provided values.
+     *
+     * @param decomposeIntrinsicsAndRotation if true, intrinsic parameters and
+     *                                       rotation are computed as well.
+     * @param decomposeCameraCenter          if true, camera center is computed as well.
+     * @throws CameraException thrown if camera matrix is degenerate.
+     */
+    public void decompose(final boolean decomposeIntrinsicsAndRotation, final boolean decomposeCameraCenter)
+            throws CameraException {
+        // clean up previous intrinsics, rotation and camera center
+<span class="fc" id="L638">        clearDecomposition();</span>
+<span class="fc bfc" id="L639" title="All 2 branches covered.">        if (decomposeIntrinsicsAndRotation) {</span>
+            // compute new intrinsics and rotation
+<span class="fc" id="L641">            computeIntrinsicsAndRotation();</span>
+        }
+<span class="fc bfc" id="L643" title="All 2 branches covered.">        if (decomposeCameraCenter) {</span>
+            // compute camera center
+<span class="fc" id="L645">            cameraCenter = computeCameraCenterSVD();</span>
+        }
+<span class="fc" id="L647">    }</span>
+
+    /**
+     * Normalizes camera matrix.
+     * Normalization can help to increase accuracy on camera operations.
+     * This method should only be called when an increase on accuracy is needed
+     * to save the additional computational cost.
+     * Notice that affine pinhole cameras are never normalized, since elements
+     * to be used for normalization have norm equal to zero in such case.
+     */
+    public void normalize() {
+<span class="fc bfc" id="L658" title="All 2 branches covered.">        if (!normalized) {</span>
+            // normalize camera matrix using norm of P31, P32 and P33, which is
+            // equal to a row of rotation, which in a canonical sense should have
+            // unitary norm
+<span class="fc" id="L662">            final var p20 = internalMatrix.getElementAt(2, 0);</span>
+<span class="fc" id="L663">            final var p21 = internalMatrix.getElementAt(2, 1);</span>
+<span class="fc" id="L664">            final var p22 = internalMatrix.getElementAt(2, 2);</span>
+<span class="fc" id="L665">            var norm = Math.sqrt(p20 * p20 + p21 * p21 + p22 * p22);</span>
+<span class="fc bfc" id="L666" title="All 2 branches covered.">            if (Math.abs(norm) &lt;= EPS) {</span>
+                // camera is affine, so we use whole matrix norm
+<span class="fc" id="L668">                norm = Utils.normF(internalMatrix);</span>
+            }
+<span class="fc" id="L670">            internalMatrix.multiplyByScalar(1.0 / norm);</span>
+<span class="fc" id="L671">            normalized = true;</span>
+        }
+<span class="fc" id="L673">    }</span>
+
+    /**
+     * Indicates if camera matrix has already been normalized.
+     * Notice that this value will be set to false when any camera parameter is
+     * modified
+     *
+     * @return true if camera is normalized, false otherwise
+     */
+    public boolean isNormalized() {
+<span class="fc" id="L683">        return normalized;</span>
+    }
+
+    /**
+     * Fixes the camera sign so that point cheirality can be correctly
+     * determined. Cheirality indicates if points are located in front or behind
+     * the camera.
+     * Sign needs to be fixed if it is negative.
+     *
+     * @throws CameraException thrown if there are numerical instabilities.
+     */
+    public void fixCameraSign() throws CameraException {
+<span class="pc bpc" id="L695" title="1 of 2 branches missed.">        if (isCameraSignFixed()) {</span>
+<span class="nc" id="L696">            return;</span>
+        }
+
+        // use sign of determinant to fix pinhole camera matrix sign
+<span class="fc" id="L700">        final var cameraSign = getCameraSign();</span>
+
+<span class="fc" id="L702">        internalMatrix.multiplyByScalar(cameraSign);</span>
+<span class="fc" id="L703">        cameraSignFixed = true;</span>
+<span class="fc" id="L704">    }</span>
+
+    /**
+     * Indicates if camera sign has been fixed.
+     * When camera sign has been fixed cheirality can be correctly determined.
+     * Cheirality indicates if points are located in front or behind the camera.
+     * Notice that when camera parameters are modified, this parameter is set to
+     * false again.
+     *
+     * @return true if camera sign has been fixed, false otherwise.
+     */
+    public boolean isCameraSignFixed() {
+<span class="fc" id="L716">        return cameraSignFixed;</span>
+    }
+
+    /**
+     * Returns camera rotation if camera has already been decomposed and
+     * rotation is available.
+     * Camera rotation is a proper rotation (determinant +1) whatever the sign of the camera matrix, which
+     * is not changed by decomposition.
+     *
+     * @return camera rotation.
+     * @throws NotAvailableException if camera rotation is not available yet.
+     */
+    public Rotation3D getCameraRotation() throws NotAvailableException {
+<span class="fc bfc" id="L729" title="All 2 branches covered.">        if (!isCameraRotationAvailable()) {</span>
+<span class="fc" id="L730">            throw new NotAvailableException();</span>
+        }
+
+<span class="fc" id="L733">        return cameraRotation;</span>
+    }
+
+    /**
+     * Returns camera intrinsic parameters if camera has already been decomposed
+     * and intrinsic parameters are available.
+     * Intrinsic parameters contain information related to internal parameters
+     * of a camera, usually related to the camera lens and sensor.
+     * Returned instance is the one kept by this camera and must not be modified in place: doing so does not
+     * update the camera matrix, and the previous values are needed by the setters of this class to determine
+     * the sign of the matrix. To change intrinsic parameters, modify a copy and provide it to
+     * {@link #setIntrinsicParameters(PinholeCameraIntrinsicParameters)}.
+     *
+     * @return camera intrinsic parameters.
+     * @throws NotAvailableException if camera intrinsic parameters are not
+     *                               available yet.
+     */
+    public PinholeCameraIntrinsicParameters getIntrinsicParameters() throws NotAvailableException {
+<span class="fc bfc" id="L751" title="All 2 branches covered.">        if (!areIntrinsicParametersAvailable()) {</span>
+<span class="fc" id="L752">            throw new NotAvailableException();</span>
+        }
+
+<span class="fc" id="L755">        return intrinsicParameters;</span>
+    }
+
+    /**
+     * Returns a copy of internal matrix to avoid malicious modifications.
+     *
+     * @return a copy of the internal camera matrix.
+     */
+    public Matrix getInternalMatrix() {
+<span class="fc" id="L764">        return new Matrix(internalMatrix);</span>
+    }
+
+    /**
+     * Sets internal matrix of this camera. Internal matrix of a pinhole camera
+     * must have size 3x4 (i.e. 3 rows and 4 columns).
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
+     *
+     * @param internalMatrix internal matrix to be set
+     * @throws WrongSizeException if provided matrix doesn't have size 3x4.
+     */
+    public final void setInternalMatrix(final Matrix internalMatrix) throws WrongSizeException {
+<span class="fc bfc" id="L777" title="All 2 branches covered.">        if (internalMatrix.getRows() != PINHOLE_CAMERA_MATRIX_ROWS</span>
+<span class="pc bpc" id="L778" title="1 of 2 branches missed.">                || internalMatrix.getColumns() != PINHOLE_CAMERA_MATRIX_COLS) {</span>
+<span class="fc" id="L779">            throw new WrongSizeException();</span>
+        }
+
+<span class="fc" id="L782">        this.internalMatrix = internalMatrix;</span>
+<span class="fc" id="L783">        cameraSignFixed = false;</span>
+<span class="fc" id="L784">        clearDecomposition();</span>
+<span class="fc" id="L785">        normalized = false;</span>
+<span class="fc" id="L786">    }</span>
+
+    /**
+     * Indicates if camera intrinsic parameters are available for retrieval.
+     * Intrinsic parameters become available after camera decomposition (if
+     * intrinsic parameters are requested) or after being set. And become unavailable when the internal matrix,
+     * a vanishing point or an axis or principal plane is set.
+     *
+     * @return true if camera intrinsic parameters are available, false
+     * otherwise.
+     */
+    public boolean areIntrinsicParametersAvailable() {
+<span class="fc bfc" id="L798" title="All 2 branches covered.">        return intrinsicParameters != null;</span>
+    }
+
+    /**
+     * Indicates if camera rotation is available for retrieval.
+     * Camera rotation become available after camera decomposition (if camera
+     * rotation is requested) or after being set. And become unavailable when the internal matrix, a vanishing
+     * point or an axis or principal plane is set.
+     *
+     * @return true if camera rotation is available, false otherwise.
+     */
+    public boolean isCameraRotationAvailable() {
+<span class="fc bfc" id="L810" title="All 2 branches covered.">        return cameraRotation != null;</span>
+    }
+
+    /**
+     * Sets camera rotation of this camera.
+     * When setting rotation the camera sign becomes unknown and the camera
+     * becomes non-normalized.
+     * If the camera matrix is a negative multiple of the product of intrinsic parameters and the previous
+     * rotation, it is negated first so that the camera center is kept when the rotation does not change.
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
+     *
+     * @param cameraRotation Camera 3D rotation to be set.
+     * @throws CameraException if there are numerical instabilities.
+     */
+    public void setCameraRotation(final Rotation3D cameraRotation) throws CameraException {
+        try {
+<span class="fc bfc" id="L826" title="All 2 branches covered.">            if (!areIntrinsicParametersAvailable()) {</span>
+                // Find intrinsic parameters
+<span class="fc" id="L828">                computeIntrinsicsAndRotation();</span>
+            }
+
+<span class="fc" id="L831">            final var k = intrinsicParameters.getInternalMatrix();</span>
+<span class="fc" id="L832">            final var r = cameraRotation.asInhomogeneousMatrix();</span>
+
+            // negate matrix if needed so that it is consistent with the new left 3x3 sub-matrix
+<span class="fc" id="L835">            fixSignForRotation(r);</span>
+
+            // compute new left 3x3 sub-matrix of pinhole camera matrix
+<span class="fc" id="L838">            final var mp = k.multiplyAndReturnNew(r);</span>
+
+            // set new rotation
+<span class="fc" id="L841">            this.cameraRotation = cameraRotation;</span>
+<span class="fc" id="L842">            this.cameraCenter = null;</span>
+
+            // set new rotation on left 3x3 sub-matrix of internal pinhole camera
+            // matrix
+<span class="fc" id="L846">            internalMatrix.setSubmatrix(0, 0, PINHOLE_CAMERA_MATRIX_ROWS - 1,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, mp);
+
+            // reset camera sign fixed
+<span class="fc" id="L850">            cameraSignFixed = false;</span>
+<span class="fc" id="L851">            normalized = false;</span>
+<span class="nc" id="L852">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L854">        }</span>
+<span class="fc" id="L855">    }</span>
+
+    /**
+     * Combines current camera rotation with provided rotation.
+     * The resulting rotation is a new instance, so neither the provided rotation nor the previous one are
+     * modified. Camera center becomes unavailable until the camera is decomposed or a new center is set.
+     *
+     * @param cameraRotation Camera 3D rotation to be added to current rotation.
+     * @throws CameraException if there are numerical instabilities.
+     */
+    public void rotate(final Rotation3D cameraRotation) throws CameraException {
+<span class="fc bfc" id="L866" title="All 2 branches covered.">        if (!isCameraRotationAvailable()) {</span>
+            // compute new intrinsics and rotation
+<span class="fc" id="L868">            computeIntrinsicsAndRotation();</span>
+        }
+
+        // compute new rotation without modifying the current instance, which might belong to the caller, and
+        // set it
+<span class="fc" id="L873">        setCameraRotation(this.cameraRotation.combineAndReturnNew(cameraRotation));</span>
+<span class="fc" id="L874">    }</span>
+
+    /**
+     * Modifies camera so that it points to provided point while keeping the
+     * camera center and intrinsic parameters.
+     * The new rotation is a proper rotation (determinant +1) whose last row is
+     * the unit vector going from the camera center to provided point. The
+     * rotation of the camera around that direction is arbitrary.
+     * Camera center remains available, and intrinsic parameters and the new rotation become available.
+     *
+     * @param point Point to look at.
+     * @throws CameraException thrown if operation cannot be done. This happens
+     *                         usually when point is located very close to the camera center. In those
+     *                         situations orientation cannot be reliably computed.
+     */
+    public void pointAt(final Point3D point) throws CameraException {
+        try {
+<span class="fc bfc" id="L891" title="All 2 branches covered.">            if (!isCameraCenterAvailable()) {</span>
+                // compute camera center
+<span class="fc" id="L893">                cameraCenter = computeCameraCenterSVD();</span>
+            }
+            // setting the rotation makes the camera center unavailable, although it is kept by this method
+<span class="fc" id="L896">            final var center = cameraCenter;</span>
+<span class="fc bfc" id="L897" title="All 2 branches covered.">            if (!areIntrinsicParametersAvailable()) {</span>
+                // Find intrinsics
+<span class="fc" id="L899">                computeIntrinsicsAndRotation();</span>
+            }
+
+            // difference vector between 3D point and camera center using
+            // inhomogeneous coordinates. This vector after normalization should
+            // be the new principal vector
+<span class="fc" id="L905">            final var mDiff = new Matrix(1, PINHOLE_CAMERA_MATRIX_ROWS);</span>
+<span class="fc" id="L906">            mDiff.setElementAtIndex(0, point.getInhomX() - center.getInhomX());</span>
+<span class="fc" id="L907">            mDiff.setElementAtIndex(1, point.getInhomY() - center.getInhomY());</span>
+<span class="fc" id="L908">            mDiff.setElementAtIndex(2, point.getInhomZ() - center.getInhomZ());</span>
+
+<span class="fc" id="L910">            final var norm = Utils.normF(mDiff);</span>
+<span class="fc" id="L911">            mDiff.multiplyByScalar(1.0 / norm);</span>
+
+            // mDiff has to be the lower row of rotation matrix, we need to find
+            // the remaining rows as two orthonormal vectors respect to this one,
+            // hence we use SVD of mDiff. First column of V is equal to mDiff up to
+            // sign, and the remaining ones are orthonormal to it
+<span class="fc" id="L917">            final var decomposer = new SingularValueDecomposer(mDiff);</span>
+<span class="fc" id="L918">            decomposer.decompose();</span>
+
+<span class="fc" id="L920">            final var v = decomposer.getV();</span>
+
+            // lower row is mDiff itself, so that camera looks towards the point.
+            // Middle row is the 2nd column of V, and upper row is the cross product
+            // of both, so that the matrix is a proper rotation (determinant +1)
+<span class="fc" id="L925">            final var row2 = mDiff.toArray();</span>
+<span class="fc" id="L926">            final var row1 = v.getSubmatrixAsArray(0, 1, PINHOLE_CAMERA_MATRIX_ROWS - 1, 1);</span>
+<span class="fc" id="L927">            final var row0 = Utils.crossProduct(row1, row2);</span>
+
+<span class="fc" id="L929">            final var r = new Matrix(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_ROWS);</span>
+<span class="fc" id="L930">            r.setSubmatrix(0, 0, 0, PINHOLE_CAMERA_MATRIX_ROWS - 1, row0);</span>
+<span class="fc" id="L931">            r.setSubmatrix(1, 0, 1, PINHOLE_CAMERA_MATRIX_ROWS - 1, row1);</span>
+<span class="fc" id="L932">            r.setSubmatrix(2, 0, 2, PINHOLE_CAMERA_MATRIX_ROWS - 1, row2);</span>
+
+            // set new rotation
+<span class="fc" id="L935">            final var rotation = new MatrixRotation3D(r);</span>
+<span class="fc" id="L936">            setCameraRotation(rotation);</span>
+
+            // because left 3x3 sub-matrix has been modified, then last column of
+            // internal matrix has to be modified to ensure that camera center
+            // does not change
+<span class="fc" id="L941">            final var mp = internalMatrix.getSubmatrix(</span>
+                    0, 0, 2, 2);
+<span class="fc" id="L943">            final var centerMatrix = new Matrix(PINHOLE_CAMERA_MATRIX_ROWS, 1);</span>
+<span class="fc" id="L944">            centerMatrix.setElementAtIndex(0, center.getInhomX());</span>
+<span class="fc" id="L945">            centerMatrix.setElementAtIndex(1, center.getInhomY());</span>
+<span class="fc" id="L946">            centerMatrix.setElementAtIndex(2, center.getInhomZ());</span>
+
+            // MP will be p4 (last column)
+<span class="fc" id="L949">            mp.multiply(centerMatrix);</span>
+<span class="fc" id="L950">            mp.multiplyByScalar(-1.0);</span>
+
+            // set last column of pinhole camera matrix
+<span class="fc" id="L953">            internalMatrix.setSubmatrix(0, PINHOLE_CAMERA_MATRIX_COLS - 1,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_COLS - 1, mp);
+
+            // camera parameters have been modified, so we reset camera sign so that
+            // it is checked afterward when needed
+<span class="fc" id="L958">            cameraSignFixed = false;</span>
+<span class="fc" id="L959">            cameraCenter = center;</span>
+<span class="nc" id="L960">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L962">        } catch (final AlgebraException | InvalidRotationMatrixException e) {</span>
+<span class="fc" id="L963">            throw new CameraException(e);</span>
+<span class="pc" id="L964">        }</span>
+<span class="fc" id="L965">    }</span>
+
+    /**
+     * Sets camera intrinsic parameters.
+     * Intrinsic parameters are related to camera lens and sensor and contain
+     * parameters such as focal length, skewness or principal point.
+     * If the camera matrix is a negative multiple of the product of the previous intrinsic parameters and
+     * the rotation, it is negated first so that the camera center is kept when the intrinsic parameters do
+     * not change.
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
+     *
+     * @param intrinsicParameters intrinsic parameters to be set
+     * @throws CameraException if there are numerical instabilities
+     */
+    public void setIntrinsicParameters(final PinholeCameraIntrinsicParameters intrinsicParameters)
+            throws CameraException {
+
+<span class="fc bfc" id="L982" title="All 2 branches covered.">        if (!isCameraRotationAvailable()) {</span>
+            // Find rotation
+<span class="fc" id="L984">            computeIntrinsicsAndRotation();</span>
+        }
+
+        // get K and R matrices
+<span class="fc" id="L988">        final var k = intrinsicParameters.getInternalMatrix();</span>
+<span class="fc" id="L989">        final var r = cameraRotation.asInhomogeneousMatrix();</span>
+
+        // negate matrix if needed so that it is consistent with the new left 3x3 sub-matrix
+<span class="fc" id="L992">        fixSignForRotation(r);</span>
+
+        // compute now left 3x3 sub-matrix of pinhole camera matrix
+        try {
+<span class="fc" id="L996">            k.multiply(r);</span>
+<span class="nc" id="L997">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L999">        }</span>
+<span class="fc" id="L1000">        this.intrinsicParameters = intrinsicParameters;</span>
+<span class="fc" id="L1001">        this.cameraCenter = null;</span>
+
+        // set new intrinsic parameters on left 3x3 sub-matrix of internal
+        // pinhole camera matrix
+<span class="fc" id="L1005">        internalMatrix.setSubmatrix(0, 0, PINHOLE_CAMERA_MATRIX_ROWS - 1,</span>
+                PINHOLE_CAMERA_MATRIX_ROWS - 1, k);
+<span class="fc" id="L1007">        cameraSignFixed = false;</span>
+<span class="fc" id="L1008">        normalized = false;</span>
+<span class="fc" id="L1009">    }</span>
+
+    /**
+     * Returns a 3D point indicating camera center (i.e. location) if center
+     * has already been computed and is available for retrieval.
+     * If camera center is not available, camera must be decomposed before
+     * calling this method.
+     *
+     * @return camera center.
+     * @throws NotAvailableException if camera center is not yet available for
+     *                               retrieval.
+     */
+    public Point3D getCameraCenter() throws NotAvailableException {
+<span class="fc bfc" id="L1022" title="All 2 branches covered.">        if (!isCameraCenterAvailable()) {</span>
+<span class="fc" id="L1023">            throw new NotAvailableException();</span>
+        }
+
+<span class="fc" id="L1026">        return cameraCenter;</span>
+    }
+
+    /**
+     * Indicates if camera center has been decomposed and is available for
+     * retrieval.
+     * Camera center becomes available after camera decomposition (if camera center is requested), after being
+     * set, or after calling {@link #pointAt(Point3D)}. And becomes unavailable when the internal matrix, the
+     * camera rotation, the intrinsic parameters, the image of the world origin, a vanishing point or an axis or
+     * principal plane is set.
+     *
+     * @return true if camera center is available, false otherwise.
+     */
+    public boolean isCameraCenterAvailable() {
+<span class="fc bfc" id="L1040" title="All 2 branches covered.">        return cameraCenter != null;</span>
+    }
+
+    /**
+     * Sets 3D coordinates of camera center.
+     * When setting camera center camera becomes not normalized.
+     * No cached values become unavailable: intrinsic parameters and camera rotation are kept as they were.
+     *
+     * @param cameraCenter camera center to be set.
+     */
+    public void setCameraCenter(final Point3D cameraCenter) {
+        try {
+<span class="fc" id="L1052">            normalize();</span>
+            // new last column is the product of left 3x3 pinhole camera
+            // sub-matrix by the inhomogeneous coordinates of new camera center
+<span class="fc" id="L1055">            final var mp = internalMatrix.getSubmatrix(</span>
+                    0, 0, 2, 2);
+<span class="fc" id="L1057">            final var center = new Matrix(PINHOLE_CAMERA_MATRIX_ROWS, 1);</span>
+<span class="fc" id="L1058">            center.setElementAtIndex(0, cameraCenter.getInhomX());</span>
+<span class="fc" id="L1059">            center.setElementAtIndex(1, cameraCenter.getInhomY());</span>
+<span class="fc" id="L1060">            center.setElementAtIndex(2, cameraCenter.getInhomZ());</span>
+
+            // Mp will be p4 (4th column)
+<span class="fc" id="L1063">            mp.multiply(center);</span>
+<span class="fc" id="L1064">            mp.multiplyByScalar(-1.0);</span>
+
+            // set camera center
+<span class="fc" id="L1067">            this.cameraCenter = cameraCenter;</span>
+
+            // set last column of pinhole camera matrix
+<span class="fc" id="L1070">            internalMatrix.setSubmatrix(0, PINHOLE_CAMERA_MATRIX_COLS - 1,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1,
+                    PINHOLE_CAMERA_MATRIX_COLS - 1, mp);
+<span class="fc" id="L1073">            normalized = false;</span>
+<span class="nc" id="L1074">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L1076">        }</span>
+<span class="fc" id="L1077">    }</span>
+
+    /**
+     * Sets camera intrinsic parameters and camera 3D rotation.
+     * Intrinsic parameters indicate internal camera parameters related to
+     * camera lens and camera sensor and rotation indicates camera orientation.
+     * If the camera matrix is a negative multiple of the product of the previous intrinsic parameters and
+     * rotation, it is negated first so that the camera center is kept when intrinsic parameters and
+     * rotation do not change.
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
+     *
+     * @param intrinsicParameters intrinsic camera parameters to be set.
+     * @param rotation            3D camera rotation to be set.
+     */
+    public void setIntrinsicParametersAndRotation(
+            final PinholeCameraIntrinsicParameters intrinsicParameters, final Rotation3D rotation) {
+        try {
+<span class="fc" id="L1094">            normalize();</span>
+
+            // K and R are obtained
+<span class="fc" id="L1097">            final var k = intrinsicParameters.getInternalMatrix();</span>
+<span class="fc" id="L1098">            final var r = rotation.asInhomogeneousMatrix();</span>
+
+            // negate matrix if needed so that it is consistent with the new left 3x3 sub-matrix
+<span class="fc" id="L1101">            fixSignForRotation(r);</span>
+
+            // compute new left 3x3 sub-matrix of pinhole camera matrix (also known as Mp)
+<span class="fc" id="L1104">            k.multiply(r);</span>
+
+            // set new intrinsic parameters
+<span class="fc" id="L1107">            this.intrinsicParameters = intrinsicParameters;</span>
+
+            // set new rotation
+<span class="fc" id="L1110">            cameraRotation = rotation;</span>
+<span class="fc" id="L1111">            this.cameraCenter = null;</span>
+
+            // set new left 3x3 sub-matrix of internal pinhole camera matrix
+<span class="fc" id="L1114">            internalMatrix.setSubmatrix(0, 0, PINHOLE_CAMERA_MATRIX_ROWS - 1,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, k);
+<span class="fc" id="L1116">            cameraSignFixed = false;</span>
+<span class="fc" id="L1117">            normalized = false;</span>
+<span class="nc" id="L1118">        } catch (final WrongSizeException ignore) {</span>
+            // this will never happen
+<span class="fc" id="L1120">        }</span>
+<span class="fc" id="L1121">    }</span>
+
+    /**
+     * Sets both intrinsic and extrinsic camera parameters.
+     * Intrinsic parameters indicate internal camera parameters related to
+     * camera lens and sensor, and extrinsic parameters are parameters that
+     * indicate camera location and orientation by providing the projected
+     * coordinates of world origin and the camera 3D rotation.
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
+     *
+     * @param intrinsicParameters    intrinsic parameters to be set.
+     * @param rotation               camera rotation to be set.
+     * @param originImageCoordinates projected coordinates of world origin to be
+     *                               set.
+     */
+    public final void setIntrinsicAndExtrinsicParameters(
+            final PinholeCameraIntrinsicParameters intrinsicParameters, final Rotation3D rotation,
+            final Point2D originImageCoordinates) {
+<span class="fc" id="L1139">        setIntrinsicParametersAndRotation(intrinsicParameters, rotation);</span>
+<span class="fc" id="L1140">        setImageOfWorldOrigin(originImageCoordinates);</span>
+<span class="fc" id="L1141">    }</span>
+
+    /**
+     * Sets both intrinsic and extrinsic camera parameters.
+     * Intrinsic parameters indicate internal camera parameters related to
+     * camera lens and sensor, and extrinsic parameters are parameters that
+     * indicate camera location and orientation by providing camera center
+     * and the camera 3D rotation.
+     * Intrinsic parameters, camera rotation and camera center remain available.
+     *
+     * @param intrinsicParameters intrinsic parameters to be set.
+     * @param rotation            camera rotation to be set.
+     * @param cameraCenter        location of camera center to be set.
+     */
+    public final void setIntrinsicAndExtrinsicParameters(
+            final PinholeCameraIntrinsicParameters intrinsicParameters, final Rotation3D rotation,
+            final Point3D cameraCenter) {
+<span class="fc" id="L1158">        setIntrinsicParametersAndRotation(intrinsicParameters, rotation);</span>
+<span class="fc" id="L1159">        setCameraCenter(cameraCenter);</span>
+<span class="fc" id="L1160">    }</span>
+
+    /**
+     * Returns the projected 2D coordinates of the x-axis, which corresponds to
+     * its vanishing point.
+     *
+     * @return vanishing point of x-axis.
+     */
+    public Point2D getXAxisVanishingPoint() {
+<span class="fc" id="L1169">        final var result = Point2D.create();</span>
+<span class="fc" id="L1170">        xAxisVanishingPoint(result);</span>
+<span class="fc" id="L1171">        return result;</span>
+    }
+
+    /**
+     * Computes the projected 2D coordinates of the x-axis, which corresponds to
+     * its vanishing point.
+     *
+     * @param result 2D point where vanishing point of x-axis will be stored.
+     */
+    public void xAxisVanishingPoint(final Point2D result) {
+
+        // use first camera matrix column to set 2D point
+<span class="fc" id="L1183">        result.setHomogeneousCoordinates(internalMatrix.getElementAt(0, 0),</span>
+<span class="fc" id="L1184">                internalMatrix.getElementAt(1, 0), internalMatrix.getElementAt(2, 0));</span>
+<span class="fc" id="L1185">    }</span>
+
+    /**
+     * Returns the projected 2D coordinates of the y-axis, which corresponds to
+     * its vanishing point.
+     *
+     * @return vanishing point of y-axis.
+     */
+    public Point2D getYAxisVanishingPoint() {
+<span class="fc" id="L1194">        final var result = Point2D.create();</span>
+<span class="fc" id="L1195">        yAxisVanishingPoint(result);</span>
+<span class="fc" id="L1196">        return result;</span>
+    }
+
+    /**
+     * Computes the projected 2D coordinates of the y-axis, which corresponds to
+     * its vanishing point.
+     *
+     * @param result 2D point where vanishing point of y-axis will be stored.
+     */
+    public void yAxisVanishingPoint(final Point2D result) {
+
+        // use second camera matrix column to set 2D point
+<span class="fc" id="L1208">        result.setHomogeneousCoordinates(internalMatrix.getElementAt(0, 1),</span>
+<span class="fc" id="L1209">                internalMatrix.getElementAt(1, 1), internalMatrix.getElementAt(2, 1));</span>
+<span class="fc" id="L1210">    }</span>
+
+    /**
+     * Returns the projected 2D coordinates of the z axis, which corresponds to
+     * its vanishing point.
+     *
+     * @return vanishing point of z axis.
+     */
+    public Point2D getZAxisVanishingPoint() {
+<span class="fc" id="L1219">        final var result = Point2D.create();</span>
+<span class="fc" id="L1220">        zAxisVanishingPoint(result);</span>
+<span class="fc" id="L1221">        return result;</span>
+    }
+
+    /**
+     * Computes the projected 2D coordinates of the z axis, which corresponds to
+     * its vanishing point.
+     *
+     * @param result 2D point where vanishing point of z axis will be stored.
+     */
+    public void zAxisVanishingPoint(final Point2D result) {
+
+        // use third camera matrix column to set 2D point
+<span class="fc" id="L1233">        result.setHomogeneousCoordinates(internalMatrix.getElementAt(0, 2),</span>
+<span class="fc" id="L1234">                internalMatrix.getElementAt(1, 2), internalMatrix.getElementAt(2, 2));</span>
+<span class="fc" id="L1235">    }</span>
+
+    /**
+     * Returns the projected 2D coordinates of the world origin (0, 0, 0).
+     *
+     * @return projected point of world origin.
+     */
+    public Point2D getImageOfWorldOrigin() {
+<span class="fc" id="L1243">        final var result = Point2D.create();</span>
+<span class="fc" id="L1244">        imageOfWorldOrigin(result);</span>
+<span class="fc" id="L1245">        return result;</span>
+    }
+
+    /**
+     * Computes the projected 2D coordinates of the world origin (0, 0, 0).
+     *
+     * @param result 2D point where projected point of world origin will be
+     *               stored.
+     */
+    public void imageOfWorldOrigin(final Point2D result) {
+
+        // use fourth camera matrix column to set 2D point
+<span class="fc" id="L1257">        result.setHomogeneousCoordinates(internalMatrix.getElementAt(0, 3),</span>
+<span class="fc" id="L1258">                internalMatrix.getElementAt(1, 3), internalMatrix.getElementAt(2, 3));</span>
+<span class="fc" id="L1259">    }</span>
+
+    /**
+     * Sets the projected 2D coordinates of the x-axis, which corresponds to its
+     * vanishing point.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
+     *
+     * @param xAxisVanishingPoint vanishing point of x-axis to be set.
+     */
+    public void setXAxisVanishingPoint(final Point2D xAxisVanishingPoint) {
+        // to increase accuracy
+<span class="fc" id="L1271">        xAxisVanishingPoint.normalize();</span>
+
+<span class="fc" id="L1273">        final var homX = xAxisVanishingPoint.getHomX();</span>
+<span class="fc" id="L1274">        final var homY = xAxisVanishingPoint.getHomY();</span>
+<span class="fc" id="L1275">        final var homW = xAxisVanishingPoint.getHomW();</span>
+
+<span class="fc" id="L1277">        internalMatrix.setElementAt(0, 0, homX);</span>
+<span class="fc" id="L1278">        internalMatrix.setElementAt(1, 0, homY);</span>
+<span class="fc" id="L1279">        internalMatrix.setElementAt(2, 0, homW);</span>
+
+<span class="fc" id="L1281">        clearDecomposition();</span>
+        // set camera sign fixed and normalized
+<span class="fc" id="L1283">        cameraSignFixed = false;</span>
+<span class="fc" id="L1284">        normalized = false;</span>
+<span class="fc" id="L1285">    }</span>
+
+    /**
+     * Sets the projected 2D coordinates of the y-axis, which corresponds to its
+     * vanishing point.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
+     *
+     * @param yAxisVanishingPoint vanishing point of y-axis to be set.
+     */
+    public void setYAxisVanishingPoint(final Point2D yAxisVanishingPoint) {
+        // to increase accuracy
+<span class="fc" id="L1297">        yAxisVanishingPoint.normalize();</span>
+
+<span class="fc" id="L1299">        final var homX = yAxisVanishingPoint.getHomX();</span>
+<span class="fc" id="L1300">        final var homY = yAxisVanishingPoint.getHomY();</span>
+<span class="fc" id="L1301">        final var homW = yAxisVanishingPoint.getHomW();</span>
+
+<span class="fc" id="L1303">        internalMatrix.setElementAt(0, 1, homX);</span>
+<span class="fc" id="L1304">        internalMatrix.setElementAt(1, 1, homY);</span>
+<span class="fc" id="L1305">        internalMatrix.setElementAt(2, 1, homW);</span>
+
+<span class="fc" id="L1307">        clearDecomposition();</span>
+        //set camera sign fixed and normalized
+<span class="fc" id="L1309">        cameraSignFixed = false;</span>
+<span class="fc" id="L1310">        normalized = false;</span>
+<span class="fc" id="L1311">    }</span>
+
+    /**
+     * Sets the projected 2D coordinates of the z axis, which corresponds to its
+     * vanishing point.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
+     *
+     * @param zAxisVanishingPoint vanishing point of z axis to be set.
+     */
+    public void setZAxisVanishingPoint(final Point2D zAxisVanishingPoint) {
+        // to increase accuracy
+<span class="fc" id="L1323">        zAxisVanishingPoint.normalize();</span>
+
+<span class="fc" id="L1325">        final var homX = zAxisVanishingPoint.getHomX();</span>
+<span class="fc" id="L1326">        final var homY = zAxisVanishingPoint.getHomY();</span>
+<span class="fc" id="L1327">        final var homW = zAxisVanishingPoint.getHomW();</span>
+
+<span class="fc" id="L1329">        internalMatrix.setElementAt(0, 2, homX);</span>
+<span class="fc" id="L1330">        internalMatrix.setElementAt(1, 2, homY);</span>
+<span class="fc" id="L1331">        internalMatrix.setElementAt(2, 2, homW);</span>
+
+<span class="fc" id="L1333">        clearDecomposition();</span>
+        // set camera sign fixed and normalized
+<span class="fc" id="L1335">        cameraSignFixed = false;</span>
+<span class="fc" id="L1336">        normalized = false;</span>
+<span class="fc" id="L1337">    }</span>
+
+    /**
+     * Sets the projected 2D coordinates of the world origin (0, 0, 0).
+     * Camera center becomes unavailable until the camera is decomposed or a new center is set.
+     *
+     * @param imageOfWorldOrigin projected world origin to be set.
+     */
+    public void setImageOfWorldOrigin(final Point2D imageOfWorldOrigin) {
+        // to increase accuracy
+<span class="fc" id="L1347">        imageOfWorldOrigin.normalize();</span>
+
+<span class="fc" id="L1349">        final var homX = imageOfWorldOrigin.getHomX();</span>
+<span class="fc" id="L1350">        final var homY = imageOfWorldOrigin.getHomY();</span>
+<span class="fc" id="L1351">        final var homW = imageOfWorldOrigin.getHomW();</span>
+
+<span class="fc" id="L1353">        internalMatrix.setElementAt(0, 3, homX);</span>
+<span class="fc" id="L1354">        internalMatrix.setElementAt(1, 3, homY);</span>
+<span class="fc" id="L1355">        internalMatrix.setElementAt(2, 3, homW);</span>
+
+<span class="fc" id="L1357">        cameraCenter = null;</span>
+
+        // set normalized (no need to reset camera sign)
+<span class="fc" id="L1360">        normalized = false;</span>
+<span class="fc" id="L1361">    }</span>
+
+    /**
+     * Returns plane formed by x and z retinal axes. x-axis is taken respect the
+     * projected camera coordinates (i.e. retinal plane), and z-axis just points
+     * in the direction that the camera is looking at.
+     *
+     * @return horizontal plane respect camera retinal plane.
+     */
+    public Plane getHorizontalAxisPlane() {
+<span class="fc" id="L1371">        final var result = new Plane();</span>
+<span class="fc" id="L1372">        horizontalAxisPlane(result);</span>
+<span class="fc" id="L1373">        return result;</span>
+    }
+
+    /**
+     * Computes the plane formed by x and z retinal axes. x-axis is taken
+     * respect the projected camera coordinates (i.e. retinal plane), and z-axis
+     * just points in the direction that the camera is looking at.
+     *
+     * @param result plane where results will be stored.
+     */
+    public void horizontalAxisPlane(final Plane result) {
+
+        // use second row of camera matrix to set plane
+<span class="fc" id="L1386">        result.setParameters(internalMatrix.getElementAt(1, 0),</span>
+<span class="fc" id="L1387">                internalMatrix.getElementAt(1, 1),</span>
+<span class="fc" id="L1388">                internalMatrix.getElementAt(1, 2),</span>
+<span class="fc" id="L1389">                internalMatrix.getElementAt(1, 3));</span>
+<span class="fc" id="L1390">    }</span>
+
+    /**
+     * Returns plane formed by y and z retinal axes. y-axis is taken respect the
+     * projected camera coordinates (i.e. retinal plane), and z-axis just points
+     * in the direction that the camera is looking at.
+     *
+     * @return vertical plane respect camera retinal plane.
+     */
+    public Plane getVerticalAxisPlane() {
+<span class="fc" id="L1400">        final var result = new Plane();</span>
+<span class="fc" id="L1401">        verticalAxisPlane(result);</span>
+<span class="fc" id="L1402">        return result;</span>
+    }
+
+    /**
+     * Computes the plane formed by y and z retinal axes. y-axis is taken
+     * respect the projected camera coordinates (i.e. retinal plane), and z-axis
+     * just point in the direction that the camera is looking at.
+     *
+     * @param result plane where results will be stored.
+     */
+    public void verticalAxisPlane(final Plane result) {
+        // use first row of camera matrix to set plane
+<span class="fc" id="L1414">        result.setParameters(internalMatrix.getElementAt(0, 0),</span>
+<span class="fc" id="L1415">                internalMatrix.getElementAt(0, 1), internalMatrix.getElementAt(0, 2),</span>
+<span class="fc" id="L1416">                internalMatrix.getElementAt(0, 3));</span>
+<span class="fc" id="L1417">    }</span>
+
+    /**
+     * Returns a plane equivalent to the retinal plane (i.e. the plane where 3D
+     * points get projected). The principal plane director vector always points
+     * in the direction that the camera is looking at, and the camera center is
+     * locus of the principal plane.
+     *
+     * @return a plane equivalent to the retinal plane.
+     */
+    public Plane getPrincipalPlane() {
+<span class="fc" id="L1428">        final var result = new Plane();</span>
+<span class="fc" id="L1429">        principalPlane(result);</span>
+<span class="fc" id="L1430">        return result;</span>
+    }
+
+    /**
+     * Computes a plane equivalent to the retinal plane (i.e. the plane where 3D
+     * points get projected). The principal plane director vector always points
+     * in the direction that the camera is looking at, and the camera center is
+     * locus of the principal plane.
+     *
+     * @param result plane where results will be stored.
+     */
+    public void principalPlane(final Plane result) {
+        // use third row of camera matrix to set plane
+<span class="fc" id="L1443">        result.setParameters(internalMatrix.getElementAt(2, 0),</span>
+<span class="fc" id="L1444">                internalMatrix.getElementAt(2, 1), internalMatrix.getElementAt(2, 2),</span>
+<span class="fc" id="L1445">                internalMatrix.getElementAt(2, 3));</span>
+<span class="fc" id="L1446">    }</span>
+
+    /**
+     * Sets plane formed by x and z retinal plane. x-axis is taken respect the
+     * projected camera coordinates (i.e. retinal plane), and z-axis just points
+     * in the direction that the camera is looking at.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
+     *
+     * @param horizontalAxisPlane horizontal plane respect camera retinal plane
+     *                            to be set.
+     */
+    public void setHorizontalAxisPlane(final Plane horizontalAxisPlane) {
+        // to increase accuracy
+<span class="fc" id="L1460">        horizontalAxisPlane.normalize();</span>
+
+<span class="fc" id="L1462">        final var a = horizontalAxisPlane.getA();</span>
+<span class="fc" id="L1463">        final var b = horizontalAxisPlane.getB();</span>
+<span class="fc" id="L1464">        final var c = horizontalAxisPlane.getC();</span>
+<span class="fc" id="L1465">        final var d = horizontalAxisPlane.getD();</span>
+
+<span class="fc" id="L1467">        internalMatrix.setElementAt(1, 0, a);</span>
+<span class="fc" id="L1468">        internalMatrix.setElementAt(1, 1, b);</span>
+<span class="fc" id="L1469">        internalMatrix.setElementAt(1, 2, c);</span>
+<span class="fc" id="L1470">        internalMatrix.setElementAt(1, 3, d);</span>
+
+<span class="fc" id="L1472">        clearDecomposition();</span>
+        // set camera sign fixed and normalized
+<span class="fc" id="L1474">        cameraSignFixed = false;</span>
+<span class="fc" id="L1475">        normalized = false;</span>
+<span class="fc" id="L1476">    }</span>
+
+    /**
+     * Sets plane formed by y and z retinal plane. y-axis is taken respect the
+     * projected camera coordinates (i.e. retinal plane), and z-axis just points
+     * in the direction that the camera is looking at.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
+     *
+     * @param verticalAxisPlane vertical plane respect camera retinal plane to
+     *                          be set.
+     */
+    public void setVerticalAxisPlane(final Plane verticalAxisPlane) {
+        // to increase accuracy
+<span class="fc" id="L1490">        verticalAxisPlane.normalize();</span>
+
+<span class="fc" id="L1492">        final var a = verticalAxisPlane.getA();</span>
+<span class="fc" id="L1493">        final var b = verticalAxisPlane.getB();</span>
+<span class="fc" id="L1494">        final var c = verticalAxisPlane.getC();</span>
+<span class="fc" id="L1495">        final var d = verticalAxisPlane.getD();</span>
+
+<span class="fc" id="L1497">        internalMatrix.setElementAt(0, 0, a);</span>
+<span class="fc" id="L1498">        internalMatrix.setElementAt(0, 1, b);</span>
+<span class="fc" id="L1499">        internalMatrix.setElementAt(0, 2, c);</span>
+<span class="fc" id="L1500">        internalMatrix.setElementAt(0, 3, d);</span>
+
+<span class="fc" id="L1502">        clearDecomposition();</span>
+        // set camera sign fixed and normalized
+<span class="fc" id="L1504">        cameraSignFixed = false;</span>
+<span class="fc" id="L1505">        normalized = false;</span>
+<span class="fc" id="L1506">    }</span>
+
+    /**
+     * Sets plane equivalent to the retinal plane (i.e. the plane where 3D
+     * points get projected). Notice that the principal plane director vector
+     * always points in the direction that the camera is looking at, and that
+     * the camera center is locus of the principal plane.
+     * Intrinsic parameters, camera rotation and camera center become unavailable until the camera is
+     * decomposed.
+     *
+     * @param principalPlane principal plane to be set.
+     */
+    public void setPrincipalPlane(final Plane principalPlane) {
+        // to increase accuracy
+<span class="fc" id="L1520">        principalPlane.normalize();</span>
+
+<span class="fc" id="L1522">        final var a = principalPlane.getA();</span>
+<span class="fc" id="L1523">        final var b = principalPlane.getB();</span>
+<span class="fc" id="L1524">        final var c = principalPlane.getC();</span>
+<span class="fc" id="L1525">        final var d = principalPlane.getD();</span>
+
+<span class="fc" id="L1527">        internalMatrix.setElementAt(2, 0, a);</span>
+<span class="fc" id="L1528">        internalMatrix.setElementAt(2, 1, b);</span>
+<span class="fc" id="L1529">        internalMatrix.setElementAt(2, 2, c);</span>
+<span class="fc" id="L1530">        internalMatrix.setElementAt(2, 3, d);</span>
+
+<span class="fc" id="L1532">        clearDecomposition();</span>
+        // set camera sign fixed and normalized
+<span class="fc" id="L1534">        cameraSignFixed = false;</span>
+<span class="fc" id="L1535">        normalized = false;</span>
+<span class="fc" id="L1536">    }</span>
+
+    /**
+     * Returns a 2D point indicating where the camera center (or the principal
+     * axis) is projected on the retinal plane.
+     * Usually the principal plane is located at the center (i.e. origin of
+     * coordinates) of the retinal plane.
+     *
+     * @return the principal point laying on the retinal plane
+     */
+    public Point2D getPrincipalPoint() {
+<span class="fc" id="L1547">        final var result = Point2D.create();</span>
+<span class="fc" id="L1548">        principalPoint(result);</span>
+<span class="fc" id="L1549">        return result;</span>
+    }
+
+    /**
+     * Computes the principal point which is a 2D point indicating where the
+     * camera center (or the principal axis) is projected on the retinal plane.
+     * Usually the principal plane is located at the center (i.e. origin of
+     * coordinates) of the retinal plane.
+     *
+     * @param result 2D point where computed principal point will be stored
+     */
+    public void principalPoint(final Point2D result) {
+
+        try {
+            // the principal point is retrieved as the product of the 3x3
+            // top-left sub-matrix of the internal camera with its second row
+<span class="fc" id="L1565">            final var mMp = internalMatrix.getSubmatrix(0, 0,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1,
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1);
+<span class="fc" id="L1568">            final var m = new Matrix(PINHOLE_CAMERA_MATRIX_ROWS, 1);</span>
+<span class="fc" id="L1569">            m.setElementAtIndex(0, mMp.getElementAt(2, 0));</span>
+<span class="fc" id="L1570">            m.setElementAtIndex(1, mMp.getElementAt(2, 1));</span>
+<span class="fc" id="L1571">            m.setElementAtIndex(2, mMp.getElementAt(2, 2));</span>
+
+<span class="fc" id="L1573">            mMp.multiply(m);</span>
+
+<span class="fc" id="L1575">            result.setHomogeneousCoordinates(mMp.getElementAtIndex(0), mMp.getElementAtIndex(1),</span>
+<span class="fc" id="L1576">                    mMp.getElementAtIndex(2));</span>
+<span class="nc" id="L1577">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L1579">        }</span>
+<span class="fc" id="L1580">    }</span>
+
+    /**
+     * Returns the principal axis as an array consisting of the x,y,z
+     * coordinates of the director vector of the principal plane. Hence, the
+     * principal axis contains the direction that the camera is looking at.
+     *
+     * @return principal axis as an array.
+     * @throws CameraException if there is numerical instability in camera
+     *                         parameters.
+     */
+    public double[] getPrincipalAxisArray() throws CameraException {
+<span class="fc" id="L1592">        final var result = new double[PINHOLE_CAMERA_MATRIX_ROWS];</span>
+<span class="fc" id="L1593">        principalAxisArray(result);</span>
+<span class="fc" id="L1594">        return result;</span>
+    }
+
+    /**
+     * Computes the principal axis as an array consisting of the x,y,z
+     * coordinates of the director vector of the principal plane. Hence, the
+     * principal axis contains the direction that the camera is looking at.
+     *
+     * @param result array where principal axis coordinates will be stored.
+     * @throws IllegalArgumentException if provided array does not have length 3.
+     * @throws CameraException          if there is numerical instability in camera
+     *                                  parameters.
+     */
+    public void principalAxisArray(final double[] result) throws CameraException {
+<span class="pc bpc" id="L1608" title="1 of 2 branches missed.">        if (result.length != PINHOLE_CAMERA_MATRIX_ROWS) {</span>
+<span class="nc" id="L1609">            throw new IllegalArgumentException();</span>
+        }
+
+        try {
+            // get first 3 elements of last row of camera matrix, which contains
+            // director vector of principal plane
+<span class="fc" id="L1615">            internalMatrix.getSubmatrixAsArray(PINHOLE_CAMERA_MATRIX_ROWS - 1,</span>
+                    0, PINHOLE_CAMERA_MATRIX_ROWS - 1,
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, result);
+
+<span class="pc bpc" id="L1619" title="1 of 2 branches missed.">            if (!isCameraSignFixed()) {</span>
+<span class="fc" id="L1620">                final double cameraSign = getCameraSign();</span>
+
+                // fix sign of director vector
+<span class="fc" id="L1623">                ArrayUtils.multiplyByScalar(result, cameraSign, result);</span>
+            }
+
+            // normalize director vector
+<span class="fc" id="L1627">            final var norm = Utils.normF(result);</span>
+<span class="fc" id="L1628">            ArrayUtils.multiplyByScalar(result, 1.0 / norm, result);</span>
+<span class="nc" id="L1629">        } catch (final WrongSizeException ignore) {</span>
+            // never happens
+<span class="fc" id="L1631">        }</span>
+<span class="fc" id="L1632">    }</span>
+
+    /**
+     * Returns camera sign of this camera.
+     * Pinhole camera is defined in homogeneous coordinates, hence its internal
+     * matrix can theoretically be scaled without affecting results (in practice
+     * it can affect accuracy). However, scaling the camera with a different
+     * sign can have an impact on determining whether points or objects are
+     * located in front or behind the camera.
+     * When camera sign is positive (i.e. 1.0), then points are correctly
+     * detected whether they are in front or behind the camera (this is called
+     * cheirality), when sign is negative, point cheirality is reversed and
+     * needs to be fixed.
+     *
+     * @return 1.0 if camera sign is correct, or -1.0 if camera sign needs to be
+     * reversed.
+     * @throws CameraException if there is numerical instability.
+     */
+    public double getCameraSign() throws CameraException {
+<span class="fc" id="L1651">        return getCameraSign(SIGN_THRESHOLD);</span>
+    }
+
+    /**
+     * Returns camera sign of this camera up to provided threshold.
+     * Pinhole camera is defined in homogeneous coordinates, hence its internal
+     * matrix can theoretically be scaled without affecting results (in practice
+     * it can affect accuracy). However, scaling the camera with a different
+     * sign can have an impact on determining whether points or objects are
+     * located in front or behind the camera.
+     * When camera sign is positive (i.e. 1.0), then points are correctly
+     * detected whether they are in front or behind the camera (this is called
+     * cheirality), when sign is negative, point cheirality is reversed and
+     * needs to be fixed.
+     *
+     * @param threshold threshold to determine whether camera sign is positive
+     *                  or negative. Usually threshold is a very small value close to zero
+     * @return 1.0 if camera sign is correct, or -1.0 if camera sign needs to be
+     * reversed.
+     * @throws CameraException if there is numerical instability.
+     */
+    public double getCameraSign(final double threshold) throws CameraException {
+        try {
+            // pick left 3x3 top-left sub-matrix
+<span class="fc" id="L1675">            final var mMp = internalMatrix.getSubmatrix(0, 0,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1,
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1);
+
+            // compute its determinant
+<span class="fc" id="L1680">            final var det = Utils.det(mMp);</span>
+
+            // get sign of determinant to determine pinhole camera matrix sign
+<span class="fc bfc" id="L1683" title="All 2 branches covered.">            return (det &gt; threshold) ? 1.0 : -1.0;</span>
+<span class="nc" id="L1684">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L1685">            throw new CameraException(e);</span>
+        }
+    }
+
+    /**
+     * Returns the depth of provided point respect to camera center.
+     * A positive value indicates that point is in front of the camera, a
+     * negative value indicates that point is behind the camera.
+     *
+     * @param point point to be checked.
+     * @return depth of provided point respect to camera center.
+     * @throws CameraException if there is numerical instability.
+     */
+    public double getDepth(final Point3D point) throws CameraException {
+<span class="pc bpc" id="L1699" title="1 of 2 branches missed.">        if (!isCameraCenterAvailable()) {</span>
+            // compute camera center
+<span class="nc" id="L1701">            cameraCenter = computeCameraCenterSVD();</span>
+        }
+
+        // because when computing principal axis vector it is normalized, we can
+        // compute depth of world points respect to camera just as the dot
+        // product between world points minus camera center and principal axis
+        // vector using inhomogeneous coordinates
+<span class="fc" id="L1708">        final var principalAxis = getPrincipalAxisArray();</span>
+<span class="fc" id="L1709">        final var diff = new double[INHOM_COORDS];</span>
+<span class="fc" id="L1710">        diff[0] = point.getInhomX() - cameraCenter.getInhomX();</span>
+<span class="fc" id="L1711">        diff[1] = point.getInhomY() - cameraCenter.getInhomY();</span>
+<span class="fc" id="L1712">        diff[2] = point.getInhomZ() - cameraCenter.getInhomZ();</span>
+
+<span class="fc" id="L1714">        return ArrayUtils.dotProduct(principalAxis, diff);</span>
+    }
+
+    /**
+     * Returns the depth of provided points respect to camera center.
+     * A positive value indicates that point is in front of the camera, a
+     * negative value indicates that point is behind the camera.
+     *
+     * @param points points to be checked.
+     * @return depth of provided points respect to camera center.
+     * @throws CameraException if there is numerical instability.
+     */
+    public List&lt;Double&gt; getDepths(final List&lt;Point3D&gt; points) throws CameraException {
+<span class="fc" id="L1727">        final var depths = new ArrayList&lt;Double&gt;(points.size());</span>
+<span class="fc" id="L1728">        depths(points, depths);</span>
+<span class="fc" id="L1729">        return depths;</span>
+    }
+
+    /**
+     * Computes the depth of provided points respect to camera center and stores
+     * the result in provided result list.
+     * A positive value indicates that point is in front of the camera, a
+     * negative value indicates that point is behind the camera.
+     *
+     * @param points points to be checked.
+     * @param result list where depths of provided points will be stored.
+     * @throws CameraException if there is numerical instability.
+     */
+    public void depths(final List&lt;Point3D&gt; points, final List&lt;Double&gt; result) throws CameraException {
+<span class="fc" id="L1743">        result.clear();</span>
+<span class="fc bfc" id="L1744" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc" id="L1745">            result.add(getDepth(point));</span>
+<span class="fc" id="L1746">        }</span>
+<span class="fc" id="L1747">    }</span>
+
+    /**
+     * Computes the cheirality of a point.
+     * A positive cheirality indicates that a point is in front of the camera,
+     * a negative value indicates that a point is behind the camera.
+     * Cheirality is less expensive to compute than point depth, for that reason
+     * when trying to determine if a point is in front or behind the camera is
+     * preferable to check cheirality sign rather than depth sign.
+     *
+     * @param point point to be checked.
+     * @return a positive value if point is in front of the camera, a negative
+     * value otherwise.
+     * @throws CameraException if there is numerical instability.
+     */
+    public double getCheirality(final Point3D point) throws CameraException {
+
+        // normalize input point and camera to increase accuracy
+<span class="fc" id="L1765">        point.normalize();</span>
+<span class="fc" id="L1766">        normalize();</span>
+
+        // pick last homogeneous component of 3D and 2D points
+<span class="fc" id="L1769">        final var hom3DW = point.getHomW();</span>
+
+        // W component of projected point can be computed as the dot product
+        // between homogeneous 3D point and last row of pinhole camera matrix
+<span class="fc" id="L1773">        final var hom2DW = point.getHomX() * internalMatrix.getElementAt(2, 0)</span>
+<span class="fc" id="L1774">                + point.getHomY() * internalMatrix.getElementAt(2, 1)</span>
+<span class="fc" id="L1775">                + point.getHomZ() * internalMatrix.getElementAt(2, 2)</span>
+<span class="fc" id="L1776">                + point.getHomW() * internalMatrix.getElementAt(2, 3);</span>
+
+<span class="fc" id="L1778">        var cheiral = hom3DW * hom2DW;</span>
+
+<span class="pc bpc" id="L1780" title="1 of 2 branches missed.">        if (!isCameraSignFixed()) {</span>
+<span class="fc" id="L1781">            cheiral *= getCameraSign();</span>
+        }
+
+<span class="fc" id="L1784">        return cheiral;</span>
+    }
+
+    /**
+     * Return the cheirality of the list of provided points.
+     * A positive cheirality indicates that a point is in front of the camera,
+     * a negative value indicates that a point is behind the camera.
+     * Cheirality is less expensive to compute than point depth, for that reason
+     * when trying to determine if a point is in front or behind the camera it
+     * is preferable to check cheirality sign rather than depth sign.
+     *
+     * @param points list of points to be checked.
+     * @return a list of cheirality values corresponding to provided points.
+     * @throws CameraException if there is numerical instability.
+     */
+    public List&lt;Double&gt; getCheiralities(final List&lt;Point3D&gt; points) throws CameraException {
+<span class="fc" id="L1800">        final var cheiralities = new ArrayList&lt;Double&gt;(points.size());</span>
+<span class="fc" id="L1801">        cheiralities(points, cheiralities);</span>
+<span class="fc" id="L1802">        return cheiralities;</span>
+    }
+
+    /**
+     * Computes the cheirality of the list of provided points and stores the
+     * result in result list.
+     * A positive cheirality indicates that a point is in front of the camera,
+     * a negative value indicates that a point is behind the camera.
+     * Cheirality is less expensive to compute than point depth, for that reason
+     * when trying to determine if a point is in front or behind the camera it
+     * is preferable to check cheirality sign rather than depth sign.
+     *
+     * @param points list of points to be checked.
+     * @param result list where cheiralities will be stored.
+     * @throws CameraException if there is numerical instability.
+     */
+    public void cheiralities(final List&lt;Point3D&gt; points, final List&lt;Double&gt; result) throws CameraException {
+<span class="fc" id="L1819">        result.clear();</span>
+<span class="fc bfc" id="L1820" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc" id="L1821">            result.add(getCheirality(point));</span>
+<span class="fc" id="L1822">        }</span>
+<span class="fc" id="L1823">    }</span>
+
+    /**
+     * Determines if a given point is located in front of the camera.
+     *
+     * @param point point to be checked.
+     * @return true if point is in front of the camera, false otherwise.
+     * @throws CameraException if there is numerical instability.
+     */
+    public boolean isPointInFrontOfCamera(final Point3D point) throws CameraException {
+<span class="fc" id="L1833">        return isPointInFrontOfCamera(point, FRONT_THRESHOLD);</span>
+    }
+
+    /**
+     * Determines if a given point is located in front of the camera up to given
+     * threshold.
+     *
+     * @param point     point to be checked.
+     * @param threshold a threshold which typically is a small value close to
+     *                  zero.
+     * @return true if point is in front of the camera, false otherwise.
+     * @throws CameraException if there is numerical instability.
+     */
+    public boolean isPointInFrontOfCamera(final Point3D point, final double threshold) throws CameraException {
+<span class="fc bfc" id="L1847" title="All 2 branches covered.">        return getCheirality(point) &gt; threshold;</span>
+    }
+
+    /**
+     * Returns list indicating if corresponding provided points are located in
+     * front of the camera.
+     *
+     * @param points    points to be checked.
+     * @param threshold a threshold which typically is a small value close to
+     *                  zero.
+     * @return a list of booleans indicating if the corresponding provided point
+     * is located in front of the camera or not.
+     * @throws CameraException if there is numerical instability.
+     */
+    public List&lt;Boolean&gt; arePointsInFrontOfCamera(final List&lt;Point3D&gt; points, final double threshold)
+            throws CameraException {
+<span class="fc" id="L1863">        final var result = new ArrayList&lt;Boolean&gt;(points.size());</span>
+<span class="fc" id="L1864">        arePointsInFrontOfCamera(points, result, threshold);</span>
+<span class="fc" id="L1865">        return result;</span>
+    }
+
+    /**
+     * Returns list indicating if corresponding provided points are located in
+     * front of the camera.
+     *
+     * @param points points to be checked.
+     * @return a list of booleans indicating if the corresponding provided point
+     * is located in front of the camera or not.
+     * @throws CameraException if there is numerical instability.
+     */
+    public List&lt;Boolean&gt; arePointsInFrontOfCamera(final List&lt;Point3D&gt; points) throws CameraException {
+<span class="fc" id="L1878">        return arePointsInFrontOfCamera(points, FRONT_THRESHOLD);</span>
+    }
+
+    /**
+     * Computes list indicating if corresponding provided points are located in
+     * front of the camera or not.
+     *
+     * @param points    points to be checked.
+     * @param result    list where results will be stored.
+     * @param threshold a threshold which typically is a small value close to
+     *                  zero.
+     * @throws CameraException if there is numerical instability.
+     */
+    public void arePointsInFrontOfCamera(final List&lt;Point3D&gt; points, final List&lt;Boolean&gt; result, final double threshold)
+            throws CameraException {
+<span class="fc" id="L1893">        result.clear();</span>
+<span class="fc bfc" id="L1894" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc" id="L1895">            result.add(isPointInFrontOfCamera(point, threshold));</span>
+<span class="fc" id="L1896">        }</span>
+<span class="fc" id="L1897">    }</span>
+
+    /**
+     * Computes list indicating if corresponding provided points are located in
+     * front of the camera or not.
+     *
+     * @param points points to be checked.
+     * @param result list where results will be stored.
+     * @throws CameraException if there is numerical instability.
+     */
+    public void arePointsInFrontOfCamera(final List&lt;Point3D&gt; points, final List&lt;Boolean&gt; result)
+            throws CameraException {
+<span class="fc" id="L1909">        arePointsInFrontOfCamera(points, result, FRONT_THRESHOLD);</span>
+<span class="fc" id="L1910">    }</span>
+
+    /**
+     * Creates an instance of PinholeCamera. Created instance is a canonical
+     * camera equal to the 3x4 identity, which means that camera is located at
+     * the origin with no translation or rotation.
+     *
+     * @return a canonical pinhole camera.
+     */
+    public static PinholeCamera createCanonicalCamera() {
+<span class="fc" id="L1920">        return new PinholeCamera();</span>
+    }
+
+    /**
+     * Computes camera center using singular value decomposition. This method
+     * is valid even when center is located at infinity (w = 0), although it is
+     * computationally more complex than other methods. This is the default
+     * method used when decomposing a camera and computing its center.
+     *
+     * @return camera center.
+     * @throws CameraException if there is numerical instability.
+     */
+    public Point3D computeCameraCenterSVD() throws CameraException {
+<span class="fc" id="L1933">        final var result = Point3D.create();</span>
+<span class="fc" id="L1934">        computeCameraCenterSVD(result);</span>
+<span class="fc" id="L1935">        return result;</span>
+    }
+
+    /**
+     * Computes camera center using singular value decomposition. This method
+     * is valid even when center is located at infinity, although it is
+     * computationally more complex than other methods. This is the default
+     * method used when decomposing a camera and computing its center.
+     *
+     * @param result point where camera center will be stored.
+     * @throws CameraException if there is numerical instability.
+     */
+    public void computeCameraCenterSVD(final Point3D result) throws CameraException {
+        try {
+            // to increase accuracy
+<span class="fc" id="L1950">            normalize();</span>
+
+            // camera center is the null-space of camera matrix
+<span class="fc" id="L1953">            final var decomposer = new SingularValueDecomposer(internalMatrix);</span>
+
+<span class="fc" id="L1955">            decomposer.decompose();</span>
+
+            // because camera matrix is at most rank 3, the camera center is the
+            // last column of decomposed matrix V
+<span class="fc" id="L1959">            final var v = decomposer.getV();</span>
+
+<span class="fc" id="L1961">            result.setHomogeneousCoordinates(</span>
+<span class="fc" id="L1962">                    v.getElementAt(0, PINHOLE_CAMERA_MATRIX_COLS - 1),</span>
+<span class="fc" id="L1963">                    v.getElementAt(1, PINHOLE_CAMERA_MATRIX_COLS - 1),</span>
+<span class="fc" id="L1964">                    v.getElementAt(2, PINHOLE_CAMERA_MATRIX_COLS - 1),</span>
+<span class="fc" id="L1965">                    v.getElementAt(3, PINHOLE_CAMERA_MATRIX_COLS - 1));</span>
+<span class="fc" id="L1966">        } catch (final AlgebraException e) {</span>
+<span class="fc" id="L1967">            throw new CameraException(e);</span>
+<span class="fc" id="L1968">        }</span>
+<span class="fc" id="L1969">    }</span>
+
+    /**
+     * Computes camera center using determinants of camera matrix minors. This
+     * method also works when center is located at infinity (w = 0) and is less
+     * computationally expensive than SVD, however it might also be less
+     * accurate.
+     *
+     * @return camera center.
+     * @throws CameraException if there is numerical instabilities.
+     */
+    public Point3D computeCameraCenterDet() throws CameraException {
+<span class="fc" id="L1981">        final var result = Point3D.create();</span>
+<span class="fc" id="L1982">        computeCameraCenterDet(result);</span>
+<span class="fc" id="L1983">        return result;</span>
+    }
+
+    /**
+     * Computes camera center using determinants of camera matrix minors. This
+     * method also works when center is located at infinity (w = 0) and is less
+     * computationally expensive than SVD, however it might also be less
+     * accurate.
+     *
+     * @param result point where camera center will be stored.
+     * @throws CameraException if there is numerical instability.
+     */
+    public void computeCameraCenterDet(final Point3D result) throws CameraException {
+
+        try {
+            // to increase accuracy
+<span class="fc" id="L1999">            normalize();</span>
+
+<span class="fc" id="L2001">            final var m = new Matrix(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_ROWS);</span>
+
+            // build minor using columns 2, 3 and 4
+<span class="fc" id="L2004">            m.setElementAt(0, 0, internalMatrix.getElementAt(0, 1));</span>
+<span class="fc" id="L2005">            m.setElementAt(1, 0, internalMatrix.getElementAt(1, 1));</span>
+<span class="fc" id="L2006">            m.setElementAt(2, 0, internalMatrix.getElementAt(2, 1));</span>
+
+<span class="fc" id="L2008">            m.setElementAt(0, 1, internalMatrix.getElementAt(0, 2));</span>
+<span class="fc" id="L2009">            m.setElementAt(1, 1, internalMatrix.getElementAt(1, 2));</span>
+<span class="fc" id="L2010">            m.setElementAt(2, 1, internalMatrix.getElementAt(2, 2));</span>
+
+<span class="fc" id="L2012">            m.setElementAt(0, 2, internalMatrix.getElementAt(0, 3));</span>
+<span class="fc" id="L2013">            m.setElementAt(1, 2, internalMatrix.getElementAt(1, 3));</span>
+<span class="fc" id="L2014">            m.setElementAt(2, 2, internalMatrix.getElementAt(2, 3));</span>
+
+<span class="fc" id="L2016">            final var x = Utils.det(m);</span>
+
+            // build minor using columns 1, 3 and 4
+<span class="fc" id="L2019">            m.setElementAt(0, 0, internalMatrix.getElementAt(0, 0));</span>
+<span class="fc" id="L2020">            m.setElementAt(1, 0, internalMatrix.getElementAt(1, 0));</span>
+<span class="fc" id="L2021">            m.setElementAt(2, 0, internalMatrix.getElementAt(2, 0));</span>
+
+<span class="fc" id="L2023">            m.setElementAt(0, 1, internalMatrix.getElementAt(0, 2));</span>
+<span class="fc" id="L2024">            m.setElementAt(1, 1, internalMatrix.getElementAt(1, 2));</span>
+<span class="fc" id="L2025">            m.setElementAt(2, 1, internalMatrix.getElementAt(2, 2));</span>
+
+<span class="fc" id="L2027">            m.setElementAt(0, 2, internalMatrix.getElementAt(0, 3));</span>
+<span class="fc" id="L2028">            m.setElementAt(1, 2, internalMatrix.getElementAt(1, 3));</span>
+<span class="fc" id="L2029">            m.setElementAt(2, 2, internalMatrix.getElementAt(2, 3));</span>
+
+<span class="fc" id="L2031">            final var y = -Utils.det(m);</span>
+
+            // build minor using columns 1, 2 and 4
+<span class="fc" id="L2034">            m.setElementAt(0, 0, internalMatrix.getElementAt(0, 0));</span>
+<span class="fc" id="L2035">            m.setElementAt(1, 0, internalMatrix.getElementAt(1, 0));</span>
+<span class="fc" id="L2036">            m.setElementAt(2, 0, internalMatrix.getElementAt(2, 0));</span>
+
+<span class="fc" id="L2038">            m.setElementAt(0, 1, internalMatrix.getElementAt(0, 1));</span>
+<span class="fc" id="L2039">            m.setElementAt(1, 1, internalMatrix.getElementAt(1, 1));</span>
+<span class="fc" id="L2040">            m.setElementAt(2, 1, internalMatrix.getElementAt(2, 1));</span>
+
+<span class="fc" id="L2042">            m.setElementAt(0, 2, internalMatrix.getElementAt(0, 3));</span>
+<span class="fc" id="L2043">            m.setElementAt(1, 2, internalMatrix.getElementAt(1, 3));</span>
+<span class="fc" id="L2044">            m.setElementAt(2, 2, internalMatrix.getElementAt(2, 3));</span>
+
+<span class="fc" id="L2046">            final var z = Utils.det(m);</span>
+
+            // build minor using columns 1, 2 and 3
+<span class="fc" id="L2049">            m.setElementAt(0, 0, internalMatrix.getElementAt(0, 0));</span>
+<span class="fc" id="L2050">            m.setElementAt(1, 0, internalMatrix.getElementAt(1, 0));</span>
+<span class="fc" id="L2051">            m.setElementAt(2, 0, internalMatrix.getElementAt(2, 0));</span>
+
+<span class="fc" id="L2053">            m.setElementAt(0, 1, internalMatrix.getElementAt(0, 1));</span>
+<span class="fc" id="L2054">            m.setElementAt(1, 1, internalMatrix.getElementAt(1, 1));</span>
+<span class="fc" id="L2055">            m.setElementAt(2, 1, internalMatrix.getElementAt(2, 1));</span>
+
+<span class="fc" id="L2057">            m.setElementAt(0, 2, internalMatrix.getElementAt(0, 2));</span>
+<span class="fc" id="L2058">            m.setElementAt(1, 2, internalMatrix.getElementAt(1, 2));</span>
+<span class="fc" id="L2059">            m.setElementAt(2, 2, internalMatrix.getElementAt(2, 2));</span>
+
+<span class="fc" id="L2061">            final var w = -Utils.det(m);</span>
+
+<span class="fc" id="L2063">            result.setHomogeneousCoordinates(x, y, z, w);</span>
+<span class="fc" id="L2064">            result.normalize();</span>
+
+<span class="nc" id="L2066">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L2067">            throw new CameraException(e);</span>
+<span class="fc" id="L2068">        }</span>
+<span class="fc" id="L2069">    }</span>
+
+    /**
+     * Computes camera center. This method is better suited when camera is
+     * finite (its center is not located at the infinity or close to it).
+     * Otherwise, because of numerical precision inaccurate results might be
+     * obtained, or even a CameraException might be thrown. This is the less
+     * computationally expensive method.
+     *
+     * @return camera center.
+     * @throws CameraException if there is numerical instabilities or center is
+     *                         located at the infinity or close to it.
+     */
+    public Point3D computeCameraCenterFiniteCamera() throws CameraException {
+<span class="fc" id="L2083">        final var result = Point3D.create();</span>
+<span class="fc" id="L2084">        computeCameraCenterFiniteCamera(result);</span>
+<span class="fc" id="L2085">        return result;</span>
+    }
+
+    /**
+     * Computes camera center. This method is better suited when camera is
+     * finite (its center is not located at the infinity or close to it).
+     * Otherwise, because of numerical precision inaccurate results might be
+     * obtained, or even a CameraException might be thrown. This is the less
+     * computationally expensive method.
+     *
+     * @param result point where camera center will be stored.
+     * @throws CameraException if there is numerical instability.
+     */
+    public void computeCameraCenterFiniteCamera(final Point3D result) throws CameraException {
+
+        try {
+            // to increase accuracy
+<span class="fc" id="L2102">            normalize();</span>
+
+            // get top-left 3x3 sub-matrix
+<span class="fc" id="L2105">            final var mMp = internalMatrix.getSubmatrix(0, 0,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_ROWS - 1);
+
+            // make inverse
+<span class="fc" id="L2109">            final var mInvMp = Utils.inverse(mMp);</span>
+
+            // pick 4th column of camera matrix
+<span class="fc" id="L2112">            final var mP4 = internalMatrix.getSubmatrix(0, PINHOLE_CAMERA_MATRIX_COLS - 1,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_COLS - 1);
+
+            // get inhomogeneous coordinates of camera center
+<span class="fc" id="L2116">            mInvMp.multiply(mP4);</span>
+
+<span class="fc" id="L2118">            result.setInhomogeneousCoordinates(-mInvMp.getElementAtIndex(0), -mInvMp.getElementAtIndex(1),</span>
+<span class="fc" id="L2119">                    -mInvMp.getElementAtIndex(2));</span>
+<span class="fc" id="L2120">            result.normalize();</span>
+<span class="nc" id="L2121">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L2122">            throw new CameraException(e);</span>
+<span class="fc" id="L2123">        }</span>
+<span class="fc" id="L2124">    }</span>
+
+    /**
+     * Estimates this camera parameters from 2D-3D point correspondences.
+     *
+     * @param point3D1 1st 3D point.
+     * @param point3D2 2nd 3D point.
+     * @param point3D3 3rd 3D point.
+     * @param point3D4 4th 3D point.
+     * @param point3D5 5th 3D point.
+     * @param point3D6 6th 3D point.
+     * @param point2D1 1st 2D point corresponding to the projection of 1st 3D
+     *                 point.
+     * @param point2D2 2nd 2D point corresponding to the projection of 2nd 3D
+     *                 point.
+     * @param point2D3 3rd 2D point corresponding to the projection of 3rd 3D
+     *                 point.
+     * @param point2D4 4th 2D point corresponding to the projection of 4th 3D
+     *                 point.
+     * @param point2D5 5th 2D point corresponding to the projection of 5th 3D
+     *                 point.
+     * @param point2D6 6th 2D point corresponding to the projection of 6th 3D
+     *                 point.
+     * @throws CameraException if camera cannot be estimated using provided
+     *                         points because of a degeneracy.
+     */
+    public final void setFromPointCorrespondences(
+            final Point3D point3D1, final Point3D point3D2, final Point3D point3D3, final Point3D point3D4,
+            final Point3D point3D5, final Point3D point3D6, final Point2D point2D1, final Point2D point2D2,
+            final Point2D point2D3, final Point2D point2D4, final Point2D point2D5, final Point2D point2D6)
+            throws CameraException {
+
+<span class="fc" id="L2156">        final var points3D = new ArrayList&lt;Point3D&gt;(</span>
+                PointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES);
+<span class="fc" id="L2158">        final var points2D = new ArrayList&lt;Point2D&gt;(</span>
+                PointCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_POINT_CORRESPONDENCES);
+
+<span class="fc" id="L2161">        points3D.add(point3D1);</span>
+<span class="fc" id="L2162">        points3D.add(point3D2);</span>
+<span class="fc" id="L2163">        points3D.add(point3D3);</span>
+<span class="fc" id="L2164">        points3D.add(point3D4);</span>
+<span class="fc" id="L2165">        points3D.add(point3D5);</span>
+<span class="fc" id="L2166">        points3D.add(point3D6);</span>
+
+<span class="fc" id="L2168">        points2D.add(point2D1);</span>
+<span class="fc" id="L2169">        points2D.add(point2D2);</span>
+<span class="fc" id="L2170">        points2D.add(point2D3);</span>
+<span class="fc" id="L2171">        points2D.add(point2D4);</span>
+<span class="fc" id="L2172">        points2D.add(point2D5);</span>
+<span class="fc" id="L2173">        points2D.add(point2D6);</span>
+
+        try {
+<span class="fc" id="L2176">            final var estimator = new DLTPointCorrespondencePinholeCameraEstimator(points3D, points2D);</span>
+<span class="fc" id="L2177">            estimator.setLMSESolutionAllowed(false);</span>
+<span class="fc" id="L2178">            final var camera = estimator.estimate();</span>
+
+<span class="fc" id="L2180">            setInternalMatrix(camera.internalMatrix);</span>
+<span class="fc" id="L2181">        } catch (final WrongSizeException | GeometryException e) {</span>
+<span class="fc" id="L2182">            throw new CameraException(e);</span>
+<span class="fc" id="L2183">        }</span>
+<span class="fc" id="L2184">    }</span>
+
+    /**
+     * Estimates this camera parameters from line/plane correspondences.
+     *
+     * @param plane1 1st 3D plane.
+     * @param plane2 2nd 3D plane.
+     * @param plane3 3rd 3D plane.
+     * @param plane4 4th 3D plane.
+     * @param line1  1st 2D line corresponding to 1st 3D plane.
+     * @param line2  2nd 2D line corresponding to 2nd 3D plane.
+     * @param line3  3rd 2D line corresponding to 3rd 3D plane.
+     * @param line4  4th 2D line corresponding to 4th 3D plane.
+     * @throws CameraException if camera cannot be estimated using provided
+     *                         lines and planes because of a degeneracy.
+     */
+    public final void setFromLineAndPlaneCorrespondences(
+            final Plane plane1, final Plane plane2, final Plane plane3, final Plane plane4, final Line2D line1,
+            final Line2D line2, final Line2D line3, final Line2D line4) throws CameraException {
+
+<span class="fc" id="L2204">        final var planes = new ArrayList&lt;Plane&gt;(</span>
+                LinePlaneCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES);
+<span class="fc" id="L2206">        final var lines2D = new ArrayList&lt;Line2D&gt;(</span>
+                LinePlaneCorrespondencePinholeCameraEstimator.MIN_NUMBER_OF_LINE_PLANE_CORRESPONDENCES);
+
+<span class="fc" id="L2209">        planes.add(plane1);</span>
+<span class="fc" id="L2210">        planes.add(plane2);</span>
+<span class="fc" id="L2211">        planes.add(plane3);</span>
+<span class="fc" id="L2212">        planes.add(plane4);</span>
+
+<span class="fc" id="L2214">        lines2D.add(line1);</span>
+<span class="fc" id="L2215">        lines2D.add(line2);</span>
+<span class="fc" id="L2216">        lines2D.add(line3);</span>
+<span class="fc" id="L2217">        lines2D.add(line4);</span>
+
+        try {
+<span class="fc" id="L2220">            final var estimator = new DLTLinePlaneCorrespondencePinholeCameraEstimator(planes, lines2D);</span>
+<span class="fc" id="L2221">            estimator.setLMSESolutionAllowed(false);</span>
+<span class="fc" id="L2222">            final var camera = estimator.estimate();</span>
+
+<span class="fc" id="L2224">            setInternalMatrix(camera.internalMatrix);</span>
+<span class="fc" id="L2225">        } catch (final WrongSizeException | GeometryException e) {</span>
+<span class="fc" id="L2226">            throw new CameraException(e);</span>
+<span class="fc" id="L2227">        }</span>
+<span class="fc" id="L2228">    }</span>
+
+    /**
+     * Sets all the parameters of this camera, writing {@code K [R | -R C]} into the camera matrix.
+     * &lt;p&gt;
+     * Parameters become available without decomposing the camera. They are stored in instances owned by this
+     * camera, which are overwritten by the next call, hence no objects are created after the first call.
+     * Instances provided to setters are never modified, since they might be shared with other cameras.
+     * &lt;p&gt;
+     * Arguments are not validated.
+     *
+     * @param horizontalFocalLength    horizontal focal length.
+     * @param verticalFocalLength      vertical focal length.
+     * @param horizontalPrincipalPoint horizontal coordinate of the principal point.
+     * @param verticalPrincipalPoint   vertical coordinate of the principal point.
+     * @param skewness                 skewness.
+     * @param a                        scalar part of the unit quaternion of the rotation.
+     * @param b                        first imaginary part of the quaternion.
+     * @param c                        second imaginary part of the quaternion.
+     * @param d                        third imaginary part of the quaternion.
+     * @param centerX                  inhomogeneous x coordinate of the camera center.
+     * @param centerY                  inhomogeneous y coordinate of the camera center.
+     * @param centerZ                  inhomogeneous z coordinate of the camera center.
+     */
+    // identity is checked on purpose, to know whether the matrix is the one created by this instance
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    void setParameters(
+            final double horizontalFocalLength, final double verticalFocalLength,
+            final double horizontalPrincipalPoint, final double verticalPrincipalPoint, final double skewness,
+            final double a, final double b, final double c, final double d, final double centerX,
+            final double centerY, final double centerZ) {
+<span class="pc bpc" id="L2259" title="1 of 4 branches missed.">        if (ownedMatrix == null || internalMatrix != ownedMatrix) {</span>
+<span class="fc" id="L2260">            ownedMatrix = newMatrix(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);</span>
+        }
+<span class="fc bfc" id="L2262" title="All 2 branches covered.">        if (ownedIntrinsicParameters == null) {</span>
+<span class="fc" id="L2263">            ownedIntrinsicParameters = new PinholeCameraIntrinsicParameters();</span>
+        }
+<span class="fc bfc" id="L2265" title="All 2 branches covered.">        if (ownedCenter == null) {</span>
+<span class="fc" id="L2266">            ownedCenter = new InhomogeneousPoint3D();</span>
+        }
+<span class="fc" id="L2268">        final var rotation = getOwnedRotation();</span>
+
+<span class="fc" id="L2270">        ownedIntrinsicParameters.setHorizontalFocalLength(horizontalFocalLength);</span>
+<span class="fc" id="L2271">        ownedIntrinsicParameters.setVerticalFocalLength(verticalFocalLength);</span>
+<span class="fc" id="L2272">        ownedIntrinsicParameters.setHorizontalPrincipalPoint(horizontalPrincipalPoint);</span>
+<span class="fc" id="L2273">        ownedIntrinsicParameters.setVerticalPrincipalPoint(verticalPrincipalPoint);</span>
+<span class="fc" id="L2274">        ownedIntrinsicParameters.setSkewness(skewness);</span>
+<span class="fc" id="L2275">        rotation.setA(a);</span>
+<span class="fc" id="L2276">        rotation.setB(b);</span>
+<span class="fc" id="L2277">        rotation.setC(c);</span>
+<span class="fc" id="L2278">        rotation.setD(d);</span>
+<span class="fc" id="L2279">        ownedCenter.setInhomogeneousCoordinates(centerX, centerY, centerZ);</span>
+
+<span class="fc" id="L2281">        writeMatrix(ownedIntrinsicParameters, rotation, ownedCenter, ownedMatrix);</span>
+
+<span class="fc" id="L2283">        internalMatrix = ownedMatrix;</span>
+<span class="fc" id="L2284">        intrinsicParameters = ownedIntrinsicParameters;</span>
+<span class="fc" id="L2285">        cameraRotation = rotation;</span>
+<span class="fc" id="L2286">        cameraCenter = ownedCenter;</span>
+<span class="fc" id="L2287">        normalized = false;</span>
+<span class="fc" id="L2288">        cameraSignFixed = false;</span>
+<span class="fc" id="L2289">    }</span>
+
+    /**
+     * Gets the rotation owned by this instance, creating it on the first call. It is overwritten by
+     * {@link #setParameters}.
+     *
+     * @return the rotation owned by this instance.
+     */
+    Quaternion getOwnedRotation() {
+<span class="fc bfc" id="L2298" title="All 2 branches covered.">        if (ownedRotation == null) {</span>
+<span class="fc" id="L2299">            ownedRotation = new Quaternion();</span>
+        }
+<span class="fc" id="L2301">        return ownedRotation;</span>
+    }
+
+    /**
+     * Indicates whether the cached parameters of a camera still correspond to its matrix, up to scale and sign.
+     * Setters do not leave outdated cached values, but the instances returned by getters can be modified by the
+     * caller.
+     * &lt;p&gt;
+     * The provided camera is only read, and buffers of this instance are used, so that no objects are created
+     * after the first call.
+     *
+     * @param camera   camera to be checked.
+     * @param rotation rotation of the camera.
+     * @return true if the parameters correspond to the matrix, false if they do not or if the intrinsic
+     * parameters or the center of the camera are not available.
+     */
+    boolean matchesParameters(final PinholeCamera camera, final Quaternion rotation) {
+<span class="fc bfc" id="L2318" title="All 4 branches covered.">        if (camera.intrinsicParameters == null || camera.cameraCenter == null) {</span>
+<span class="fc" id="L2319">            return false;</span>
+        }
+<span class="fc bfc" id="L2321" title="All 2 branches covered.">        if (matrixBuffer == null) {</span>
+<span class="fc" id="L2322">            matrixBuffer = newMatrix(PINHOLE_CAMERA_MATRIX_ROWS, PINHOLE_CAMERA_MATRIX_COLS);</span>
+        }
+<span class="fc" id="L2324">        final var expected = matrixBuffer;</span>
+<span class="fc" id="L2325">        writeMatrix(camera.intrinsicParameters, rotation, camera.cameraCenter, expected);</span>
+<span class="fc" id="L2326">        final var actual = camera.internalMatrix;</span>
+
+        // both matrices are equal up to the scale that best matches their third rows
+<span class="fc" id="L2329">        var dot = 0.0;</span>
+<span class="fc" id="L2330">        var sqrNorm = 0.0;</span>
+<span class="fc bfc" id="L2331" title="All 2 branches covered.">        for (var j = 0; j &lt; INHOM_COORDS; j++) {</span>
+<span class="fc" id="L2332">            final var value = expected.getElementAt(2, j);</span>
+<span class="fc" id="L2333">            dot += actual.getElementAt(2, j) * value;</span>
+<span class="fc" id="L2334">            sqrNorm += value * value;</span>
+        }
+<span class="fc" id="L2336">        final var scale = dot / sqrNorm;</span>
+
+<span class="fc" id="L2338">        var leftMagnitude = 0.0;</span>
+<span class="fc" id="L2339">        var columnMagnitude = 0.0;</span>
+<span class="fc bfc" id="L2340" title="All 2 branches covered.">        for (var i = 0; i &lt; PINHOLE_CAMERA_MATRIX_ROWS; i++) {</span>
+<span class="fc bfc" id="L2341" title="All 2 branches covered.">            for (var j = 0; j &lt; INHOM_COORDS; j++) {</span>
+<span class="fc" id="L2342">                leftMagnitude = Math.max(leftMagnitude, Math.abs(scale * expected.getElementAt(i, j)));</span>
+            }
+<span class="fc" id="L2344">            columnMagnitude = Math.max(columnMagnitude, Math.abs(scale * expected.getElementAt(i, INHOM_COORDS)));</span>
+        }
+
+<span class="fc bfc" id="L2347" title="All 2 branches covered.">        for (var i = 0; i &lt; PINHOLE_CAMERA_MATRIX_ROWS; i++) {</span>
+<span class="fc bfc" id="L2348" title="All 2 branches covered.">            for (var j = 0; j &lt; PINHOLE_CAMERA_MATRIX_COLS; j++) {</span>
+<span class="fc bfc" id="L2349" title="All 2 branches covered.">                final var magnitude = j &lt; INHOM_COORDS ? leftMagnitude : leftMagnitude + columnMagnitude;</span>
+<span class="fc" id="L2350">                final var error = Math.abs(actual.getElementAt(i, j) - scale * expected.getElementAt(i, j));</span>
+<span class="pc bpc" id="L2351" title="2 of 4 branches missed.">                if (Double.isNaN(error) || error &gt; CONSISTENCY_THRESHOLD * magnitude) {</span>
+<span class="nc" id="L2352">                    return false;</span>
+                }
+            }
+        }
+<span class="fc" id="L2356">        return true;</span>
+    }
+
+    /**
+     * Decompose camera matrix 3x3 left minor and computes camera intrinsic
+     * parameters and rotation.
+     *
+     * @throws CameraException if there is numerical instability.
+     */
+    private void computeIntrinsicsAndRotation() throws CameraException {
+        try {
+            // normalize camera to increase accuracy
+<span class="fc" id="L2368">            normalize();</span>
+
+<span class="fc" id="L2370">            final var mMp = internalMatrix.getSubmatrix(0, 0,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_ROWS - 1);
+
+            // Use RQ decomposition to obtain intrinsic parameters as R ensuring
+            // that elements on the diagonal are positive and element (3, 3) is 1,
+            // and Q is an orthogonal matrix
+<span class="fc" id="L2376">            final var decomposer = new RQDecomposer(mMp);</span>
+<span class="fc" id="L2377">            decomposer.decompose();</span>
+
+            // Intrinsic parameters
+<span class="fc" id="L2380">            final var r = decomposer.getR();</span>
+<span class="fc" id="L2381">            final var q = decomposer.getQ();</span>
+
+            // norm to normalize R
+<span class="fc" id="L2384">            var norm = r.getElementAt(2, 2);</span>
+
+            // ensure that norm is not too small
+<span class="pc bpc" id="L2387" title="1 of 2 branches missed.">            if (Math.abs(norm) &lt; EPS) {</span>
+<span class="nc bnc" id="L2388" title="All 2 branches missed.">                norm = (norm &gt; 0.0 ? 1.0 : -1.0);</span>
+            }
+
+<span class="fc" id="L2391">            final var invNorm = 1.0 / norm;</span>
+
+            // build diagonal matrix to normalize R and obtain K
+<span class="fc" id="L2394">            final var vDiag = new double[PINHOLE_CAMERA_MATRIX_ROWS];</span>
+<span class="fc" id="L2395">            final var vDiag2 = new double[PINHOLE_CAMERA_MATRIX_ROWS];</span>
+
+<span class="fc bfc" id="L2397" title="All 2 branches covered.">            if (invNorm * r.getElementAt(0, 0) &gt; 0.0) {</span>
+<span class="fc" id="L2398">                vDiag[0] = invNorm;</span>
+<span class="fc" id="L2399">                vDiag2[0] = norm;</span>
+            } else {
+<span class="fc" id="L2401">                vDiag[0] = -invNorm;</span>
+<span class="fc" id="L2402">                vDiag2[0] = -norm;</span>
+            }
+<span class="fc bfc" id="L2404" title="All 2 branches covered.">            if (invNorm * r.getElementAt(1, 1) &gt; 0.0) {</span>
+<span class="fc" id="L2405">                vDiag[1] = invNorm;</span>
+<span class="fc" id="L2406">                vDiag2[1] = norm;</span>
+            } else {
+<span class="fc" id="L2408">                vDiag[1] = -invNorm;</span>
+<span class="fc" id="L2409">                vDiag2[1] = -norm;</span>
+            }
+
+<span class="fc" id="L2412">            vDiag[2] = invNorm;</span>
+<span class="fc" id="L2413">            vDiag2[2] = norm;</span>
+
+<span class="fc" id="L2415">            final var mDiag = Matrix.diagonal(vDiag);</span>
+<span class="fc" id="L2416">            final var mDiag2 = Matrix.diagonal(vDiag2);</span>
+
+<span class="fc" id="L2418">            r.multiply(mDiag);</span>
+
+<span class="fc" id="L2420">            mDiag2.multiply(q);</span>
+
+            // K has a positive diagonal, so the determinant of the orthogonal factor has the sign of det(Mp).
+            // Since the camera is defined up to scale, the factor is negated when needed so that it is a proper
+            // rotation. Cameras with a singular left 3x3 block (zero determinant) are left untouched
+<span class="fc bfc" id="L2425" title="All 2 branches covered.">            if (Utils.det(mMp) &lt; 0.0) {</span>
+<span class="fc" id="L2426">                mDiag2.multiplyByScalar(-1.0);</span>
+            }
+
+            // thresholds should not be a problem, and so we disable the change of
+            // throwing any exception by setting infinity threshold (and ignoring
+            // GeometryException)
+<span class="fc" id="L2432">            intrinsicParameters = new PinholeCameraIntrinsicParameters(r, Double.POSITIVE_INFINITY);</span>
+<span class="fc" id="L2433">            cameraRotation = new MatrixRotation3D(mDiag2, Double.POSITIVE_INFINITY);</span>
+<span class="nc" id="L2434">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L2435">            throw new CameraException(e);</span>
+<span class="fc" id="L2436">        } catch (final GeometryException ignore) {</span>
+            // never happens
+<span class="fc" id="L2438">        }</span>
+<span class="fc" id="L2439">    }</span>
+
+    /**
+     * Writes {@code K [R | -R C]} into a camera matrix.
+     * &lt;p&gt;
+     * It is computed element by element, using the upper triangular shape of K, so that no temporary matrices are
+     * created.
+     *
+     * @param intrinsics intrinsic parameters.
+     * @param rotation   rotation.
+     * @param center     camera center.
+     * @param result     3x4 matrix where the result is stored.
+     */
+    private void writeMatrix(final PinholeCameraIntrinsicParameters intrinsics, final Quaternion rotation,
+                             final Point3D center, final Matrix result) {
+<span class="fc bfc" id="L2454" title="All 2 branches covered.">        if (rotationBuffer == null) {</span>
+<span class="fc" id="L2455">            rotationBuffer = newMatrix(INHOM_COORDS, INHOM_COORDS);</span>
+        }
+<span class="fc" id="L2457">        rotation.asInhomogeneousMatrix(rotationBuffer);</span>
+
+<span class="fc" id="L2459">        final var horizontalFocalLength = intrinsics.getHorizontalFocalLength();</span>
+<span class="fc" id="L2460">        final var verticalFocalLength = intrinsics.getVerticalFocalLength();</span>
+<span class="fc" id="L2461">        final var skewness = intrinsics.getSkewness();</span>
+<span class="fc" id="L2462">        final var horizontalPrincipalPoint = intrinsics.getHorizontalPrincipalPoint();</span>
+<span class="fc" id="L2463">        final var verticalPrincipalPoint = intrinsics.getVerticalPrincipalPoint();</span>
+<span class="fc bfc" id="L2464" title="All 2 branches covered.">        for (var j = 0; j &lt; INHOM_COORDS; j++) {</span>
+<span class="fc" id="L2465">            final var r0 = rotationBuffer.getElementAt(0, j);</span>
+<span class="fc" id="L2466">            final var r1 = rotationBuffer.getElementAt(1, j);</span>
+<span class="fc" id="L2467">            final var r2 = rotationBuffer.getElementAt(2, j);</span>
+<span class="fc" id="L2468">            result.setElementAt(0, j,</span>
+                    horizontalFocalLength * r0 + skewness * r1 + horizontalPrincipalPoint * r2);
+<span class="fc" id="L2470">            result.setElementAt(1, j, verticalFocalLength * r1 + verticalPrincipalPoint * r2);</span>
+<span class="fc" id="L2471">            result.setElementAt(2, j, r2);</span>
+        }
+
+<span class="fc" id="L2474">        final var x = center.getInhomX();</span>
+<span class="fc" id="L2475">        final var y = center.getInhomY();</span>
+<span class="fc" id="L2476">        final var z = center.getInhomZ();</span>
+<span class="fc bfc" id="L2477" title="All 2 branches covered.">        for (var i = 0; i &lt; PINHOLE_CAMERA_MATRIX_ROWS; i++) {</span>
+<span class="fc" id="L2478">            result.setElementAt(i, INHOM_COORDS, -(result.getElementAt(i, 0) * x</span>
+<span class="fc" id="L2479">                    + result.getElementAt(i, 1) * y + result.getElementAt(i, 2) * z));</span>
+        }
+<span class="fc" id="L2481">    }</span>
+
+    /**
+     * Creates a matrix.
+     *
+     * @param rows    number of rows.
+     * @param columns number of columns.
+     * @return the matrix.
+     */
+    private static Matrix newMatrix(final int rows, final int columns) {
+        try {
+<span class="fc" id="L2492">            return new Matrix(rows, columns);</span>
+<span class="nc" id="L2493">        } catch (final WrongSizeException e) {</span>
+            // never happens, since sizes are positive constants
+<span class="nc" id="L2495">            throw new IllegalStateException(e);</span>
+        }
+    }
+
+    /**
+     * Makes intrinsic parameters, camera rotation and camera center unavailable.
+     */
+    private void clearDecomposition() {
+<span class="fc" id="L2503">        intrinsicParameters = null;</span>
+<span class="fc" id="L2504">        cameraRotation = null;</span>
+<span class="fc" id="L2505">        cameraCenter = null;</span>
+<span class="fc" id="L2506">    }</span>
+
+    /**
+     * Negates the internal camera matrix when its left 3x3 block is a negative multiple of the product
+     * K·R that is about to be written, so that the fourth column (and hence the camera center) remains
+     * consistent with the new left block, which is always written as +K·R.
+     * Besides the determinant of the current left block, the determinant of the new rotation and the signs
+     * of the cached focal lengths take part in the decision, because the left block can have a negative
+     * determinant even though it equals +K·R: an improper rotation might have been set (validity of rotation
+     * matrices is checked up to the sign of their determinant) and focal lengths might be negative.
+     * Intrinsic parameters must still hold the previous value when this method is called.
+     * If the sign cannot be determined, the matrix is left unmodified.
+     *
+     * @param rotation 3x3 rotation matrix that is about to be set.
+     */
+    private void fixSignForRotation(final Matrix rotation) {
+        try {
+<span class="fc" id="L2523">            final var mp = internalMatrix.getSubmatrix(0, 0,</span>
+                    PINHOLE_CAMERA_MATRIX_ROWS - 1, PINHOLE_CAMERA_MATRIX_ROWS - 1);
+<span class="fc" id="L2525">            var sign = Math.signum(Utils.det(mp)) * Math.signum(Utils.det(rotation));</span>
+<span class="fc bfc" id="L2526" title="All 2 branches covered.">            if (intrinsicParameters != null) {</span>
+                // determinant of K is the product of its focal lengths, which might be negative
+<span class="fc" id="L2528">                sign *= Math.signum(intrinsicParameters.getHorizontalFocalLength())</span>
+<span class="fc" id="L2529">                        * Math.signum(intrinsicParameters.getVerticalFocalLength());</span>
+            }
+<span class="fc bfc" id="L2531" title="All 2 branches covered.">            if (sign &lt; 0.0) {</span>
+<span class="fc" id="L2532">                internalMatrix.multiplyByScalar(-1.0);</span>
+            }
+<span class="nc" id="L2534">        } catch (final AlgebraException ignore) {</span>
+            // sign cannot be determined, hence matrix is left unmodified
+<span class="fc" id="L2536">        }</span>
+<span class="fc" id="L2537">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+<defs>
+<marker id="arx" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+<marker id="ary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+<marker id="arz" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+</defs>
+<rect x="0" y="0" width="900" height="340" fill="#ffffff"/>
+<text x="450" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">3D rotations do not commute: order of composition</text>
+<text x="150" y="78" text-anchor="middle" font-size="14" font-weight="600" fill="#334155">Initial frame</text>
+<text x="150" y="282" text-anchor="middle" font-size="12" fill="#64748b">R = I: (x′, y′, z′) = (ex, ey, ez)</text>
+<line x1="150" y1="190" x2="115.9" y2="214.8" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="150" y1="190" x2="212.0" y2="190.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="150" y1="190" x2="150.0" y2="128.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="150" y1="190" x2="115.9" y2="214.8" stroke="#dc2626" stroke-width="3" marker-end="url(#arx)"/>
+<text x="104.6" y="227.0" text-anchor="middle" font-size="13" font-weight="600" fill="#dc2626">x'</text>
+<line x1="150" y1="190" x2="212.0" y2="190.0" stroke="#16a34a" stroke-width="3" marker-end="url(#ary)"/>
+<text x="226.0" y="194.0" text-anchor="middle" font-size="13" font-weight="600" fill="#16a34a">y'</text>
+<line x1="150" y1="190" x2="150.0" y2="128.0" stroke="#2563eb" stroke-width="3" marker-end="url(#arz)"/>
+<text x="150.0" y="118.0" text-anchor="middle" font-size="13" font-weight="600" fill="#2563eb">z'</text>
+<text x="450" y="78" text-anchor="middle" font-size="14" font-weight="600" fill="#334155">Rz(90°)·Rx(90°)</text>
+<text x="450" y="282" text-anchor="middle" font-size="12" fill="#64748b">apply Rx first, then Rz: (x′,y′,z′) = (ey, ez, ex)</text>
+<line x1="450" y1="190" x2="415.9" y2="214.8" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="450" y1="190" x2="512.0" y2="190.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="450" y1="190" x2="450.0" y2="128.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="450" y1="190" x2="512.0" y2="190.0" stroke="#dc2626" stroke-width="3" marker-end="url(#arx)"/>
+<text x="526.0" y="194.0" text-anchor="middle" font-size="13" font-weight="600" fill="#dc2626">x'</text>
+<line x1="450" y1="190" x2="450.0" y2="128.0" stroke="#16a34a" stroke-width="3" marker-end="url(#ary)"/>
+<text x="450.0" y="118.0" text-anchor="middle" font-size="13" font-weight="600" fill="#16a34a">y'</text>
+<line x1="450" y1="190" x2="415.9" y2="214.8" stroke="#2563eb" stroke-width="3" marker-end="url(#arz)"/>
+<text x="404.6" y="227.0" text-anchor="middle" font-size="13" font-weight="600" fill="#2563eb">z'</text>
+<text x="750" y="78" text-anchor="middle" font-size="14" font-weight="600" fill="#334155">Rx(90°)·Rz(90°)</text>
+<text x="750" y="282" text-anchor="middle" font-size="12" fill="#64748b">apply Rz first, then Rx: (x′,y′,z′) = (ez, −ex, −ey)</text>
+<line x1="750" y1="190" x2="715.9" y2="214.8" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="750" y1="190" x2="812.0" y2="190.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="750" y1="190" x2="750.0" y2="128.0" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 3"/>
+<line x1="750" y1="190" x2="750.0" y2="128.0" stroke="#dc2626" stroke-width="3" marker-end="url(#arx)"/>
+<text x="750.0" y="118.0" text-anchor="middle" font-size="13" font-weight="600" fill="#dc2626">x'</text>
+<line x1="750" y1="190" x2="784.1" y2="165.2" stroke="#16a34a" stroke-width="3" marker-end="url(#ary)"/>
+<text x="795.4" y="161.0" text-anchor="middle" font-size="13" font-weight="600" fill="#16a34a">y'</text>
+<line x1="750" y1="190" x2="688.0" y2="190.0" stroke="#2563eb" stroke-width="3" marker-end="url(#arz)"/>
+<text x="674.0" y="194.0" text-anchor="middle" font-size="13" font-weight="600" fill="#2563eb">z'</text>
+<text x="450" y="322" text-anchor="middle" font-size="12" fill="#475569">The rightmost factor acts first. combine(a, b) in the library multiplies a·b, so b is applied to the points before a.</text>
+</svg>

@@ -1,0 +1,373 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DistortionEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">DistortionEstimator.java</span></div><h1>DistortionEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.Distortion;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.NormalizedDistortion;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+
+import java.util.List;
+
+/**
+ * Base class of the estimators of lens distortion models other than {@code RadialDistortion}, which are found from
+ * pairs of distorted and undistorted points expressed in normalised coordinates. The model is selected with a
+ * {@link DistortionKind}, and {@link #estimate()} returns a {@link NormalizedDistortion} that can be cast to the
+ * class of the kind when typed getters are needed.
+ * &lt;p&gt;
+ * {@link DistortionKind#BROWN_RADIAL_DISTORTION} is not supported: {@link RadialDistortionEstimator} must be used
+ * instead, because it has a distortion center, intrinsic parameters and a variable number of coefficients.
+ * &lt;p&gt;
+ * The minimum number of points depends on the kind, because radial coefficients only appear in the component of the
+ * equations along the radius, so each point gives a single equation for them:
+ * &lt;table&gt;
+ * &lt;caption&gt;Minimum number of points&lt;/caption&gt;
+ * &lt;tr&gt;&lt;th&gt;Kind&lt;/th&gt;&lt;th&gt;Parameters&lt;/th&gt;&lt;th&gt;Minimum points&lt;/th&gt;&lt;/tr&gt;
+ * &lt;tr&gt;&lt;td&gt;BROWN_CONRADY_DISTORTION&lt;/td&gt;&lt;td&gt;5&lt;/td&gt;&lt;td&gt;3&lt;/td&gt;&lt;/tr&gt;
+ * &lt;tr&gt;&lt;td&gt;KANNALA_BRANDT_DISTORTION&lt;/td&gt;&lt;td&gt;4&lt;/td&gt;&lt;td&gt;4&lt;/td&gt;&lt;/tr&gt;
+ * &lt;tr&gt;&lt;td&gt;THIN_PRISM_FISHEYE_DISTORTION&lt;/td&gt;&lt;td&gt;8&lt;/td&gt;&lt;td&gt;6&lt;/td&gt;&lt;/tr&gt;
+ * &lt;tr&gt;&lt;td&gt;DIVISION_DISTORTION&lt;/td&gt;&lt;td&gt;1&lt;/td&gt;&lt;td&gt;1&lt;/td&gt;&lt;/tr&gt;
+ * &lt;tr&gt;&lt;td&gt;RATIONAL_DISTORTION&lt;/td&gt;&lt;td&gt;8&lt;/td&gt;&lt;td&gt;6&lt;/td&gt;&lt;/tr&gt;
+ * &lt;tr&gt;&lt;td&gt;FIELD_OF_VIEW_DISTORTION&lt;/td&gt;&lt;td&gt;1&lt;/td&gt;&lt;td&gt;1&lt;/td&gt;&lt;/tr&gt;
+ * &lt;/table&gt;
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators.html&quot;&gt;Distortion estimators: overview&lt;/a&gt;.
+ */
+public abstract class DistortionEstimator {
+
+    /**
+     * Default type of estimator.
+     */
+<span class="fc" id="L60">    public static final DistortionEstimatorType DEFAULT_ESTIMATOR_TYPE =</span>
+            DistortionEstimatorType.LMSE_DISTORTION_ESTIMATOR;
+
+    /**
+     * Indicates if this estimator is locked because an estimation is being computed.
+     */
+    protected boolean locked;
+
+    /**
+     * Listener to be notified of events such as when estimation starts or ends.
+     */
+    protected DistortionEstimatorListener listener;
+
+    /**
+     * List of distorted points.
+     */
+    protected List&lt;Point2D&gt; distortedPoints;
+
+    /**
+     * List of undistorted points.
+     */
+    protected List&lt;Point2D&gt; undistortedPoints;
+
+    /**
+     * Kind of distortion to be estimated.
+     */
+    private DistortionKind kind;
+
+    /**
+     * Fitter of the current kind.
+     */
+    private DistortionFitter fitter;
+
+    /**
+     * Constructor.
+     *
+     * @param kind kind of distortion to be estimated.
+     * @throws IllegalArgumentException if kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, which
+     *                                  must be estimated with {@link RadialDistortionEstimator}.
+     */
+<span class="fc" id="L100">    protected DistortionEstimator(final DistortionKind kind) {</span>
+<span class="fc" id="L101">        this.fitter = DistortionFitterFactory.create(kind);</span>
+<span class="fc" id="L102">        this.kind = kind;</span>
+<span class="fc" id="L103">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind     kind of distortion to be estimated.
+     * @param listener listener to be notified of events.
+     * @throws IllegalArgumentException if kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, which
+     *                                  must be estimated with {@link RadialDistortionEstimator}.
+     */
+    protected DistortionEstimator(final DistortionKind kind, final DistortionEstimatorListener listener) {
+<span class="fc" id="L114">        this(kind);</span>
+<span class="fc" id="L115">        this.listener = listener;</span>
+<span class="fc" id="L116">    }</span>
+
+    /**
+     * Gets the kind of distortion to be estimated.
+     *
+     * @return kind of distortion.
+     */
+    public DistortionKind getKind() {
+<span class="fc" id="L124">        return kind;</span>
+    }
+
+    /**
+     * Sets the kind of distortion to be estimated. Points are kept.
+     *
+     * @param kind kind of distortion.
+     * @throws LockedException          if this estimator is locked.
+     * @throws IllegalArgumentException if kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, which
+     *                                  must be estimated with {@link RadialDistortionEstimator}.
+     */
+    public void setKind(final DistortionKind kind) throws LockedException {
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (locked) {</span>
+<span class="fc" id="L137">            throw new LockedException();</span>
+        }
+<span class="fc" id="L139">        this.fitter = DistortionFitterFactory.create(kind);</span>
+<span class="fc" id="L140">        this.kind = kind;</span>
+<span class="fc" id="L141">    }</span>
+
+    /**
+     * Gets the minimum number of points required by the current kind.
+     *
+     * @return minimum number of points.
+     */
+    public int getMinNumberOfPoints() {
+<span class="fc" id="L149">        return fitter.getMinNumberOfPoints();</span>
+    }
+
+    /**
+     * Gets the minimum number of points required by a kind of distortion.
+     *
+     * @param kind kind of distortion.
+     * @return minimum number of points.
+     * @throws IllegalArgumentException if kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, which
+     *                                  must be estimated with {@link RadialDistortionEstimator}.
+     */
+    public static int getMinNumberOfPoints(final DistortionKind kind) {
+<span class="fc" id="L161">        return DistortionFitterFactory.create(kind).getMinNumberOfPoints();</span>
+    }
+
+    /**
+     * Gets the listener.
+     *
+     * @return listener.
+     */
+    public DistortionEstimatorListener getListener() {
+<span class="fc" id="L170">        return listener;</span>
+    }
+
+    /**
+     * Sets the listener.
+     *
+     * @param listener listener to be notified of events.
+     * @throws LockedException if this estimator is locked.
+     */
+    public void setListener(final DistortionEstimatorListener listener) throws LockedException {
+<span class="fc bfc" id="L180" title="All 2 branches covered.">        if (locked) {</span>
+<span class="fc" id="L181">            throw new LockedException();</span>
+        }
+<span class="fc" id="L183">        this.listener = listener;</span>
+<span class="fc" id="L184">    }</span>
+
+    /**
+     * Indicates whether this estimator is locked because an estimation is being computed.
+     *
+     * @return true if locked, false otherwise.
+     */
+    public boolean isLocked() {
+<span class="fc" id="L192">        return locked;</span>
+    }
+
+    /**
+     * Sets the lists of corresponding distorted and undistorted points.
+     *
+     * @param distortedPoints   distorted points, which are obtained after distortion is applied to undistorted ones.
+     * @param undistortedPoints undistorted points.
+     * @throws LockedException          if this estimator is locked.
+     * @throws IllegalArgumentException if lists are null, have different sizes or fewer points than the minimum of
+     *                                  the current kind.
+     */
+    public void setPoints(final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints)
+            throws LockedException {
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        if (locked) {</span>
+<span class="fc" id="L207">            throw new LockedException();</span>
+        }
+<span class="fc" id="L209">        internalSetPoints(distortedPoints, undistortedPoints);</span>
+<span class="fc" id="L210">    }</span>
+
+    /**
+     * Gets the distorted points.
+     *
+     * @return distorted points.
+     */
+    public List&lt;Point2D&gt; getDistortedPoints() {
+<span class="fc" id="L218">        return distortedPoints;</span>
+    }
+
+    /**
+     * Gets the undistorted points.
+     *
+     * @return undistorted points.
+     */
+    public List&lt;Point2D&gt; getUndistortedPoints() {
+<span class="fc" id="L227">        return undistortedPoints;</span>
+    }
+
+    /**
+     * Indicates whether the lists of points are valid for the current kind: not null, with the same size and at
+     * least the minimum number of points.
+     *
+     * @param distortedPoints   distorted points.
+     * @param undistortedPoints undistorted points.
+     * @return true if valid, false otherwise.
+     */
+    public boolean areValidPoints(final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints) {
+<span class="fc bfc" id="L239" title="All 4 branches covered.">        return distortedPoints != null &amp;&amp; undistortedPoints != null</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">                &amp;&amp; distortedPoints.size() == undistortedPoints.size()</span>
+<span class="fc bfc" id="L241" title="All 2 branches covered.">                &amp;&amp; distortedPoints.size() &gt;= getMinNumberOfPoints();</span>
+    }
+
+    /**
+     * Indicates whether points are available.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean arePointsAvailable() {
+<span class="pc bpc" id="L250" title="1 of 4 branches missed.">        return distortedPoints != null &amp;&amp; undistortedPoints != null;</span>
+    }
+
+    /**
+     * Indicates whether this estimator is ready to start the estimation, which requires valid points for the
+     * current kind.
+     *
+     * @return true if ready, false otherwise.
+     */
+    public boolean isReady() {
+<span class="fc bfc" id="L260" title="All 4 branches covered.">        return arePointsAvailable() &amp;&amp; areValidPoints(distortedPoints, undistortedPoints);</span>
+    }
+
+    /**
+     * Estimates the distortion.
+     *
+     * @return estimated distortion, of the class that corresponds to the kind.
+     * @throws LockedException              if this estimator is locked.
+     * @throws NotReadyException            if input has not been provided.
+     * @throws DistortionEstimatorException if a numerical error occurs (for instance, degenerate points).
+     */
+    public abstract NormalizedDistortion estimate() throws LockedException, NotReadyException,
+            DistortionEstimatorException;
+
+    /**
+     * Gets the type of estimator.
+     *
+     * @return type of estimator.
+     */
+    public abstract DistortionEstimatorType getType();
+
+    /**
+     * Creates an estimator of the default type.
+     *
+     * @param kind kind of distortion.
+     * @return a new estimator.
+     * @throws IllegalArgumentException if kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, which
+     *                                  must be estimated with {@link RadialDistortionEstimator}.
+     */
+    public static DistortionEstimator create(final DistortionKind kind) {
+<span class="fc" id="L290">        return create(kind, DEFAULT_ESTIMATOR_TYPE);</span>
+    }
+
+    /**
+     * Creates an estimator of the given type.
+     *
+     * @param kind kind of distortion.
+     * @param type type of estimator.
+     * @return a new estimator.
+     * @throws IllegalArgumentException if kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, which
+     *                                  must be estimated with {@link RadialDistortionEstimator}.
+     */
+    public static DistortionEstimator create(final DistortionKind kind, final DistortionEstimatorType type) {
+<span class="fc bfc" id="L303" title="All 2 branches covered.">        return type == DistortionEstimatorType.WEIGHTED_DISTORTION_ESTIMATOR</span>
+<span class="fc" id="L304">                ? new WeightedDistortionEstimator(kind) : new LMSEDistortionEstimator(kind);</span>
+    }
+
+    /**
+     * Sets the points without checking whether this estimator is locked.
+     *
+     * @param distortedPoints   distorted points.
+     * @param undistortedPoints undistorted points.
+     * @throws IllegalArgumentException if points are not valid.
+     */
+    protected void internalSetPoints(final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints) {
+<span class="fc bfc" id="L315" title="All 2 branches covered.">        if (!areValidPoints(distortedPoints, undistortedPoints)) {</span>
+<span class="fc" id="L316">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L318">        this.distortedPoints = distortedPoints;</span>
+<span class="fc" id="L319">        this.undistortedPoints = undistortedPoints;</span>
+<span class="fc" id="L320">    }</span>
+
+    /**
+     * Fits the current kind of distortion to the points whose flag is set, multiplying residuals by the weights.
+     * Callers are responsible for locking and for notifying the listener.
+     *
+     * @param weights  weights of each point, or null if all of them are 1.
+     * @param selected flags of the points to be used, or null to use all of them.
+     * @return estimated distortion.
+     * @throws DistortionEstimatorException if the fit fails.
+     */
+    protected NormalizedDistortion fit(final double[] weights, final boolean[] selected)
+            throws DistortionEstimatorException {
+<span class="fc" id="L333">        final var total = distortedPoints.size();</span>
+<span class="fc" id="L334">        var n = 0;</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">        for (var i = 0; i &lt; total; i++) {</span>
+<span class="fc bfc" id="L336" title="All 4 branches covered.">            if (selected == null || selected[i]) {</span>
+<span class="fc" id="L337">                n++;</span>
+            }
+        }
+
+<span class="fc" id="L341">        final var ux = new double[n];</span>
+<span class="fc" id="L342">        final var uy = new double[n];</span>
+<span class="fc" id="L343">        final var dx = new double[n];</span>
+<span class="fc" id="L344">        final var dy = new double[n];</span>
+<span class="fc bfc" id="L345" title="All 2 branches covered.">        final var w = weights != null ? new double[n] : null;</span>
+
+<span class="fc" id="L347">        var counter = 0;</span>
+<span class="fc bfc" id="L348" title="All 2 branches covered.">        for (var i = 0; i &lt; total; i++) {</span>
+<span class="fc bfc" id="L349" title="All 4 branches covered.">            if (selected == null || selected[i]) {</span>
+<span class="fc" id="L350">                final var undistorted = undistortedPoints.get(i);</span>
+<span class="fc" id="L351">                final var distorted = distortedPoints.get(i);</span>
+<span class="fc" id="L352">                ux[counter] = undistorted.getInhomX();</span>
+<span class="fc" id="L353">                uy[counter] = undistorted.getInhomY();</span>
+<span class="fc" id="L354">                dx[counter] = distorted.getInhomX();</span>
+<span class="fc" id="L355">                dy[counter] = distorted.getInhomY();</span>
+<span class="fc bfc" id="L356" title="All 2 branches covered.">                if (w != null) {</span>
+<span class="fc" id="L357">                    w[counter] = weights[i];</span>
+                }
+<span class="fc" id="L359">                counter++;</span>
+            }
+        }
+
+        try {
+<span class="fc" id="L364">            final var parameters = fitter.fit(ux, uy, dx, dy, w, n);</span>
+<span class="fc" id="L365">            return (NormalizedDistortion) Distortion.create(kind, parameters);</span>
+<span class="fc" id="L366">        } catch (final DistortionEstimatorException e) {</span>
+<span class="fc" id="L367">            throw e;</span>
+<span class="nc" id="L368">        } catch (final RuntimeException e) {</span>
+<span class="nc" id="L369">            throw new DistortionEstimatorException(e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

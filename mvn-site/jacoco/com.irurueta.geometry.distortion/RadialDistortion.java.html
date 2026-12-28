@@ -1,0 +1,1022 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RadialDistortion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion</a> &gt; <span class="el_source">RadialDistortion.java</span></div><h1>RadialDistortion.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2015 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.Utils;
+import com.irurueta.geometry.GeometryException;
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.PinholeCameraIntrinsicParameters;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.estimators.LMSERadialDistortionEstimator;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+
+/**
+ * Class implementing Brown's radial distortion.
+ * This kind of distortion is usually modelled after the distortion introduced
+ * by lenses on cameras when taking short range pictures using wide angle
+ * lenses.
+ * Brown's radial distortion typically follow an expression such as:
+ * xd = xu + (xu - xc)*(K1*r^2 + K2*r^4 + ...)
+ * yd = yu + (yu - yc)*(K1*r^2 + K2*r^4 + ...),
+ * where (xu, yu) stands for the undistorted point coordinates,
+ * (xd, yd) stands for the distorted point coordinates,
+ * (xc, yc) stands for the distortion center,
+ * r^2 is typically (xu - xc)^2 + (yu - yc)^2 stands for the squared distance
+ * of the distorted point respect to the distortion center. r^2 is computed
+ * taking into account provided intrinsic parameters
+ * And K1, K2 are the distortion parameters. Usually K1 dominates and K2 is
+ * much smaller. Further terms are usually neglected as they are not meaningful
+ * and typically produce numerical instabilities, but can also be provided in
+ * array form.
+ * &lt;p&gt;
+ * NOTE: in order to be able to converge to correct values when computing
+ * distortions, RadialDistortion should work with normalized point coordinates
+ * between -1.0 and 1.0.
+ * &lt;p&gt;
+ * Formula (with the default intrinsics, focal lengths equal to one, no skew, c = center):
+ * {@code x_d = x_u + (x_u - c) * (k1 r^2 + k2 r^4 + ...)}, where r is the distance of the undistorted point to
+ * the center once normalised with the intrinsic parameters.
+ * &lt;p&gt;
+ * Parameter order (see {@link DistortionKind#BROWN_RADIAL_DISTORTION}): {@code k1, k2, ...}, any number of them.
+ * &lt;p&gt;
+ * Validity: the model is only meaningful while the distorted radius grows monotonically with the undistorted
+ * one, otherwise several undistorted points map to the same distorted one. This usually holds for the small
+ * coefficients typical of lenses and for normalised points within the usual field of view.
+ * &lt;p&gt;
+ * Accuracy of un-distortion: {@link #undistort(Point2D, Point2D)} is iterative and uses
+ * {@link #DEFAULT_MAX_ITERS} iterations and a tolerance of {@link #DEFAULT_TOLERANCE}. Those defaults are kept
+ * for compatibility with irurueta-ar and do not reach an accuracy of 1e-9. For more accuracy use
+ * {@link #undistort(Point2D, Point2D, int, double)} with more iterations and a smaller tolerance (e.g. 200
+ * iterations and 1e-14).
+ * &lt;p&gt;
+ * Non finite points: {@code distort} and both {@code undistort} throw a {@link DistortionException} if a
+ * coordinate of the point is not finite (including a point at infinity) or the result is not finite (e.g. because of
+ * an overflow, or {@code 1 + s = 0} in {@code undistort}), as the other distortion models do, and then the output
+ * point is not modified.
+ * &lt;p&gt;
+ * Wrong points: no exception is raised because of the model itself, so {@code undistort} may silently return a wrong
+ * but finite point when the distorted point is beyond the fold of the model (where the distorted radius stops
+ * growing, e.g. {@code k1 = -0.3} at a radius of 0.8, which returns -0.194), or when the fixed point iteration
+ * diverges (strong pincushion, e.g. {@code k1 = 0.5} and the image of 1.5, which returns 2.36). Use
+ * {@link #isUndistortedPointValid(Point2D, Point2D, double)} to detect it, or use
+ * {@link BrownConradyDistortion} with {@code p1 = p2 = 0}, which is the same radial model and throws a
+ * {@link DistortionException} instead.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-radial.html&quot;&gt;Lens distortion: Brown radial model&lt;/a&gt;.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class RadialDistortion extends Distortion implements Serializable {
+
+
+    /**
+     * Defines default focal length if none is defined.
+     */
+    public static final double DEFAULT_FOCAL_LENGTH = 1.0;
+
+    /**
+     * Defines default skewness if none is defined.
+     */
+    public static final double DEFAULT_SKEW = 0.0;
+
+    /**
+     * Default maximum number of iterations to do when attempting to un-distort
+     * a point if convergence is not reached.
+     */
+    public static final int DEFAULT_MAX_ITERS = 20;
+
+    /**
+     * Default tolerance to consider point convergence when un-distorting a point.
+     */
+    public static final double DEFAULT_TOLERANCE = 1e-5;
+
+    /**
+     * Serialization version. It is the value that was computed for the class before it declared one, so that
+     * previously serialized instances can still be read.
+     */
+    private static final long serialVersionUID = 3906481192689087797L;
+
+    /**
+     * Message of the exception raised when a coordinate of the input point is not finite.
+     */
+    private static final String NON_FINITE_INPUT = &quot;Non finite input&quot;;
+
+    /**
+     * Message of the exception raised when a coordinate of the result is not finite.
+     */
+    private static final String NON_FINITE_RESULT = &quot;Non finite result&quot;;
+
+    /**
+     * Radial distortion center.
+     */
+    private Point2D center;
+
+    /**
+     * Radial distortion parameters.
+     */
+    private double[] kParams;
+
+    /**
+     * Horizontal focal length expressed in pixels.
+     */
+    private double horizontalFocalLength;
+
+    /**
+     * Vertical focal length expressed in pixels.
+     */
+    private double verticalFocalLength;
+
+    /**
+     * Skew in pixels.
+     */
+    private double skew;
+
+    /**
+     * Inverse of intrinsic parameters' matrix.
+     */
+    private Matrix kInv;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L162">    public RadialDistortion() {</span>
+        try {
+<span class="fc" id="L164">            setIntrinsic(null, DEFAULT_FOCAL_LENGTH, DEFAULT_FOCAL_LENGTH, DEFAULT_SKEW);</span>
+<span class="nc" id="L165">        } catch (final RadialDistortionException ignore) {</span>
+            // never happens
+<span class="fc" id="L167">        }</span>
+<span class="fc" id="L168">    }</span>
+
+    /**
+     * Constructor with radial distortion parameters and center assumed to be
+     * at the origin of coordinates (0, 0).
+     *
+     * @param k1 first degree distortion parameter.
+     * @param k2 second degree distortion parameter.
+     */
+<span class="fc" id="L177">    public RadialDistortion(final double k1, final double k2) {</span>
+<span class="fc" id="L178">        kParams = new double[]{k1, k2};</span>
+        try {
+<span class="fc" id="L180">            setIntrinsic(null, DEFAULT_FOCAL_LENGTH, DEFAULT_FOCAL_LENGTH, DEFAULT_SKEW);</span>
+<span class="nc" id="L181">        } catch (final RadialDistortionException ignore) {</span>
+            // never happens
+<span class="fc" id="L183">        }</span>
+<span class="fc" id="L184">    }</span>
+
+    /**
+     * Constructor with radial distortion parameters and center assumed to be
+     * at the origin of coordinates (0, 0).
+     *
+     * @param kParams radial distortion parameters of any length.
+     * @throws IllegalArgumentException if radial distortion parameters is null.
+     */
+<span class="fc" id="L193">    public RadialDistortion(final double[] kParams) {</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        if (kParams == null) {</span>
+<span class="fc" id="L195">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L197">        this.kParams = kParams;</span>
+        try {
+<span class="fc" id="L199">            setIntrinsic(null, DEFAULT_FOCAL_LENGTH, DEFAULT_FOCAL_LENGTH, DEFAULT_SKEW);</span>
+<span class="nc" id="L200">        } catch (final RadialDistortionException ignore) {</span>
+            // never happens
+<span class="fc" id="L202">        }</span>
+<span class="fc" id="L203">    }</span>
+
+    /**
+     * Constructor with radial distortion parameters and center.
+     *
+     * @param k1     first degree distortion parameter.
+     * @param k2     second degree distortion parameter.
+     * @param center center of radial distortion. If null it is assumed to be
+     *               at the origin of coordinates (0, 0), which is the typical value.
+     * @throws IllegalArgumentException if the center is not finite.
+     */
+    public RadialDistortion(final double k1, final double k2, final Point2D center) {
+<span class="fc" id="L215">        this(k1, k2);</span>
+<span class="fc" id="L216">        setIntrinsicUnchecked(center, DEFAULT_FOCAL_LENGTH, DEFAULT_FOCAL_LENGTH, DEFAULT_SKEW);</span>
+<span class="fc" id="L217">    }</span>
+
+    /**
+     * Constructor with radial distortion parameters and center.
+     *
+     * @param kParams radial distortion parameters of any length.
+     * @param center  center of radial distortion. If null it is assumed to be
+     *                at the origin of coordinates (0, 0), which is the typical value.
+     * @throws IllegalArgumentException if radial distortion parameters is null or the center is not finite.
+     */
+    public RadialDistortion(final double[] kParams, final Point2D center) {
+<span class="fc" id="L228">        this(kParams);</span>
+<span class="fc" id="L229">        setIntrinsicUnchecked(center, DEFAULT_FOCAL_LENGTH, DEFAULT_FOCAL_LENGTH, DEFAULT_SKEW);</span>
+<span class="fc" id="L230">    }</span>
+
+    /**
+     * Constructor with radial distortion parameters, center and other
+     * camera intrinsic parameters.
+     *
+     * @param k1                    first degree distortion parameter.
+     * @param k2                    second degree distortion parameter.
+     * @param center                center of radial distortion. If null it is assumed to be at
+     *                              the origin of coordinates (0, 0), which is the typical value.
+     * @param horizontalFocalLength horizontal focal length expressed in pixels.
+     * @param verticalFocalLength   vertical focal length expressed in pixels.
+     * @param skew                  skew expressed in pixels.
+     * @throws RadialDistortionException if provided focal lengths are
+     *                                   degenerate (i.e. zero).
+     */
+    public RadialDistortion(
+            final double k1, final double k2, final Point2D center, final double horizontalFocalLength,
+            final double verticalFocalLength, final double skew) throws RadialDistortionException {
+<span class="fc" id="L249">        this(k1, k2);</span>
+<span class="fc" id="L250">        setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L251">    }</span>
+
+    /**
+     * Constructor with radial distortion parameters, center and other camera
+     * intrinsic parameters.
+     *
+     * @param kParams               radial distortion parameters of any length.
+     * @param center                center of radial distortion. If null it is assumed to be at
+     *                              the origin of coordinates (0, 0), which is the typical value.
+     * @param horizontalFocalLength horizontal focal length expressed in pixels.
+     * @param verticalFocalLength   vertical focal length expressed in pixels.
+     * @param skew                  skew expressed in pixels.
+     * @throws RadialDistortionException if provided focal lengths are
+     *                                   degenerate (i.e. zero).
+     * @throws IllegalArgumentException  if radial distortion parameters is null.
+     */
+    public RadialDistortion(final double[] kParams, final Point2D center, final double horizontalFocalLength,
+                            final double verticalFocalLength, final double skew) throws RadialDistortionException {
+<span class="fc" id="L269">        this(kParams);</span>
+<span class="fc" id="L270">        setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L271">    }</span>
+
+    /**
+     * Constructor with points and distortion center.
+     *
+     * @param distortedPoint1   1st distorted point (i.e. measured).
+     * @param distortedPoint2   2nd distorted point (i.e. measured).
+     * @param undistortedPoint1 1st undistorted point (i.e. ideal).
+     * @param undistortedPoint2 2nd undistorted point (i.e. undistorted).
+     * @param distortionCenter  distortion center or null if center is at origin
+     *                          of coordinates (which is the typical value).
+     * @throws RadialDistortionException if distortion could not be estimated.
+     */
+    public RadialDistortion(final Point2D distortedPoint1, final Point2D distortedPoint2,
+                            final Point2D undistortedPoint1, final Point2D undistortedPoint2,
+                            final Point2D distortionCenter) throws RadialDistortionException {
+<span class="fc" id="L287">        this();</span>
+
+<span class="fc" id="L289">        setFromPointsAndCenter(distortedPoint1, distortedPoint2, undistortedPoint1, undistortedPoint2,</span>
+                distortionCenter);
+<span class="fc" id="L291">    }</span>
+
+    /**
+     * Copy constructor.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is {@code null}.
+     */
+    public RadialDistortion(final RadialDistortion other) {
+<span class="fc" id="L300">        this();</span>
+<span class="fc" id="L301">        copyFrom(other);</span>
+<span class="fc" id="L302">    }</span>
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance of the same class with the same state.
+     */
+    @Override
+    public RadialDistortion copy() {
+<span class="fc" id="L311">        return new RadialDistortion(this);</span>
+    }
+
+    /**
+     * Replaces the whole state of this instance with the state of provided instance: center, distortion
+     * parameters (which might be null), focal lengths, skew and inverse of the intrinsic matrix.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is {@code null}.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final Distortion other) {
+<span class="fc bfc" id="L325" title="All 2 branches covered.">        if (other.getClass() != getClass()) {</span>
+<span class="fc" id="L326">            throw new IllegalArgumentException(&quot;Instances must be of the same class&quot;);</span>
+        }
+<span class="fc" id="L328">        final var source = (RadialDistortion) other;</span>
+<span class="fc bfc" id="L329" title="All 2 branches covered.">        center = source.center != null ? source.center.copy() : null;</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">        kParams = source.kParams != null ? source.kParams.clone() : null;</span>
+<span class="fc" id="L331">        horizontalFocalLength = source.horizontalFocalLength;</span>
+<span class="fc" id="L332">        verticalFocalLength = source.verticalFocalLength;</span>
+<span class="fc" id="L333">        skew = source.skew;</span>
+<span class="pc bpc" id="L334" title="1 of 2 branches missed.">        kInv = source.kInv != null ? new Matrix(source.kInv) : null;</span>
+<span class="fc" id="L335">    }</span>
+
+    /**
+     * Estimates this radial distortion from points and distortion center.
+     * The current focal lengths and skew of this instance are used, together with the provided center.
+     *
+     * @param distortedPoint1   1st distorted point (i.e. measured).
+     * @param distortedPoint2   2nd distorted point (i.e. measured).
+     * @param undistortedPoint1 1st undistorted point (i.e. ideal).
+     * @param undistortedPoint2 2nd undistorted point (i.e. undistorted).
+     * @param distortionCenter  distortion center or null if center is at origin
+     *                          of coordinates (which is the typical value).
+     * @throws RadialDistortionException if distortion could not be estimated. In this case this instance is not
+     *                                   modified.
+     */
+    public final void setFromPointsAndCenter(
+            final Point2D distortedPoint1, final Point2D distortedPoint2,
+            final Point2D undistortedPoint1, final Point2D undistortedPoint2, final Point2D distortionCenter)
+            throws RadialDistortionException {
+
+<span class="fc" id="L355">        final var distortedPoints = new ArrayList&lt;Point2D&gt;();</span>
+<span class="fc" id="L356">        final var undistortedPoints = new ArrayList&lt;Point2D&gt;();</span>
+
+<span class="fc" id="L358">        distortedPoints.add(distortedPoint1);</span>
+<span class="fc" id="L359">        distortedPoints.add(distortedPoint2);</span>
+
+<span class="fc" id="L361">        undistortedPoints.add(undistortedPoint1);</span>
+<span class="fc" id="L362">        undistortedPoints.add(undistortedPoint2);</span>
+
+        try {
+<span class="fc" id="L365">            final var estimator = new LMSERadialDistortionEstimator(distortedPoints, undistortedPoints,</span>
+                    distortionCenter);
+<span class="fc" id="L367">            estimator.setIntrinsic(distortionCenter, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L368">            estimator.setLMSESolutionAllowed(false);</span>
+<span class="fc" id="L369">            final var distortion = estimator.estimate();</span>
+
+<span class="fc" id="L371">            setIntrinsic(distortionCenter, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L372">            kParams = distortion.kParams;</span>
+<span class="fc" id="L373">        } catch (final GeometryException e) {</span>
+<span class="fc" id="L374">            throw new RadialDistortionException(e);</span>
+<span class="fc" id="L375">        }</span>
+<span class="fc" id="L376">    }</span>
+
+    /**
+     * Returns radial distortion center.
+     *
+     * @return radial distortion center.
+     */
+    public Point2D getCenter() {
+<span class="fc" id="L384">        return center;</span>
+    }
+
+    /**
+     * Sets radial distortion center.
+     *
+     * @param center radial distortion center to be set.
+     * @throws IllegalArgumentException if the center is not finite (the previous values are kept).
+     */
+    public void setCenter(final Point2D center) {
+<span class="fc" id="L394">        setIntrinsicUnchecked(center, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L395">    }</span>
+
+    /**
+     * Returns horizontal focal length expressed in pixels.
+     *
+     * @return horizontal focal length expressed in pixels.
+     */
+    public double getHorizontalFocalLength() {
+<span class="fc" id="L403">        return horizontalFocalLength;</span>
+    }
+
+    /**
+     * Sets horizontal focal length expressed in pixels.
+     *
+     * @param horizontalFocalLength horizontal focal length expressed in pixels.
+     * @throws RadialDistortionException if provided value is degenerate (i.e.
+     *                                   zero) or not finite. In this case the previous values are kept.
+     */
+    public void setHorizontalFocalLength(final double horizontalFocalLength) throws RadialDistortionException {
+<span class="fc" id="L414">        setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L415">    }</span>
+
+    /**
+     * Returns vertical focal length expressed in pixels.
+     *
+     * @return vertical focal length expressed in pixels.
+     */
+    public double getVerticalFocalLength() {
+<span class="fc" id="L423">        return verticalFocalLength;</span>
+    }
+
+    /**
+     * Sets vertical focal length expressed in pixels.
+     *
+     * @param verticalFocalLength vertical focal length expressed in pixels.
+     * @throws RadialDistortionException if provided value is degenerate (i.e.
+     *                                   zero) or not finite. In this case the previous values are kept.
+     */
+    public void setVerticalFocalLength(final double verticalFocalLength) throws RadialDistortionException {
+<span class="fc" id="L434">        setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L435">    }</span>
+
+    /**
+     * Returns skew expressed in pixels.
+     *
+     * @return skew expressed in pixels.
+     */
+    public double getSkew() {
+<span class="fc" id="L443">        return skew;</span>
+    }
+
+    /**
+     * Sets skew expressed in pixels.
+     *
+     * @param skew skew expressed in pixels.
+     * @throws IllegalArgumentException if the skew is not finite (the previous values are kept).
+     */
+    public void setSkew(final double skew) {
+<span class="fc" id="L453">        setIntrinsicUnchecked(center, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L454">    }</span>
+
+    /**
+     * Returns pinhole camera intrinsic parameters associated to this distortion.
+     *
+     * @return pinhole camera intrinsic parameters associated to this distortion.
+     */
+    public PinholeCameraIntrinsicParameters getIntrinsic() {
+<span class="fc" id="L462">        return new PinholeCameraIntrinsicParameters(horizontalFocalLength,</span>
+                verticalFocalLength,
+<span class="fc bfc" id="L464" title="All 2 branches covered.">                center != null ? center.getInhomX() : 0.0,</span>
+<span class="fc bfc" id="L465" title="All 2 branches covered.">                center != null ? center.getInhomY() : 0.0,</span>
+                skew);
+    }
+
+    /**
+     * Sets intrinsic parameters from pinhole camera.
+     *
+     * @param intrinsic intrinsic parameters to be set.
+     * @throws RadialDistortionException if focal length is degenerate (i.e.
+     *                                   zero) or any value is not finite. In this case the previous values are
+     *                                   kept.
+     */
+    public void setIntrinsic(final PinholeCameraIntrinsicParameters intrinsic) throws RadialDistortionException {
+<span class="pc" id="L478">        setIntrinsic(new InhomogeneousPoint2D(</span>
+<span class="fc" id="L479">                intrinsic.getHorizontalPrincipalPoint(), intrinsic.getVerticalPrincipalPoint()),</span>
+<span class="fc" id="L480">                intrinsic.getHorizontalFocalLength(),</span>
+<span class="fc" id="L481">                intrinsic.getVerticalFocalLength(),</span>
+<span class="fc" id="L482">                intrinsic.getSkewness());</span>
+<span class="nc" id="L483">    }</span>
+
+    /**
+     * Sets intrinsic parameters.
+     *
+     * @param center                radial distortion center.
+     * @param horizontalFocalLength horizontal focal length expressed in pixels.
+     * @param verticalFocalLength   vertical focal length expressed in pixels.
+     * @param skew                  skew expressed in pixels.
+     * @throws RadialDistortionException if focal length is degenerate (i.e.
+     *                                   zero), any value is not finite or the intrinsic matrix cannot be
+     *                                   inverted. In this case the previous values are kept.
+     */
+    public final void setIntrinsic(
+            final Point2D center, final double horizontalFocalLength, final double verticalFocalLength,
+            final double skew) throws RadialDistortionException {
+<span class="fc bfc" id="L499" title="All 4 branches covered.">        if (!Double.isFinite(horizontalFocalLength) || !Double.isFinite(verticalFocalLength)</span>
+<span class="fc bfc" id="L500" title="All 4 branches covered.">                || !Double.isFinite(skew)</span>
+<span class="fc bfc" id="L501" title="All 4 branches covered.">                || center != null &amp;&amp; (!Double.isFinite(center.getInhomX()) || !Double.isFinite(center.getInhomY()))) {</span>
+<span class="fc" id="L502">            throw new RadialDistortionException(&quot;Non finite intrinsic parameters&quot;);</span>
+        }
+
+        try {
+            // initially matrix is zero
+<span class="fc" id="L507">            final var k = new Matrix(3, 3);</span>
+
+<span class="fc" id="L509">            k.setElementAt(0, 0, horizontalFocalLength);</span>
+<span class="fc" id="L510">            k.setElementAt(1, 1, verticalFocalLength);</span>
+<span class="fc" id="L511">            k.setElementAt(0, 1, skew);</span>
+<span class="fc bfc" id="L512" title="All 2 branches covered.">            if (center != null) {</span>
+                // if center is not provided, values are zero
+<span class="fc" id="L514">                k.setElementAt(0, 2, center.getInhomX());</span>
+<span class="fc" id="L515">                k.setElementAt(1, 2, center.getInhomY());</span>
+            }
+<span class="fc" id="L517">            k.setElementAt(2, 2, 1.0);</span>
+
+            // the inverse is computed into a new matrix so that nothing changes if it fails
+<span class="fc" id="L520">            final var inverse = Utils.inverse(k);</span>
+<span class="fc bfc" id="L521" title="All 2 branches covered.">            if (!isFinite(inverse)) {</span>
+<span class="fc" id="L522">                throw new RadialDistortionException(&quot;Non finite inverse of intrinsic parameters&quot;);</span>
+            }
+
+<span class="fc" id="L525">            this.center = center;</span>
+<span class="fc" id="L526">            this.horizontalFocalLength = horizontalFocalLength;</span>
+<span class="fc" id="L527">            this.verticalFocalLength = verticalFocalLength;</span>
+<span class="fc" id="L528">            this.skew = skew;</span>
+<span class="fc" id="L529">            this.kInv = inverse;</span>
+<span class="fc" id="L530">        } catch (final AlgebraException e) {</span>
+<span class="fc" id="L531">            throw new RadialDistortionException(e);</span>
+<span class="fc" id="L532">        }</span>
+<span class="fc" id="L533">    }</span>
+
+    /**
+     * Returns first degree distortion parameter or zero if not available.
+     *
+     * @return first degree distortion parameter or zero if not available.
+     */
+    public double getK1() {
+<span class="pc bpc" id="L541" title="1 of 4 branches missed.">        return kParams != null &amp;&amp; kParams.length &gt; 0 ? kParams[0] : 0.0;</span>
+    }
+
+    /**
+     * Sets first degree distortion parameter.
+     *
+     * @param k1 first degree distortion parameter.
+     */
+    public void setK1(final double k1) {
+<span class="pc bpc" id="L550" title="1 of 4 branches missed.">        if (kParams == null || kParams.length &lt; 1) {</span>
+<span class="fc" id="L551">            kParams = new double[1];</span>
+        }
+<span class="fc" id="L553">        kParams[0] = k1;</span>
+<span class="fc" id="L554">    }</span>
+
+    /**
+     * Returns second degree distortion parameter or zero if not available.
+     *
+     * @return second degree distortion parameter or zero if not available.
+     */
+    public double getK2() {
+<span class="pc bpc" id="L562" title="1 of 4 branches missed.">        return kParams != null &amp;&amp; kParams.length &gt; 1 ? kParams[1] : 0.0;</span>
+    }
+
+    /**
+     * Sets second degree distortion parameter.
+     *
+     * @param k2 second degree distortion parameter to be set.
+     */
+    public void setK2(final double k2) {
+<span class="pc bpc" id="L571" title="1 of 4 branches missed.">        if (kParams == null || kParams.length &lt; 2) {</span>
+<span class="fc" id="L572">            final var kp = new double[2];</span>
+<span class="fc" id="L573">            kp[0] = getK1();</span>
+<span class="fc" id="L574">            this.kParams = kp;</span>
+        }
+<span class="fc" id="L576">        kParams[1] = k2;</span>
+<span class="fc" id="L577">    }</span>
+
+    /**
+     * Returns all radial distortion parameters. Typically only first and second
+     * degree radial distortion parameters are used.
+     *
+     * @return all radial distortion parameters.
+     */
+    public double[] getKParams() {
+<span class="fc" id="L586">        return kParams;</span>
+    }
+
+    /**
+     * Sets all radial distortion parameters. With this method more than 2
+     * radial distortion parameters can be set if needed.
+     *
+     * @param kParams radial distortion parameters to be set.
+     */
+    public void setKParams(final double[] kParams) {
+<span class="fc" id="L596">        this.kParams = kParams;</span>
+<span class="fc" id="L597">    }</span>
+
+    /**
+     * Distorts provided 2D point and stores result into provided distorted
+     * point.
+     *
+     * @param undistortedPoint undistorted point to be undistorted.
+     * @param distortedPoint   distorted point where result is stored.
+     * @throws DistortionException raised if a coordinate of the undistorted point is not finite (e.g. a point at
+     *                             infinity), or the result is not finite (e.g. because of an overflow). In this
+     *                             case the distorted point is not modified.
+     */
+    @Override
+    public void distort(final Point2D undistortedPoint, final Point2D distortedPoint) throws DistortionException {
+
+<span class="fc bfc" id="L612" title="All 4 branches covered.">        if (!Double.isFinite(undistortedPoint.getInhomX()) || !Double.isFinite(undistortedPoint.getInhomY())) {</span>
+<span class="fc" id="L613">            throw new DistortionException(NON_FINITE_INPUT);</span>
+        }
+
+<span class="fc" id="L616">        undistortedPoint.normalize();</span>
+
+<span class="fc" id="L618">        final var uHomX = undistortedPoint.getHomX();</span>
+<span class="fc" id="L619">        final var uHomY = undistortedPoint.getHomY();</span>
+<span class="fc" id="L620">        final var uHomW = undistortedPoint.getHomW();</span>
+
+        // multiply mKinv with homogeneous undistorted point coordinates
+        // to normalize them respect to principal point and image size
+<span class="fc" id="L624">        final var uNormHomX = kInv.getElementAt(0, 0) * uHomX</span>
+<span class="fc" id="L625">                + kInv.getElementAt(0, 1) * uHomY</span>
+<span class="fc" id="L626">                + kInv.getElementAt(0, 2) * uHomW;</span>
+<span class="fc" id="L627">        final double uNormHomY = kInv.getElementAt(1, 0) * uHomX</span>
+<span class="fc" id="L628">                + kInv.getElementAt(1, 1) * uHomY</span>
+<span class="fc" id="L629">                + kInv.getElementAt(1, 2) * uHomW;</span>
+<span class="fc" id="L630">        final double uNormHomW = kInv.getElementAt(2, 0) * uHomX</span>
+<span class="fc" id="L631">                + kInv.getElementAt(2, 1) * uHomY</span>
+<span class="fc" id="L632">                + kInv.getElementAt(2, 2) * uHomW;</span>
+
+<span class="fc" id="L634">        final var uNormInhomX = uNormHomX / uNormHomW;</span>
+<span class="fc" id="L635">        final var uNormInhomY = uNormHomY / uNormHomW;</span>
+
+<span class="fc" id="L637">        final var r2 = uNormInhomX * uNormInhomX + uNormInhomY * uNormInhomY;</span>
+<span class="fc" id="L638">        var r = r2;</span>
+
+<span class="fc" id="L640">        var sum = 0.0;</span>
+<span class="fc bfc" id="L641" title="All 2 branches covered.">        if (kParams != null) {</span>
+<span class="fc bfc" id="L642" title="All 2 branches covered.">            for (final var kParam : kParams) {</span>
+<span class="fc" id="L643">                sum += kParam * r;</span>
+<span class="fc" id="L644">                r *= r2;</span>
+            }
+        }
+
+<span class="fc" id="L648">        final var uInhomX = uHomX / uHomW;</span>
+<span class="fc" id="L649">        final var uInhomY = uHomY / uHomW;</span>
+
+<span class="fc" id="L651">        var centerX = 0.0;</span>
+<span class="fc" id="L652">        var centerY = 0.0;</span>
+<span class="fc bfc" id="L653" title="All 2 branches covered.">        if (center != null) {</span>
+<span class="fc" id="L654">            centerX = center.getInhomX();</span>
+<span class="fc" id="L655">            centerY = center.getInhomY();</span>
+        }
+
+<span class="fc" id="L658">        final var dInhomX = uInhomX + (uInhomX - centerX) * sum;</span>
+<span class="fc" id="L659">        final var dInhomY = uInhomY + (uInhomY - centerY) * sum;</span>
+
+<span class="pc bpc" id="L661" title="1 of 4 branches missed.">        if (!Double.isFinite(dInhomX) || !Double.isFinite(dInhomY)) {</span>
+<span class="fc" id="L662">            throw new DistortionException(NON_FINITE_RESULT);</span>
+        }
+
+<span class="fc" id="L665">        distortedPoint.setInhomogeneousCoordinates(dInhomX, dInhomY);</span>
+<span class="fc" id="L666">    }</span>
+
+    /**
+     * Un-distorts provided 2D point and stores result into provided undistorted
+     * point.
+     * &lt;p&gt;
+     * A {@link DistortionException} is raised if a coordinate of the distorted point is not finite, or the result
+     * is not finite, and then the undistorted point is not modified. No other exception is raised because of the
+     * model, so a wrong but finite point may be returned when the distorted point is beyond the fold of the model
+     * or when the fixed point iteration diverges (strong pincushion). Check the result with {@link #isUndistortedPointValid(Point2D, Point2D, double)}:
+     * &lt;pre&gt;{@code
+     * distortion.undistort(distorted, undistorted);
+     * if (!distortion.isUndistortedPointValid(distorted, undistorted, 1e-3)) {
+     *     // the point is beyond the fold or the iteration diverged
+     * }
+     * }&lt;/pre&gt;
+     * {@link BrownConradyDistortion} with {@code p1 = p2 = 0} throws a {@link DistortionException} instead.
+     *
+     * @param distortedPoint   distorted point to be undistorted
+     * @param undistortedPoint undistorted point where result is stored
+     * @throws DistortionException raised if a coordinate of the distorted point or of the result is not finite.
+     */
+    @Override
+    public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint)
+            throws DistortionException {
+<span class="fc" id="L691">        undistort(distortedPoint, undistortedPoint, DEFAULT_MAX_ITERS, DEFAULT_TOLERANCE);</span>
+<span class="fc" id="L692">    }</span>
+
+    /**
+     * Un-distorts provided 2D point and stores result into provided undistorted
+     * point.
+     * &lt;p&gt;
+     * A {@link DistortionException} is raised if a coordinate of the distorted point is not finite, or the result
+     * is not finite, and then the undistorted point is not modified. No other exception is raised because of the
+     * model, so a wrong but finite point may be returned when the distorted point is beyond the fold of the model
+     * or when the fixed point iteration diverges (strong pincushion). Check the result with {@link #isUndistortedPointValid(Point2D, Point2D, double)}:
+     * &lt;pre&gt;{@code
+     * distortion.undistort(distorted, undistorted);
+     * if (!distortion.isUndistortedPointValid(distorted, undistorted, 1e-3)) {
+     *     // the point is beyond the fold or the iteration diverged
+     * }
+     * }&lt;/pre&gt;
+     * {@link BrownConradyDistortion} with {@code p1 = p2 = 0} throws a {@link DistortionException} instead.
+     *
+     * @param distortedPoint   distorted point to be undistorted.
+     * @param undistortedPoint undistorted point where result is stored.
+     * @param maxIters         maximum number of iterations to un-distort a point in case
+     *                         that convergence is not reached.
+     * @param tolerance        tolerance to indicate that convergence has been reached.
+     * @throws IllegalArgumentException if maxIters is not positive or tolerance is not positive (or is NaN).
+     * @throws DistortionException      raised if a coordinate of the distorted point or of the result is not
+     *                                  finite. In this case the undistorted point is not modified.
+     */
+    public void undistort(final Point2D distortedPoint, final Point2D undistortedPoint, final int maxIters,
+                          final double tolerance) throws DistortionException {
+<span class="fc bfc" id="L721" title="All 2 branches covered.">        if (maxIters &lt;= 0) {</span>
+<span class="fc" id="L722">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L724" title="All 4 branches covered.">        if (Double.isNaN(tolerance) || tolerance &lt;= 0.0) {</span>
+<span class="fc" id="L725">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc bfc" id="L728" title="All 4 branches covered.">        if (!Double.isFinite(distortedPoint.getInhomX()) || !Double.isFinite(distortedPoint.getInhomY())) {</span>
+<span class="fc" id="L729">            throw new DistortionException(NON_FINITE_INPUT);</span>
+        }
+
+<span class="fc" id="L732">        distortedPoint.normalize();</span>
+
+<span class="fc" id="L734">        final var dHomX = distortedPoint.getHomX();</span>
+<span class="fc" id="L735">        final var dHomY = distortedPoint.getHomY();</span>
+<span class="fc" id="L736">        final var dHomW = distortedPoint.getHomW();</span>
+
+        // the initial estimate of the undistorted point is the distorted one: multiply kInv with its homogeneous
+        // coordinates
+<span class="fc" id="L740">        final var uHomXDenorm = kInv.getElementAt(0, 0) * dHomX</span>
+<span class="fc" id="L741">                + kInv.getElementAt(0, 1) * dHomY</span>
+<span class="fc" id="L742">                + kInv.getElementAt(0, 2) * dHomW;</span>
+<span class="fc" id="L743">        final var uHomYDenorm = kInv.getElementAt(1, 0) * dHomX</span>
+<span class="fc" id="L744">                + kInv.getElementAt(1, 1) * dHomY</span>
+<span class="fc" id="L745">                + kInv.getElementAt(1, 2) * dHomW;</span>
+<span class="fc" id="L746">        final var uHomWDenorm = kInv.getElementAt(2, 0) * dHomX</span>
+<span class="fc" id="L747">                + kInv.getElementAt(2, 1) * dHomY</span>
+<span class="fc" id="L748">                + kInv.getElementAt(2, 2) * dHomW;</span>
+
+<span class="fc" id="L750">        final var origX = uHomXDenorm / uHomWDenorm;</span>
+<span class="fc" id="L751">        final var origY = uHomYDenorm / uHomWDenorm;</span>
+<span class="fc" id="L752">        var uInhomX = origX;</span>
+<span class="fc" id="L753">        var uInhomY = origY;</span>
+
+        // radial distortion magnitude
+<span class="fc" id="L756">        var sum = 0.0;</span>
+<span class="fc" id="L757">        var prevSum = 0.0;</span>
+<span class="fc bfc" id="L758" title="All 2 branches covered.">        for (var iter = 0; iter &lt; maxIters; iter++) {</span>
+            // estimate the radial distance
+<span class="fc" id="L760">            final var r2 = uInhomX * uInhomX + uInhomY * uInhomY;</span>
+<span class="fc" id="L761">            var r = r2;</span>
+
+<span class="fc" id="L763">            sum = 0.0;</span>
+<span class="pc bpc" id="L764" title="1 of 2 branches missed.">            if (kParams != null) {</span>
+<span class="fc bfc" id="L765" title="All 2 branches covered.">                for (final var kParam : kParams) {</span>
+<span class="fc" id="L766">                    sum += kParam * r;</span>
+<span class="fc" id="L767">                    r *= r2;</span>
+                }
+            }
+
+<span class="fc" id="L771">            uInhomX = origX / (1.0 + sum);</span>
+<span class="fc" id="L772">            uInhomY = origY / (1.0 + sum);</span>
+
+<span class="fc bfc" id="L774" title="All 2 branches covered.">            if (Math.abs(prevSum - sum) &lt;= tolerance) {</span>
+<span class="fc" id="L775">                break;</span>
+            } else {
+<span class="fc" id="L777">                prevSum = sum;</span>
+            }
+        }
+
+<span class="fc" id="L781">        final var dInhomX = dHomX / dHomW;</span>
+<span class="fc" id="L782">        final var dInhomY = dHomY / dHomW;</span>
+
+<span class="fc" id="L784">        var centerX = 0.0;</span>
+<span class="fc" id="L785">        var centerY = 0.0;</span>
+<span class="fc bfc" id="L786" title="All 2 branches covered.">        if (center != null) {</span>
+<span class="fc" id="L787">            centerX = center.getInhomX();</span>
+<span class="fc" id="L788">            centerY = center.getInhomY();</span>
+        }
+
+<span class="fc" id="L791">        uInhomX = (dInhomX + centerX * sum) / (1.0 + sum);</span>
+<span class="fc" id="L792">        uInhomY = (dInhomY + centerY * sum) / (1.0 + sum);</span>
+
+<span class="pc bpc" id="L794" title="1 of 4 branches missed.">        if (!Double.isFinite(uInhomX) || !Double.isFinite(uInhomY)) {</span>
+<span class="fc" id="L795">            throw new DistortionException(NON_FINITE_RESULT);</span>
+        }
+
+<span class="fc" id="L798">        undistortedPoint.setInhomogeneousCoordinates(uInhomX, uInhomY);</span>
+<span class="fc" id="L799">    }</span>
+
+    /**
+     * Checks whether a point is the right un-distorted point of a distorted one, that is, the point that distorts
+     * to it before the fold of the model.
+     * &lt;p&gt;
+     * It returns true only if distorting {@code undistortedPoint} gives {@code distortedPoint} within
+     * {@code tolerance}, and the segment from the center to {@code undistortedPoint}, normalised with the
+     * intrinsic parameters, does not cross the fold of the model (where the distorted radius stops growing).
+     * The check is sampled, so a fold narrower than the sampling resolution might be missed.
+     * &lt;p&gt;
+     * This method does not modify the results of either {@code undistort}, which return wrong points without an
+     * exception beyond the fold or when their iteration diverges. Use it to detect them.
+     *
+     * @param distortedPoint   distorted point.
+     * @param undistortedPoint un-distorted point to be checked (e.g. the result of {@code undistort}).
+     * @param tolerance        maximum distance, in the units of the points (i.e. pixels), between the distorted
+     *                         point and the distortion of the un-distorted one.
+     * @return true if the un-distorted point is valid, false otherwise (also if any value is not finite).
+     * @throws IllegalArgumentException if tolerance is not positive.
+     */
+    public boolean isUndistortedPointValid(final Point2D distortedPoint, final Point2D undistortedPoint,
+                                           final double tolerance) {
+<span class="fc bfc" id="L822" title="All 4 branches covered.">        if (Double.isNaN(tolerance) || tolerance &lt;= 0.0) {</span>
+<span class="fc" id="L823">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L826">        final var dx = distortedPoint.getInhomX();</span>
+<span class="fc" id="L827">        final var dy = distortedPoint.getInhomY();</span>
+<span class="fc" id="L828">        final var ux = undistortedPoint.getInhomX();</span>
+<span class="fc" id="L829">        final var uy = undistortedPoint.getInhomY();</span>
+<span class="fc bfc" id="L830" title="All 8 branches covered.">        if (!Double.isFinite(dx) || !Double.isFinite(dy) || !Double.isFinite(ux) || !Double.isFinite(uy)) {</span>
+<span class="fc" id="L831">            return false;</span>
+        }
+
+        // distortion of the un-distorted point must be the distorted one
+<span class="fc" id="L835">        final var redistorted = new InhomogeneousPoint2D();</span>
+        try {
+<span class="fc" id="L837">            distort(new InhomogeneousPoint2D(ux, uy), redistorted);</span>
+<span class="fc" id="L838">        } catch (final DistortionException e) {</span>
+<span class="fc" id="L839">            return false;</span>
+<span class="fc" id="L840">        }</span>
+<span class="fc" id="L841">        final var distance = Math.hypot(redistorted.getInhomX() - dx, redistorted.getInhomY() - dy);</span>
+<span class="pc bpc" id="L842" title="1 of 4 branches missed.">        if (Double.isNaN(distance) || distance &gt; tolerance) {</span>
+<span class="fc" id="L843">            return false;</span>
+        }
+
+        // once normalised, the model is purely radial around the center, so the fold is checked along the
+        // segment from the origin
+<span class="fc" id="L848">        final var nx = kInv.getElementAt(0, 0) * ux + kInv.getElementAt(0, 1) * uy + kInv.getElementAt(0, 2);</span>
+<span class="fc" id="L849">        final var ny = kInv.getElementAt(1, 0) * ux + kInv.getElementAt(1, 1) * uy + kInv.getElementAt(1, 2);</span>
+<span class="fc" id="L850">        return DistortionNewtonSolver.isConnected(this::evaluateNormalized, 0.0, 0.0, nx, ny);</span>
+    }
+
+    /**
+     * Indicates whether this instance can distort points.
+     * This implementation always returns true.
+     *
+     * @return true if points can be distorted, false otherwise.
+     */
+    @Override
+    public boolean canDistort() {
+<span class="fc" id="L861">        return true;</span>
+    }
+
+    /**
+     * Indicates whether this instance can un-distort points.
+     * This implementation always returns true.
+     *
+     * @return true if points can be undistorted, false otherwise.
+     */
+    @Override
+    public boolean canUndistort() {
+<span class="fc" id="L872">        return true;</span>
+    }
+
+
+    /**
+     * Returns kind of distortion.
+     *
+     * @return kind of distortion.
+     */
+    @Override
+    public DistortionKind getKind() {
+<span class="fc" id="L883">        return DistortionKind.BROWN_RADIAL_DISTORTION;</span>
+    }
+
+    /**
+     * Gets the radial distortion parameters {@code k1, k2, ...}.
+     *
+     * @return a new array with a copy of the radial distortion parameters, which is empty if there are none.
+     */
+    @Override
+    public double[] getParameters() {
+<span class="fc bfc" id="L893" title="All 2 branches covered.">        return kParams != null ? kParams.clone() : new double[0];</span>
+    }
+
+    /**
+     * Sets the radial distortion parameters {@code k1, k2, ...}. The array is copied.
+     *
+     * @param parameters radial distortion parameters of any length.
+     * @throws IllegalArgumentException if parameters is null.
+     */
+    @Override
+    public void setParameters(final double[] parameters) {
+<span class="fc bfc" id="L904" title="All 2 branches covered.">        if (parameters == null) {</span>
+<span class="fc" id="L905">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L907">        kParams = parameters.clone();</span>
+<span class="fc" id="L908">    }</span>
+
+    /**
+     * Gets the number of parameters of this distortion, without creating objects.
+     *
+     * @return number of radial coefficients, zero if none have been set.
+     */
+    @Override
+    public int getNumberOfParameters() {
+<span class="fc bfc" id="L917" title="All 2 branches covered.">        return kParams != null ? kParams.length : 0;</span>
+    }
+
+    /**
+     * Copies the radial coefficients into a range of an array, without creating objects.
+     *
+     * @param result array where {@link #getNumberOfParameters()} values are stored.
+     * @param offset position of the first coefficient in the array.
+     * @throws IllegalArgumentException if result is null or the range does not fit in it (result is not modified).
+     */
+    @Override
+    public void parameters(final double[] result, final int offset) {
+<span class="fc" id="L929">        final var length = getNumberOfParameters();</span>
+<span class="fc" id="L930">        checkRange(result, offset, length);</span>
+<span class="fc bfc" id="L931" title="All 2 branches covered.">        if (length &gt; 0) {</span>
+<span class="fc" id="L932">            System.arraycopy(kParams, 0, result, offset, length);</span>
+        }
+<span class="fc" id="L934">    }</span>
+
+    /**
+     * Indicates that distorting a point has a closed form expression.
+     *
+     * @return always true.
+     */
+    @Override
+    public boolean isDistortClosedForm() {
+<span class="fc" id="L943">        return true;</span>
+    }
+
+    /**
+     * Indicates that un-distorting a point is computed iteratively.
+     *
+     * @return always false.
+     */
+    @Override
+    public boolean isUndistortClosedForm() {
+<span class="fc" id="L953">        return false;</span>
+    }
+
+    /**
+     * Evaluates the distortion and its Jacobian in normalised coordinates, where it is
+     * {@code (xd, yd) = (x, y) * (1 + s(r2))} with {@code s(r2) = k1 r2 + k2 r2^2 + ...}.
+     *
+     * @param x      x coordinate of the normalised un-distorted point.
+     * @param y      y coordinate of the normalised un-distorted point.
+     * @param result array of at least 6 elements where {@code {xd, yd, dxd/dx, dxd/dy, dyd/dx, dyd/dy}} is
+     *               stored.
+     */
+    private void evaluateNormalized(final double x, final double y, final double[] result) {
+<span class="fc" id="L966">        final var r2 = x * x + y * y;</span>
+<span class="fc" id="L967">        var sum = 0.0;</span>
+<span class="fc" id="L968">        var derivative = 0.0;</span>
+<span class="fc bfc" id="L969" title="All 2 branches covered.">        if (kParams != null) {</span>
+<span class="fc" id="L970">            var power = 1.0;</span>
+<span class="fc bfc" id="L971" title="All 2 branches covered.">            for (var i = 0; i &lt; kParams.length; i++) {</span>
+<span class="fc" id="L972">                derivative += (i + 1) * kParams[i] * power;</span>
+<span class="fc" id="L973">                power *= r2;</span>
+<span class="fc" id="L974">                sum += kParams[i] * power;</span>
+            }
+        }
+<span class="fc" id="L977">        final var scale = 1.0 + sum;</span>
+<span class="fc" id="L978">        result[0] = x * scale;</span>
+<span class="fc" id="L979">        result[1] = y * scale;</span>
+<span class="fc" id="L980">        result[2] = scale + 2.0 * derivative * x * x;</span>
+<span class="fc" id="L981">        result[3] = 2.0 * derivative * x * y;</span>
+<span class="fc" id="L982">        result[4] = result[3];</span>
+<span class="fc" id="L983">        result[5] = scale + 2.0 * derivative * y * y;</span>
+<span class="fc" id="L984">    }</span>
+
+    /**
+     * Sets intrinsic parameters for members that declare no checked exception.
+     *
+     * @param center                radial distortion center.
+     * @param horizontalFocalLength horizontal focal length expressed in pixels.
+     * @param verticalFocalLength   vertical focal length expressed in pixels.
+     * @param skew                  skew expressed in pixels.
+     * @throws IllegalArgumentException if the values are not valid. The cause is the
+     *                                  {@link RadialDistortionException} raised by
+     *                                  {@link #setIntrinsic(Point2D, double, double, double)}.
+     */
+    private void setIntrinsicUnchecked(
+            final Point2D center, final double horizontalFocalLength, final double verticalFocalLength,
+            final double skew) {
+        try {
+<span class="fc" id="L1001">            setIntrinsic(center, horizontalFocalLength, verticalFocalLength, skew);</span>
+<span class="fc" id="L1002">        } catch (final RadialDistortionException e) {</span>
+<span class="fc" id="L1003">            throw new IllegalArgumentException(e);</span>
+<span class="fc" id="L1004">        }</span>
+<span class="fc" id="L1005">    }</span>
+
+    /**
+     * Indicates whether all the elements of a matrix are finite.
+     *
+     * @param matrix matrix to be checked.
+     * @return true if all elements are finite, false otherwise.
+     */
+    private static boolean isFinite(final Matrix matrix) {
+<span class="fc bfc" id="L1014" title="All 2 branches covered.">        for (final var value : matrix.getBuffer()) {</span>
+<span class="fc bfc" id="L1015" title="All 2 branches covered.">            if (!Double.isFinite(value)) {</span>
+<span class="fc" id="L1016">                return false;</span>
+            }
+        }
+<span class="fc" id="L1019">        return true;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

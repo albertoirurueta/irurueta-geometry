@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MeshSurfaceDistance.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">MeshSurfaceDistance.java</span></div><h1>MeshSurfaceDistance.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import com.irurueta.sorting.Sorter;
+
+import java.util.Arrays;
+
+/**
+ * Measures the distance from points to the surface made of the solid triangles of a mesh.
+ * &lt;p&gt;
+ * Triangles are kept in a bounding volume tree, so that each point is only compared with the triangles close to it.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be used from a single thread for performance reasons.
+ */
+final class MeshSurfaceDistance {
+
+    /**
+     * Maximum number of triangles in a leaf of the tree.
+     */
+    private static final int LEAF_SIZE = 4;
+
+    /**
+     * Number of values stored for the bounding box of each node: minimum and maximum corners.
+     */
+    private static final int VALUES_PER_BOX = 6;
+
+    /**
+     * Margin added to bounding boxes, relative to the largest absolute coordinate, so that rounding errors never
+     * discard the closest triangle.
+     */
+    private static final double BOX_MARGIN = 1e-12;
+
+    /**
+     * Maximum number of pending nodes during a query. The tree is balanced, so its depth is below this value.
+     */
+    private static final int STACK_SIZE = 64;
+
+    /**
+     * Coordinates of the corners of the triangles, 9 values per triangle, in the order of the leaves of the tree.
+     */
+    private final double[] corners;
+
+    /**
+     * Bounding boxes of the nodes.
+     */
+    private final double[] boxes;
+
+    /**
+     * First triangle of each leaf node.
+     */
+    private final int[] starts;
+
+    /**
+     * Number of triangles of each leaf node, or zero for internal nodes.
+     */
+    private final int[] counts;
+
+    /**
+     * Second child of each internal node. The first child is the node following its parent.
+     */
+    private final int[] rightChildren;
+
+    /**
+     * Number of nodes of the tree.
+     */
+    private int numberOfNodes;
+
+    /**
+     * Constructor. Builds the tree over the provided triangles.
+     *
+     * @param coordinates coordinates x, y, z of the vertices.
+     * @param indices     vertex indices, three per triangle.
+     */
+<span class="fc" id="L88">    MeshSurfaceDistance(final double[] coordinates, final int[] indices) {</span>
+<span class="fc" id="L89">        final var triangles = indices.length / 3;</span>
+<span class="fc" id="L90">        final var maximumNodes = Math.max(1, 2 * triangles);</span>
+<span class="fc" id="L91">        boxes = new double[maximumNodes * VALUES_PER_BOX];</span>
+<span class="fc" id="L92">        starts = new int[maximumNodes];</span>
+<span class="fc" id="L93">        counts = new int[maximumNodes];</span>
+<span class="fc" id="L94">        rightChildren = new int[maximumNodes];</span>
+<span class="fc" id="L95">        corners = new double[triangles * TriangleDistance.VALUES_PER_TRIANGLE];</span>
+
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (triangles == 0) {</span>
+<span class="fc" id="L98">            return;</span>
+        }
+
+<span class="fc" id="L101">        var scale = 0.0;</span>
+<span class="fc" id="L102">        final var unsorted = new double[corners.length];</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        for (var i = 0; i &lt; indices.length; i++) {</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            for (var axis = 0; axis &lt; 3; axis++) {</span>
+<span class="fc" id="L105">                final var value = coordinates[3 * indices[i] + axis];</span>
+<span class="fc" id="L106">                unsorted[3 * i + axis] = value;</span>
+<span class="fc" id="L107">                scale = Math.max(scale, Math.abs(value));</span>
+            }
+        }
+
+<span class="fc" id="L111">        final var order = new int[triangles];</span>
+<span class="fc" id="L112">        final var centroids = new double[triangles * 3];</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        for (var t = 0; t &lt; triangles; t++) {</span>
+<span class="fc" id="L114">            order[t] = t;</span>
+<span class="fc" id="L115">            final var offset = t * TriangleDistance.VALUES_PER_TRIANGLE;</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            for (var axis = 0; axis &lt; 3; axis++) {</span>
+                // three times the centroid, which sorts in the same way
+<span class="fc" id="L118">                centroids[3 * t + axis] = unsorted[offset + axis] + unsorted[offset + 3 + axis]</span>
+                        + unsorted[offset + 6 + axis];
+            }
+        }
+
+<span class="fc" id="L123">        build(unsorted, centroids, order, 0, triangles, BOX_MARGIN * scale, Sorter.&lt;Object&gt;create());</span>
+
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        for (var t = 0; t &lt; triangles; t++) {</span>
+<span class="fc" id="L126">            System.arraycopy(unsorted, order[t] * TriangleDistance.VALUES_PER_TRIANGLE, corners,</span>
+                    t * TriangleDistance.VALUES_PER_TRIANGLE, TriangleDistance.VALUES_PER_TRIANGLE);
+        }
+<span class="fc" id="L129">    }</span>
+
+    /**
+     * Computes the maximum and mean distance from a set of points to the surface.
+     *
+     * @param points coordinates x, y, z of the points.
+     * @return maximum and mean distances. Both are zero if there are no points, and positive infinity if there are
+     * points but no triangles.
+     */
+    Distances measure(final double[] points) {
+<span class="fc" id="L139">        final var n = points.length / 3;</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (n == 0) {</span>
+<span class="fc" id="L141">            return new Distances(0.0, 0.0);</span>
+        }
+
+<span class="fc" id="L144">        var maximum = 0.0;</span>
+<span class="fc" id="L145">        var sum = 0.0;</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L147">            final var distance = Math.sqrt(squaredDistance(points[3 * i], points[3 * i + 1], points[3 * i + 2]));</span>
+<span class="fc" id="L148">            maximum = Math.max(maximum, distance);</span>
+<span class="fc" id="L149">            sum += distance;</span>
+        }
+<span class="fc" id="L151">        return new Distances(maximum, sum / n);</span>
+    }
+
+    /**
+     * Computes the squared distance from a point to the surface.
+     *
+     * @param x x coordinate of the point.
+     * @param y y coordinate of the point.
+     * @param z z coordinate of the point.
+     * @return squared distance to the closest triangle, or positive infinity if there are no triangles.
+     */
+    double squaredDistance(final double x, final double y, final double z) {
+<span class="fc" id="L163">        var best = Double.POSITIVE_INFINITY;</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">        if (numberOfNodes == 0) {</span>
+<span class="fc" id="L165">            return best;</span>
+        }
+
+<span class="fc" id="L168">        final var stack = new int[STACK_SIZE];</span>
+<span class="fc" id="L169">        var size = 1;</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        while (size &gt; 0) {</span>
+<span class="fc" id="L171">            final var node = stack[--size];</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">            if (squaredDistanceToBox(node, x, y, z) &gt;= best) {</span>
+<span class="fc" id="L173">                continue;</span>
+            }
+
+<span class="fc bfc" id="L176" title="All 2 branches covered.">            if (counts[node] &gt; 0) {</span>
+<span class="fc" id="L177">                final var end = starts[node] + counts[node];</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">                for (var t = starts[node]; t &lt; end; t++) {</span>
+<span class="fc" id="L179">                    best = Math.min(best, TriangleDistance.squaredDistance(x, y, z, corners,</span>
+                            t * TriangleDistance.VALUES_PER_TRIANGLE));
+                }
+<span class="fc" id="L182">            } else {</span>
+                // the closest child is pushed last, so that it is visited first
+<span class="fc" id="L184">                final var left = node + 1;</span>
+<span class="fc" id="L185">                final var right = rightChildren[node];</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">                final var leftIsCloser = squaredDistanceToBox(left, x, y, z) &lt;= squaredDistanceToBox(right, x, y, z);</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">                stack[size++] = leftIsCloser ? right : left;</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">                stack[size++] = leftIsCloser ? left : right;</span>
+            }
+<span class="fc" id="L190">        }</span>
+<span class="fc" id="L191">        return best;</span>
+    }
+
+    /**
+     * Builds the node containing a range of triangles, and its descendants.
+     *
+     * @param unsorted  corners of the triangles in their original order.
+     * @param centroids centroids of the triangles.
+     * @param order     triangle indices, which are reordered within the range.
+     * @param from      start of the range (inclusive).
+     * @param to        end of the range (exclusive).
+     * @param margin    margin added to the bounding box.
+     * @param sorter    sorter used to find medians.
+     */
+    private void build(final double[] unsorted, final double[] centroids, final int[] order, final int from,
+                       final int to, final double margin, final Sorter&lt;Object&gt; sorter) {
+<span class="fc" id="L207">        final var node = numberOfNodes++;</span>
+<span class="fc" id="L208">        final var box = node * VALUES_PER_BOX;</span>
+<span class="fc" id="L209">        final var centroidMinimum = new double[3];</span>
+<span class="fc" id="L210">        final var centroidMaximum = new double[3];</span>
+<span class="fc" id="L211">        Arrays.fill(centroidMinimum, Double.POSITIVE_INFINITY);</span>
+<span class="fc" id="L212">        Arrays.fill(centroidMaximum, Double.NEGATIVE_INFINITY);</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        for (var axis = 0; axis &lt; 3; axis++) {</span>
+<span class="fc" id="L214">            boxes[box + axis] = Double.POSITIVE_INFINITY;</span>
+<span class="fc" id="L215">            boxes[box + 3 + axis] = Double.NEGATIVE_INFINITY;</span>
+        }
+
+<span class="fc bfc" id="L218" title="All 2 branches covered.">        for (var i = from; i &lt; to; i++) {</span>
+<span class="fc" id="L219">            final var t = order[i];</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">            for (var axis = 0; axis &lt; 3; axis++) {</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">                for (var corner = 0; corner &lt; 3; corner++) {</span>
+<span class="fc" id="L222">                    final var value = unsorted[t * TriangleDistance.VALUES_PER_TRIANGLE + 3 * corner + axis];</span>
+<span class="fc" id="L223">                    boxes[box + axis] = Math.min(boxes[box + axis], value - margin);</span>
+<span class="fc" id="L224">                    boxes[box + 3 + axis] = Math.max(boxes[box + 3 + axis], value + margin);</span>
+                }
+<span class="fc" id="L226">                centroidMinimum[axis] = Math.min(centroidMinimum[axis], centroids[3 * t + axis]);</span>
+<span class="fc" id="L227">                centroidMaximum[axis] = Math.max(centroidMaximum[axis], centroids[3 * t + axis]);</span>
+            }
+        }
+
+<span class="fc" id="L231">        final var count = to - from;</span>
+<span class="fc bfc" id="L232" title="All 2 branches covered.">        if (count &lt;= LEAF_SIZE) {</span>
+<span class="fc" id="L233">            starts[node] = from;</span>
+<span class="fc" id="L234">            counts[node] = count;</span>
+<span class="fc" id="L235">            return;</span>
+        }
+
+<span class="fc" id="L238">        var longest = 0;</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">        for (var axis = 1; axis &lt; 3; axis++) {</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">            if (centroidMaximum[axis] - centroidMinimum[axis]</span>
+                    &gt; centroidMaximum[longest] - centroidMinimum[longest]) {
+<span class="fc" id="L242">                longest = axis;</span>
+            }
+        }
+
+<span class="fc" id="L246">        final var middle = count / 2;</span>
+<span class="fc" id="L247">        splitAtMedian(centroids, longest, order, from, to, middle, sorter);</span>
+
+<span class="fc" id="L249">        build(unsorted, centroids, order, from, from + middle, margin, sorter);</span>
+<span class="fc" id="L250">        rightChildren[node] = numberOfNodes;</span>
+<span class="fc" id="L251">        build(unsorted, centroids, order, from + middle, to, margin, sorter);</span>
+<span class="fc" id="L252">    }</span>
+
+    /**
+     * Reorders a range of triangles so that those before the middle position have centroids not greater, along an
+     * axis, than those from the middle position on.
+     *
+     * @param centroids centroids of the triangles.
+     * @param axis      axis being split.
+     * @param order     triangle indices, which are reordered within the range.
+     * @param from      start of the range (inclusive).
+     * @param to        end of the range (exclusive).
+     * @param middle    number of triangles of the first half.
+     * @param sorter    sorter used to find the median.
+     */
+    private static void splitAtMedian(final double[] centroids, final int axis, final int[] order, final int from,
+                                      final int to, final int middle, final Sorter&lt;Object&gt; sorter) {
+<span class="fc" id="L268">        final var keys = new double[to - from];</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        for (var i = from; i &lt; to; i++) {</span>
+<span class="fc" id="L270">            keys[i - from] = centroids[3 * order[i] + axis];</span>
+        }
+<span class="fc" id="L272">        final var median = sorter.select(middle, keys);</span>
+
+        // three way partition around the median: lower values, equal values and greater values
+<span class="fc" id="L275">        var lower = from;</span>
+<span class="fc" id="L276">        var current = from;</span>
+<span class="fc" id="L277">        var greater = to;</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">        while (current &lt; greater) {</span>
+<span class="fc" id="L279">            final var t = order[current];</span>
+<span class="fc" id="L280">            final var value = centroids[3 * t + axis];</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">            if (value &lt; median) {</span>
+<span class="fc" id="L282">                order[current++] = order[lower];</span>
+<span class="fc" id="L283">                order[lower++] = t;</span>
+<span class="fc bfc" id="L284" title="All 2 branches covered.">            } else if (value &gt; median) {</span>
+<span class="fc" id="L285">                order[current] = order[--greater];</span>
+<span class="fc" id="L286">                order[greater] = t;</span>
+            } else {
+<span class="fc" id="L288">                current++;</span>
+            }
+<span class="fc" id="L290">        }</span>
+<span class="fc" id="L291">    }</span>
+
+    /**
+     * Computes the squared distance from a point to the bounding box of a node.
+     *
+     * @param node node index.
+     * @param x    x coordinate of the point.
+     * @param y    y coordinate of the point.
+     * @param z    z coordinate of the point.
+     * @return squared distance to the box, zero if the point is inside.
+     */
+    private double squaredDistanceToBox(final int node, final double x, final double y, final double z) {
+<span class="fc" id="L303">        final var box = node * VALUES_PER_BOX;</span>
+<span class="fc" id="L304">        final var dx = Math.max(0.0, Math.max(boxes[box] - x, x - boxes[box + 3]));</span>
+<span class="fc" id="L305">        final var dy = Math.max(0.0, Math.max(boxes[box + 1] - y, y - boxes[box + 4]));</span>
+<span class="fc" id="L306">        final var dz = Math.max(0.0, Math.max(boxes[box + 2] - z, z - boxes[box + 5]));</span>
+<span class="fc" id="L307">        return dx * dx + dy * dy + dz * dz;</span>
+    }
+
+    /**
+     * Distances from a set of points to a surface.
+     *
+     * @param maximum maximum distance.
+     * @param mean    mean distance.
+     */
+<span class="fc" id="L316">    record Distances(double maximum, double mean) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

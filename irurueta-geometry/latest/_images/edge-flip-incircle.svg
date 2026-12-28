@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="400" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Legal and illegal edges: the in-circle test</text>
+  <g>
+    <rect x="20" y="50" width="420" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <circle cx="200.556" cy="170" r="100.556" fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="6 4"/>
+    <polygon points="190,70 100,170 190,270 280,175" fill="#e0f2fe" fill-opacity="0.6" stroke="#2563eb" stroke-width="2.5"/>
+    <line x1="190" y1="70" x2="190" y2="270" stroke="#dc2626" stroke-width="3"/>
+    <circle cx="190" cy="70" r="4" fill="#111827"/>
+    <text x="198" y="62" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">i</tspan></text>
+    <circle cx="190" cy="270" r="4" fill="#111827"/>
+    <text x="198" y="288" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">j</tspan></text>
+    <circle cx="100" cy="170" r="4" fill="#111827"/>
+    <text x="70" y="174" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">k</tspan></text>
+    <circle cx="280" cy="175" r="4" fill="#111827"/>
+    <text x="288" y="179" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">l</tspan></text>
+    <text x="230" y="322" text-anchor="middle" font-size="12.5" fill="#dc2626">Edge p<tspan baseline-shift="sub" font-size="10">i</tspan> p<tspan baseline-shift="sub" font-size="10">j</tspan> is illegal:</text>
+    <text x="230" y="340" text-anchor="middle" font-size="12.5" fill="#dc2626">p<tspan baseline-shift="sub" font-size="10">l</tspan> is inside the circle through p<tspan baseline-shift="sub" font-size="10">i</tspan>, p<tspan baseline-shift="sub" font-size="10">j</tspan>, p<tspan baseline-shift="sub" font-size="10">k</tspan></text>
+    <text x="230" y="358" text-anchor="middle" font-size="12.5" fill="#334155">inCircle(p<tspan baseline-shift="sub" font-size="10">i</tspan>, p<tspan baseline-shift="sub" font-size="10">j</tspan>, p<tspan baseline-shift="sub" font-size="10">k</tspan>; p<tspan baseline-shift="sub" font-size="10">l</tspan>) &gt; 0, so the edge is flipped</text>
+  </g>
+  <g>
+    <rect x="460" y="50" width="420" height="330" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+    <circle cx="630.325" cy="160.793" r="90.7933" fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="6 4"/>
+    <polygon points="630,70 540,170 630,270 720,175" fill="#e0f2fe" fill-opacity="0.6" stroke="#2563eb" stroke-width="2.5"/>
+    <line x1="540" y1="170" x2="720" y2="175" stroke="#16a34a" stroke-width="3"/>
+    <circle cx="630" cy="70" r="4" fill="#111827"/>
+    <text x="638" y="62" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">i</tspan></text>
+    <circle cx="630" cy="270" r="4" fill="#111827"/>
+    <text x="638" y="288" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">j</tspan></text>
+    <circle cx="540" cy="170" r="4" fill="#111827"/>
+    <text x="510" y="174" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">k</tspan></text>
+    <circle cx="720" cy="175" r="4" fill="#111827"/>
+    <text x="728" y="179" font-size="13" fill="#111827">p<tspan baseline-shift="sub" font-size="10">l</tspan></text>
+    <text x="670" y="322" text-anchor="middle" font-size="12.5" fill="#16a34a">After the flip p<tspan baseline-shift="sub" font-size="10">k</tspan> p<tspan baseline-shift="sub" font-size="10">l</tspan> is legal:</text>
+    <text x="670" y="340" text-anchor="middle" font-size="12.5" fill="#16a34a">p<tspan baseline-shift="sub" font-size="10">j</tspan> is outside the circle through p<tspan baseline-shift="sub" font-size="10">i</tspan>, p<tspan baseline-shift="sub" font-size="10">k</tspan>, p<tspan baseline-shift="sub" font-size="10">l</tspan></text>
+    <text x="670" y="358" text-anchor="middle" font-size="12.5" fill="#334155">the minimum angle of the two triangles does not decrease</text>
+  </g>
+</svg>

@@ -1,0 +1,398 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DistortedPinholeCamera.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion</a> &gt; <span class="el_source">DistortedPinholeCamera.java</span></div><h1>DistortedPinholeCamera.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion;
+
+import com.irurueta.geometry.CameraException;
+import com.irurueta.geometry.Copyable;
+import com.irurueta.geometry.InhomogeneousPoint2D;
+import com.irurueta.geometry.NotAvailableException;
+import com.irurueta.geometry.NotSupportedException;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.Point3D;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Pinhole camera followed by a lens distortion.
+ * &lt;p&gt;
+ * Points are first projected linearly with the {@link PinholeCamera} to ideal pixels, and then the
+ * {@link Distortion} is applied to obtain distorted pixels. The distortion is applied in normalised coordinates:
+ * pixels are converted with the intrinsic parameters of the camera as {@code y = (v - cy) / fy} and
+ * {@code x = (u - cx - s * y) / fx}, the distortion is applied, and the result is converted back to pixels with
+ * {@code u = fx * x + s * y + cx} and {@code v = fy * y + cy}. The intrinsic parameters are read from the
+ * camera on each call, so changes made to the camera are taken into account. If they are not available (for
+ * instance, for a camera built from a raw matrix), the camera is decomposed.
+ * &lt;p&gt;
+ * The distortion must be a model in normalised coordinates, such as {@link BrownConradyDistortion} or
+ * {@link KannalaBrandtDistortion}, or a {@link RadialDistortion} with its default focal lengths, skew and center.
+ * A {@link RadialDistortion} configured with its own focal length would apply the intrinsics twice.
+ * &lt;p&gt;
+ * Points at 90 degrees or more from the optical axis and points behind the camera are not supported by the
+ * fisheye models of this package.
+ * &lt;p&gt;
+ * This class does not extend {@link com.irurueta.geometry.Camera} on purpose: after a distortion a line is not
+ * a line and a conic is not a conic, so most of the contract of that class (back-projection of lines and conics,
+ * projection of quadrics) cannot hold. Only the projection and back-projection of points are provided.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and used from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distorted-pinhole-camera.html&quot;&gt;Camera with lens distortion: DistortedPinholeCamera&lt;/a&gt;.
+ */
+public class DistortedPinholeCamera implements Serializable, Copyable&lt;DistortedPinholeCamera&gt; {
+
+    /**
+     * Serialization version.
+     */
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * Linear camera.
+     */
+    private PinholeCamera camera;
+
+    /**
+     * Lens distortion, in normalised coordinates.
+     */
+    private Distortion distortion;
+
+    /**
+     * Constructor.
+     *
+     * @param camera     linear camera.
+     * @param distortion lens distortion in normalised coordinates.
+     * @throws IllegalArgumentException if any argument is null.
+     */
+<span class="fc" id="L83">    public DistortedPinholeCamera(final PinholeCamera camera, final Distortion distortion) {</span>
+<span class="fc bfc" id="L84" title="All 4 branches covered.">        if (camera == null || distortion == null) {</span>
+<span class="fc" id="L85">            throw new IllegalArgumentException(&quot;camera and distortion must not be null&quot;);</span>
+        }
+<span class="fc" id="L87">        this.camera = camera;</span>
+<span class="fc" id="L88">        this.distortion = distortion;</span>
+<span class="fc" id="L89">    }</span>
+
+    /**
+     * Copy constructor. Creates a deep copy of provided instance: the camera and the distortion are copied too,
+     * so no state is shared with the source.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if provided instance is null.
+     */
+<span class="fc" id="L98">    public DistortedPinholeCamera(final DistortedPinholeCamera other) {</span>
+<span class="fc" id="L99">        copyFrom(other);</span>
+<span class="fc" id="L100">    }</span>
+
+    /**
+     * Creates a deep copy of this instance.
+     *
+     * @return a new instance with the same state.
+     */
+    @Override
+    public DistortedPinholeCamera copy() {
+<span class="fc" id="L109">        return new DistortedPinholeCamera(this);</span>
+    }
+
+    /**
+     * Replaces the whole state of this instance with a deep copy of the state of provided instance. The camera
+     * and distortion are replaced by new copies, not overwritten.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if provided instance is null.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (this instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final DistortedPinholeCamera other) {
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        if (other.getClass() != getClass()) {</span>
+<span class="fc" id="L124">            throw new IllegalArgumentException(&quot;Instances must be of the same class&quot;);</span>
+        }
+        // build all copies first, so that this instance is not modified if any of them fails
+<span class="fc" id="L127">        final var cameraCopy = other.camera.copy();</span>
+<span class="fc" id="L128">        final var distortionCopy = other.distortion.copy();</span>
+<span class="fc" id="L129">        camera = cameraCopy;</span>
+<span class="fc" id="L130">        distortion = distortionCopy;</span>
+<span class="fc" id="L131">    }</span>
+
+    /**
+     * Copies the state of this instance into provided instance. Equivalent to {@code result.copyFrom(this)}.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if provided instance is null.
+     * @throws IllegalArgumentException if provided instance is not of the same concrete class as this instance
+     *                                  (provided instance is left unmodified).
+     */
+    @Override
+    public void copyTo(final DistortedPinholeCamera result) {
+<span class="fc" id="L143">        result.copyFrom(this);</span>
+<span class="fc" id="L144">    }</span>
+
+    /**
+     * Gets the linear camera.
+     *
+     * @return linear camera.
+     */
+    public PinholeCamera getCamera() {
+<span class="fc" id="L152">        return camera;</span>
+    }
+
+    /**
+     * Sets the linear camera.
+     *
+     * @param camera linear camera.
+     * @throws IllegalArgumentException if camera is null.
+     */
+    public void setCamera(final PinholeCamera camera) {
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (camera == null) {</span>
+<span class="fc" id="L163">            throw new IllegalArgumentException(&quot;camera must not be null&quot;);</span>
+        }
+<span class="fc" id="L165">        this.camera = camera;</span>
+<span class="fc" id="L166">    }</span>
+
+    /**
+     * Gets the lens distortion.
+     *
+     * @return lens distortion.
+     */
+    public Distortion getDistortion() {
+<span class="fc" id="L174">        return distortion;</span>
+    }
+
+    /**
+     * Sets the lens distortion.
+     *
+     * @param distortion lens distortion in normalised coordinates.
+     * @throws IllegalArgumentException if distortion is null.
+     */
+    public void setDistortion(final Distortion distortion) {
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (distortion == null) {</span>
+<span class="fc" id="L185">            throw new IllegalArgumentException(&quot;distortion must not be null&quot;);</span>
+        }
+<span class="fc" id="L187">        this.distortion = distortion;</span>
+<span class="fc" id="L188">    }</span>
+
+    /**
+     * Projects a 3D point into a distorted pixel.
+     *
+     * @param point 3D point to be projected.
+     * @return distorted pixel.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotSupportedException if the distortion cannot distort points.
+     * @throws DistortionException   if distortion computation failed.
+     */
+    public Point2D project(final Point3D point) throws CameraException, NotSupportedException, DistortionException {
+<span class="fc" id="L200">        final var result = Point2D.create();</span>
+<span class="fc" id="L201">        project(point, result);</span>
+<span class="fc" id="L202">        return result;</span>
+    }
+
+    /**
+     * Projects a 3D point into a distorted pixel and stores it into provided instance.
+     *
+     * @param point  3D point to be projected.
+     * @param result instance where the distorted pixel is stored.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotSupportedException if the distortion cannot distort points.
+     * @throws DistortionException   if distortion computation failed.
+     */
+    public void project(final Point3D point, final Point2D result)
+            throws CameraException, NotSupportedException, DistortionException {
+<span class="fc" id="L216">        final var ideal = Point2D.create();</span>
+<span class="fc" id="L217">        camera.project(point, ideal);</span>
+<span class="fc" id="L218">        distort(ideal, result);</span>
+<span class="fc" id="L219">    }</span>
+
+    /**
+     * Projects 3D points into distorted pixels.
+     *
+     * @param points 3D points to be projected.
+     * @return distorted pixels.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotSupportedException if the distortion cannot distort points.
+     * @throws DistortionException   if distortion computation failed.
+     */
+    public List&lt;Point2D&gt; project(final List&lt;Point3D&gt; points)
+            throws CameraException, NotSupportedException, DistortionException {
+<span class="fc" id="L232">        final var size = points.size();</span>
+<span class="fc" id="L233">        final var result = new ArrayList&lt;Point2D&gt;(size);</span>
+<span class="fc bfc" id="L234" title="All 2 branches covered.">        for (var i = 0; i &lt; size; i++) {</span>
+<span class="fc" id="L235">            result.add(Point2D.create());</span>
+        }
+<span class="fc" id="L237">        project(points, result);</span>
+<span class="fc" id="L238">        return result;</span>
+    }
+
+    /**
+     * Projects 3D points into distorted pixels and stores them into provided list.
+     *
+     * @param points 3D points to be projected.
+     * @param result list where distorted pixels are stored.
+     * @throws IllegalArgumentException if both lists don't have the same size.
+     * @throws CameraException          if the camera cannot be decomposed.
+     * @throws NotSupportedException    if the distortion cannot distort points.
+     * @throws DistortionException      if distortion computation failed.
+     */
+    public void project(final List&lt;Point3D&gt; points, final List&lt;Point2D&gt; result)
+            throws CameraException, NotSupportedException, DistortionException {
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        if (points.size() != result.size()) {</span>
+<span class="fc" id="L254">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L256">        final var size = points.size();</span>
+<span class="fc bfc" id="L257" title="All 2 branches covered.">        for (var i = 0; i &lt; size; i++) {</span>
+<span class="fc" id="L258">            project(points.get(i), result.get(i));</span>
+        }
+<span class="fc" id="L260">    }</span>
+
+    /**
+     * Back-projects a distorted pixel into a 3D point of its ray of light.
+     * The solution is not unique: any point of the ray is valid.
+     *
+     * @param pixel distorted pixel.
+     * @return a 3D point of the ray.
+     * @throws CameraException       if the camera is degenerate or cannot be decomposed.
+     * @throws NotSupportedException if the distortion cannot un-distort points.
+     * @throws DistortionException   if un-distortion computation failed.
+     */
+    public Point3D backProject(final Point2D pixel)
+            throws CameraException, NotSupportedException, DistortionException {
+<span class="fc" id="L274">        final var result = Point3D.create();</span>
+<span class="fc" id="L275">        backProject(pixel, result);</span>
+<span class="fc" id="L276">        return result;</span>
+    }
+
+    /**
+     * Back-projects a distorted pixel into a 3D point of its ray of light and stores it into provided instance.
+     *
+     * @param pixel  distorted pixel.
+     * @param result instance where the 3D point is stored.
+     * @throws CameraException       if the camera is degenerate or cannot be decomposed.
+     * @throws NotSupportedException if the distortion cannot un-distort points.
+     * @throws DistortionException   if un-distortion computation failed.
+     */
+    public void backProject(final Point2D pixel, final Point3D result)
+            throws CameraException, NotSupportedException, DistortionException {
+<span class="fc" id="L290">        final var ideal = Point2D.create();</span>
+<span class="fc" id="L291">        undistort(pixel, ideal);</span>
+<span class="fc" id="L292">        camera.backProject(ideal, result);</span>
+<span class="fc" id="L293">    }</span>
+
+    /**
+     * Converts an ideal pixel into a distorted pixel.
+     *
+     * @param idealPixel ideal pixel.
+     * @return distorted pixel.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotSupportedException if the distortion cannot distort points.
+     * @throws DistortionException   if distortion computation failed.
+     */
+    public Point2D distort(final Point2D idealPixel)
+            throws CameraException, NotSupportedException, DistortionException {
+<span class="fc" id="L306">        final var result = Point2D.create();</span>
+<span class="fc" id="L307">        distort(idealPixel, result);</span>
+<span class="fc" id="L308">        return result;</span>
+    }
+
+    /**
+     * Converts an ideal pixel into a distorted pixel and stores it into provided instance.
+     *
+     * @param idealPixel     ideal pixel.
+     * @param distortedPixel instance where the distorted pixel is stored. It can be the same as idealPixel.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotSupportedException if the distortion cannot distort points.
+     * @throws DistortionException   if distortion computation failed.
+     */
+    public void distort(final Point2D idealPixel, final Point2D distortedPixel)
+            throws CameraException, NotSupportedException, DistortionException {
+<span class="fc" id="L322">        convert(idealPixel, distortedPixel, true);</span>
+<span class="fc" id="L323">    }</span>
+
+    /**
+     * Converts a distorted pixel into an ideal pixel.
+     *
+     * @param distortedPixel distorted pixel.
+     * @return ideal pixel.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotSupportedException if the distortion cannot un-distort points.
+     * @throws DistortionException   if un-distortion computation failed.
+     */
+    public Point2D undistort(final Point2D distortedPixel)
+            throws CameraException, NotSupportedException, DistortionException {
+<span class="fc" id="L336">        final var result = Point2D.create();</span>
+<span class="fc" id="L337">        undistort(distortedPixel, result);</span>
+<span class="fc" id="L338">        return result;</span>
+    }
+
+    /**
+     * Converts a distorted pixel into an ideal pixel and stores it into provided instance.
+     *
+     * @param distortedPixel distorted pixel.
+     * @param idealPixel     instance where the ideal pixel is stored. It can be the same as distortedPixel.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotSupportedException if the distortion cannot un-distort points.
+     * @throws DistortionException   if un-distortion computation failed.
+     */
+    public void undistort(final Point2D distortedPixel, final Point2D idealPixel)
+            throws CameraException, NotSupportedException, DistortionException {
+<span class="fc" id="L352">        convert(distortedPixel, idealPixel, false);</span>
+<span class="fc" id="L353">    }</span>
+
+    /**
+     * Converts a pixel to normalised coordinates, applies the distortion or its inverse, and converts back to
+     * pixels.
+     *
+     * @param input    input pixel.
+     * @param output   instance where the output pixel is stored.
+     * @param distort  true to distort, false to un-distort.
+     * @throws CameraException       if the camera cannot be decomposed.
+     * @throws NotSupportedException if the distortion does not support the operation.
+     * @throws DistortionException   if the computation failed.
+     */
+    private void convert(final Point2D input, final Point2D output, final boolean distort)
+            throws CameraException, NotSupportedException, DistortionException {
+        try {
+<span class="fc bfc" id="L369" title="All 2 branches covered.">            if (!camera.areIntrinsicParametersAvailable()) {</span>
+<span class="fc" id="L370">                camera.decompose(true, false);</span>
+            }
+<span class="fc" id="L372">            final var intrinsics = camera.getIntrinsicParameters();</span>
+<span class="fc" id="L373">            final var fx = intrinsics.getHorizontalFocalLength();</span>
+<span class="fc" id="L374">            final var fy = intrinsics.getVerticalFocalLength();</span>
+<span class="fc" id="L375">            final var cx = intrinsics.getHorizontalPrincipalPoint();</span>
+<span class="fc" id="L376">            final var cy = intrinsics.getVerticalPrincipalPoint();</span>
+<span class="fc" id="L377">            final var skew = intrinsics.getSkewness();</span>
+
+<span class="fc" id="L379">            final var y = (input.getInhomY() - cy) / fy;</span>
+<span class="fc" id="L380">            final var x = (input.getInhomX() - cx - skew * y) / fx;</span>
+
+<span class="fc" id="L382">            final var normalizedInput = new InhomogeneousPoint2D(x, y);</span>
+<span class="fc" id="L383">            final var normalizedOutput = new InhomogeneousPoint2D();</span>
+<span class="fc bfc" id="L384" title="All 2 branches covered.">            if (distort) {</span>
+<span class="fc" id="L385">                distortion.distort(normalizedInput, normalizedOutput);</span>
+            } else {
+<span class="fc" id="L387">                distortion.undistort(normalizedInput, normalizedOutput);</span>
+            }
+
+<span class="fc" id="L390">            final var xo = normalizedOutput.getInhomX();</span>
+<span class="fc" id="L391">            final var yo = normalizedOutput.getInhomY();</span>
+<span class="fc" id="L392">            output.setInhomogeneousCoordinates(fx * xo + skew * yo + cx, fy * yo + cy);</span>
+<span class="nc" id="L393">        } catch (final NotAvailableException e) {</span>
+<span class="nc" id="L394">            throw new CameraException(e);</span>
+<span class="fc" id="L395">        }</span>
+<span class="fc" id="L396">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="430" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Planar scenes: a camera and its mirror image give the same projections</text>
+  <text x="450" y="46" text-anchor="middle" font-size="12" fill="#64748b">side view of a plane seen edge-on; the reflection across the plane fixes every point of the plane</text>
+
+  <!-- plane -->
+  <line x1="60" y1="225" x2="840" y2="225" stroke="#475569" stroke-width="4"/>
+  <text x="840" y="246" text-anchor="end" font-size="12" fill="#475569">plane of the 3D points (Z = 0 here)</text>
+  <circle cx="330" cy="225" r="5" fill="#16a34a"/>
+  <circle cx="450" cy="225" r="5" fill="#16a34a"/>
+  <circle cx="570" cy="225" r="5" fill="#16a34a"/>
+  <text x="450" y="246" text-anchor="middle" font-size="12" fill="#166534">points X&#7522;</text>
+
+  <!-- true camera above -->
+  <polygon points="450,80 430,112 470,112" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  <text x="450" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#1d4ed8">true camera (points in front)</text>
+  <line x1="450" y1="112" x2="330" y2="225" stroke="#2563eb" stroke-width="1.2"/>
+  <line x1="450" y1="112" x2="450" y2="225" stroke="#2563eb" stroke-width="1.2"/>
+  <line x1="450" y1="112" x2="570" y2="225" stroke="#2563eb" stroke-width="1.2"/>
+
+  <!-- mirrored camera below -->
+  <polygon points="450,370 430,338 470,338" fill="#fee2e2" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 3"/>
+  <text x="450" y="394" text-anchor="middle" font-size="13" font-weight="600" fill="#b91c1c">mirrored camera (same reprojection error)</text>
+  <line x1="450" y1="338" x2="330" y2="225" stroke="#dc2626" stroke-width="1.2" stroke-dasharray="5 3"/>
+  <line x1="450" y1="338" x2="450" y2="225" stroke="#dc2626" stroke-width="1.2" stroke-dasharray="5 3"/>
+  <line x1="450" y1="338" x2="570" y2="225" stroke="#dc2626" stroke-width="1.2" stroke-dasharray="5 3"/>
+
+  <!-- reflection arrow -->
+  <line x1="650" y1="120" x2="650" y2="330" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <polygon points="650,112 644,126 656,126" fill="#94a3b8"/>
+  <polygon points="650,338 644,324 656,324" fill="#94a3b8"/>
+  <text x="662" y="190" font-size="12" fill="#475569">reflection</text>
+  <text x="662" y="206" font-size="12" fill="#475569">P&#8242; = &#8722;P&#183;R (R: reflection)</text>
+  <text x="662" y="304" font-size="11.5" fill="#64748b">(R is the 4&#215;4 homogeneous reflection)</text>
+
+  <text x="60" y="140" font-size="12" fill="#334155">selection rule (planar case):</text>
+  <text x="60" y="158" font-size="12" fill="#334155">1. keep the candidate with most points in front</text>
+  <text x="60" y="174" font-size="12" fill="#334155">2. replace a candidate by its mirror if that puts</text>
+  <text x="60" y="190" font-size="12" fill="#334155">    most points in front</text>
+  <text x="60" y="206" font-size="12" fill="#334155">3. ties: smallest reprojection error</text>
+</svg>

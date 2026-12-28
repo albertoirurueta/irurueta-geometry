@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CameraSideChecker.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.estimators</a> &gt; <span class="el_source">CameraSideChecker.java</span></div><h1>CameraSideChecker.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.estimators;
+
+import com.irurueta.geometry.CameraException;
+import com.irurueta.geometry.PinholeCamera;
+import com.irurueta.geometry.Point3D;
+
+import java.util.List;
+
+/**
+ * Tells which 3D points are behind a pinhole camera. Neither the camera nor the points are modified.
+ * &lt;p&gt;
+ * The camera is provided once with {@link #setCamera(PinholeCamera)}, which computes its sign, and then any
+ * number of points can be checked against it. Points at infinity (those whose homogeneous {@code w} coordinate
+ * is zero) have no side, hence they are never considered to be behind the camera.
+ * &lt;p&gt;
+ * {@link PinholeCamera#isPointInFrontOfCamera(Point3D)} is not used because it normalizes, and hence modifies,
+ * the point it receives (and the camera), and it computes a determinant on each call.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ */
+final class CameraSideChecker {
+
+    /**
+     * Third row of the camera matrix, with the sign of the camera fixed. All values are zero until a camera is set,
+     * so that no point is considered to be behind.
+     */
+<span class="fc" id="L43">    private final double[] row = new double[PinholeCamera.PINHOLE_CAMERA_MATRIX_COLS];</span>
+
+    /**
+     * Camera that points are currently checked against, or {@code null} if none has been set.
+     */
+    private PinholeCamera camera;
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L53">    CameraSideChecker() {</span>
+<span class="fc" id="L54">    }</span>
+
+    /**
+     * Sets the camera that points will be checked against. Its current state is copied, so this method must be
+     * called again if the camera is changed afterwards in a way that moves the points to a different side.
+     *
+     * @param camera camera to check points against; must not be {@code null}.
+     * @throws CameraException if the sign of the camera cannot be determined because of numerical instability.
+     */
+    void setCamera(final PinholeCamera camera) throws CameraException {
+<span class="fc" id="L64">        this.camera = null;</span>
+<span class="fc" id="L65">        final var sign = camera.getCameraSign();</span>
+<span class="fc" id="L66">        final var matrix = camera.getInternalMatrix();</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        for (var i = 0; i &lt; row.length; i++) {</span>
+<span class="fc" id="L68">            row[i] = sign * matrix.getElementAt(2, i);</span>
+        }
+<span class="fc" id="L70">        this.camera = camera;</span>
+<span class="fc" id="L71">    }</span>
+
+    /**
+     * Sets the camera that points will be checked against, only if it is not the same instance that was set last.
+     * Hence, changes made to that instance afterwards are not taken into account.
+     *
+     * @param camera camera to check points against; must not be {@code null}.
+     * @throws CameraException if the sign of the camera cannot be determined because of numerical instability.
+     */
+    // instances are intentionally compared by reference
+    @SuppressWarnings(&quot;PMD.CompareObjectsWithEquals&quot;)
+    void setCameraIfChanged(final PinholeCamera camera) throws CameraException {
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (camera != this.camera) {</span>
+<span class="fc" id="L84">            setCamera(camera);</span>
+        }
+<span class="fc" id="L86">    }</span>
+
+    /**
+     * Indicates whether a point is behind the camera.
+     *
+     * @param point point to be checked; must not be {@code null}.
+     * @return {@code true} if the point is behind the camera, {@code false} if it is in front of it, on its
+     * principal plane or at infinity.
+     */
+    boolean isBehind(final Point3D point) {
+<span class="fc" id="L96">        final var w = point.getHomW();</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        return w * (row[0] * point.getHomX() + row[1] * point.getHomY() + row[2] * point.getHomZ() + row[3] * w) &lt; 0.0;</span>
+    }
+
+    /**
+     * Indicates whether more than half of the points are behind the camera.
+     *
+     * @param points points to be checked; must not be {@code null}.
+     * @return {@code true} if more than half of the points are behind the camera, {@code false} otherwise (also
+     * when the list is empty).
+     */
+    boolean areMostBehind(final List&lt;Point3D&gt; points) {
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        return 2 * points.stream().filter(this::isBehind).count() &gt; points.size();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

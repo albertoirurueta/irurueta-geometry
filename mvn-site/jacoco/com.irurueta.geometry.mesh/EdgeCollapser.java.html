@@ -1,0 +1,835 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EdgeCollapser.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">EdgeCollapser.java</span></div><h1>EdgeCollapser.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.PriorityQueue;
+import java.util.Queue;
+import java.util.Set;
+
+/**
+ * One run of {@link QuadricEdgeCollapseMeshSimplifier} over a {@link CollapseMesh}.
+ * &lt;p&gt;
+ * Edges are kept in a queue ordered by the quadric cost of their best placement, then by squared length, lower vertex,
+ * higher vertex and placement rank, so that runs are deterministic. Entries of vertices that changed since they were
+ * queued are ignored. When a placement is rejected, the edge is queued again with its next placement. Edges with no
+ * placement left are remembered and queued again when their neighborhood changes. When the queue is empty and the
+ * target has not been reached, edges of flat areas are flipped to reduce the number of triangles of vertices that are
+ * stuck, and collapsing resumes.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be used from a single thread for performance reasons.
+ */
+final class EdgeCollapser {
+
+    /**
+     * Maximum number of placements tried for an edge: optimal position, both ends and middle point.
+     */
+    private static final int MAXIMUM_PLACEMENTS = 4;
+
+    /**
+     * Square of the maximum distance, in edge lengths, from the middle of an edge to its optimal position.
+     */
+    private static final double MAXIMUM_SQUARED_OPTIMAL_DISTANCE = 4.0;
+
+    /**
+     * Tolerance used to compare cosines of angles between normals.
+     */
+    private static final double ANGLE_TOLERANCE = 1e-12;
+
+    /**
+     * Number of triangles of a vertex that does not need flips to be collapsed.
+     */
+    private static final int UNSTUCK_VALENCE = 3;
+
+    /**
+     * Initial capacity of the buffers of triangles around an edge.
+     */
+    private static final int INITIAL_CAPACITY = 16;
+
+    /**
+     * Order of the queue.
+     */
+<span class="fc" id="L67">    private static final Comparator&lt;Candidate&gt; ORDER = Comparator.comparingDouble(Candidate::cost)</span>
+<span class="fc" id="L68">            .thenComparingDouble(Candidate::squaredLength)</span>
+<span class="fc" id="L69">            .thenComparingInt(Candidate::p)</span>
+<span class="fc" id="L70">            .thenComparingInt(Candidate::q)</span>
+<span class="fc" id="L71">            .thenComparingInt(Candidate::rank);</span>
+
+    /**
+     * Simplifier being run.
+     */
+    private final QuadricEdgeCollapseMeshSimplifier simplifier;
+
+    /**
+     * Mesh being simplified.
+     */
+    private final CollapseMesh mesh;
+
+    /**
+     * Target number of triangles.
+     */
+    private final int target;
+
+    /**
+     * Number of triangles before simplifying.
+     */
+    private final int initialTriangles;
+
+    /**
+     * Tracker of the original vertices, or {@code null} when there is no maximum error.
+     */
+    private final CollapseErrorTracker tracker;
+
+    /**
+     * Tracker of the original boundary vertices, or {@code null} when there is no maximum error.
+     */
+    private final BoundaryErrorTracker boundaryTracker;
+
+    /**
+     * Quadrics of the vertices.
+     */
+    private final ErrorQuadrics quadrics;
+
+    /**
+     * Length of the diagonal of the bounding box of the mesh.
+     */
+    private final double diagonal;
+
+    /**
+     * Smallest accepted cosine of the angle turned by a normal.
+     */
+    private final double minimumCosine;
+
+    /**
+     * Queue of edges to be collapsed.
+     */
+<span class="fc" id="L121">    private final Queue&lt;Candidate&gt; queue = new PriorityQueue&lt;&gt;(ORDER);</span>
+
+    /**
+     * Edges without any acceptable placement left. It is never iterated.
+     */
+<span class="fc" id="L126">    private final Set&lt;Long&gt; rejected = new HashSet&lt;&gt;();</span>
+
+    /**
+     * Positions of the placements of the last evaluated edge, sorted by cost.
+     */
+<span class="fc" id="L131">    private final double[] placements = new double[3 * MAXIMUM_PLACEMENTS];</span>
+
+    /**
+     * Costs of the placements of the last evaluated edge.
+     */
+<span class="fc" id="L136">    private final double[] costs = new double[MAXIMUM_PLACEMENTS];</span>
+
+    /**
+     * Interpolation parameters of the placements of the last evaluated edge.
+     */
+<span class="fc" id="L141">    private final double[] parameters = new double[MAXIMUM_PLACEMENTS];</span>
+
+    /**
+     * Number of placements of the last evaluated edge.
+     */
+    private int placementCount;
+
+    /**
+     * Position of one end of the last evaluated edge.
+     */
+<span class="fc" id="L151">    private final double[] start = new double[3];</span>
+
+    /**
+     * Position of the other end of the last evaluated edge.
+     */
+<span class="fc" id="L156">    private final double[] end = new double[3];</span>
+
+    /**
+     * Position of the placement being tried.
+     */
+<span class="fc" id="L161">    private final double[] position = new double[3];</span>
+
+    /**
+     * Scratch normal before a change.
+     */
+<span class="fc" id="L166">    private final double[] previousNormal = new double[3];</span>
+
+    /**
+     * Scratch normal after a change.
+     */
+<span class="fc" id="L171">    private final double[] newNormal = new double[3];</span>
+
+    /**
+     * Triangles affected by the change being tried.
+     */
+<span class="fc" id="L176">    private int[] triangles = new int[INITIAL_CAPACITY];</span>
+
+    /**
+     * Number of affected triangles.
+     */
+    private int triangleCount;
+
+    /**
+     * Triangles remaining after the change being tried.
+     */
+<span class="fc" id="L186">    private int[] survivors = new int[INITIAL_CAPACITY];</span>
+
+    /**
+     * Number of remaining triangles.
+     */
+    private int survivorCount;
+
+    /**
+     * Corners of the remaining triangles after the change being tried.
+     */
+<span class="fc" id="L196">    private double[] corners = new double[INITIAL_CAPACITY * TriangleDistance.VALUES_PER_TRIANGLE];</span>
+
+    /**
+     * Scratch corners of one triangle.
+     */
+<span class="fc" id="L201">    private final double[] triangleCorners = new double[TriangleDistance.VALUES_PER_TRIANGLE];</span>
+
+    /**
+     * Constructor. Computes the quadrics and queues all edges.
+     *
+     * @param simplifier   simplifier being run, providing the options and receiving the progress.
+     * @param mesh         mesh to be simplified.
+     * @param target       target number of triangles.
+     * @param maximumError maximum error, or {@code null} when there is none.
+     * @throws MeshSimplifierCancelledException if the run is cancelled.
+     */
+    EdgeCollapser(final QuadricEdgeCollapseMeshSimplifier simplifier, final CollapseMesh mesh, final int target,
+<span class="fc" id="L213">                  final Double maximumError) throws MeshSimplifierCancelledException {</span>
+<span class="fc" id="L214">        this.simplifier = simplifier;</span>
+<span class="fc" id="L215">        this.mesh = mesh;</span>
+<span class="fc" id="L216">        this.target = target;</span>
+<span class="fc" id="L217">        initialTriangles = mesh.liveTriangleCount();</span>
+<span class="fc" id="L218">        minimumCosine = Math.cos(simplifier.getMaximumNormalDeviation()) - ANGLE_TOLERANCE;</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        tracker = maximumError != null ? new CollapseErrorTracker(mesh, maximumError) : null;</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        boundaryTracker = maximumError != null ? new BoundaryErrorTracker(mesh, maximumError) : null;</span>
+
+<span class="fc" id="L222">        final var minimum = new double[3];</span>
+<span class="fc" id="L223">        final var maximum = new double[3];</span>
+<span class="fc" id="L224">        Arrays.fill(minimum, Double.POSITIVE_INFINITY);</span>
+<span class="fc" id="L225">        Arrays.fill(maximum, Double.NEGATIVE_INFINITY);</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">        for (var v = 0; v &lt; mesh.vertexCount(); v++) {</span>
+<span class="pc bpc" id="L227" title="1 of 2 branches missed.">            if (mesh.valence(v) &gt; 0) {</span>
+<span class="fc" id="L228">                mesh.position(v, position);</span>
+<span class="fc bfc" id="L229" title="All 2 branches covered.">                for (var axis = 0; axis &lt; 3; axis++) {</span>
+<span class="fc" id="L230">                    minimum[axis] = Math.min(minimum[axis], position[axis]);</span>
+<span class="fc" id="L231">                    maximum[axis] = Math.max(maximum[axis], position[axis]);</span>
+                }
+            }
+        }
+<span class="fc bfc" id="L235" title="All 2 branches covered.">        final var used = initialTriangles &gt; 0;</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">        diagonal = used ? Math.hypot(Math.hypot(maximum[0] - minimum[0], maximum[1] - minimum[1]),</span>
+<span class="fc" id="L237">                maximum[2] - minimum[2]) : 0.0;</span>
+<span class="fc" id="L238">        quadrics = new ErrorQuadrics(mesh.vertexCount(),</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">                used ? 0.5 * (minimum[0] + maximum[0]) : 0.0,</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">                used ? 0.5 * (minimum[1] + maximum[1]) : 0.0,</span>
+<span class="fc bfc" id="L241" title="All 2 branches covered.">                used ? 0.5 * (minimum[2] + maximum[2]) : 0.0);</span>
+<span class="fc" id="L242">        addQuadrics(simplifier.getBoundaryWeight());</span>
+<span class="fc" id="L243">        reportProgress();</span>
+
+<span class="fc bfc" id="L245" title="All 2 branches covered.">        for (var v = 0; v &lt; mesh.vertexCount(); v++) {</span>
+<span class="fc bfc" id="L246" title="All 2 branches covered.">            for (final var u : mesh.neighbors(v)) {</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">                if (u &gt; v) {</span>
+<span class="fc" id="L248">                    push(v, u, 0);</span>
+                }
+            }
+<span class="fc" id="L251">            reportProgress();</span>
+        }
+<span class="fc" id="L253">    }</span>
+
+    /**
+     * Collapses edges until the target is reached or no more triangles can be removed.
+     *
+     * @throws MeshSimplifierCancelledException if the run is cancelled.
+     */
+    void run() throws MeshSimplifierCancelledException {
+<span class="fc" id="L261">        collapseQueued();</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">        while (mesh.liveTriangleCount() &gt; target) {</span>
+<span class="fc" id="L263">            final var previous = mesh.liveTriangleCount();</span>
+<span class="fc bfc" id="L264" title="All 2 branches covered.">            if (!flipStuckVertices()) {</span>
+<span class="fc" id="L265">                return;</span>
+            }
+<span class="fc" id="L267">            collapseQueued();</span>
+<span class="pc bpc" id="L268" title="1 of 2 branches missed.">            if (mesh.liveTriangleCount() == previous) {</span>
+<span class="nc" id="L269">                return;</span>
+            }
+<span class="fc" id="L271">        }</span>
+<span class="fc" id="L272">    }</span>
+
+    /**
+     * Collapses queued edges until the target is reached or the queue is empty.
+     *
+     * @throws MeshSimplifierCancelledException if the run is cancelled.
+     */
+    private void collapseQueued() throws MeshSimplifierCancelledException {
+<span class="fc bfc" id="L280" title="All 4 branches covered.">        while (mesh.liveTriangleCount() &gt; target &amp;&amp; !queue.isEmpty()) {</span>
+<span class="fc" id="L281">            reportProgress();</span>
+<span class="fc" id="L282">            final var candidate = queue.poll();</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">            if (mesh.version(candidate.p()) == candidate.versionP()</span>
+<span class="fc bfc" id="L284" title="All 2 branches covered.">                    &amp;&amp; mesh.version(candidate.q()) == candidate.versionQ()) {</span>
+<span class="fc" id="L285">                tryCollapse(candidate);</span>
+            }
+<span class="fc" id="L287">        }</span>
+<span class="fc" id="L288">    }</span>
+
+    /**
+     * Collapses the edge of a candidate if its placement is accepted. Otherwise, queues its next placement or
+     * remembers the edge as rejected.
+     *
+     * @param candidate queued edge.
+     */
+    private void tryCollapse(final Candidate candidate) {
+<span class="fc" id="L297">        final var p = candidate.p();</span>
+<span class="fc" id="L298">        final var q = candidate.q();</span>
+<span class="fc bfc" id="L299" title="All 6 branches covered.">        if (!mesh.canCollapse(p, q) || (simplifier.isSeamsLocked() &amp;&amp; removesSeamSide(p, q))) {</span>
+<span class="fc" id="L300">            rejected.add(key(p, q));</span>
+<span class="fc" id="L301">            return;</span>
+        }
+<span class="fc" id="L303">        computePlacements(p, q);</span>
+<span class="fc" id="L304">        final var rank = candidate.rank();</span>
+<span class="pc bpc" id="L305" title="1 of 2 branches missed.">        if (rank &gt;= placementCount) {</span>
+<span class="nc" id="L306">            rejected.add(key(p, q));</span>
+<span class="nc" id="L307">            return;</span>
+        }
+<span class="fc" id="L309">        System.arraycopy(placements, 3 * rank, position, 0, 3);</span>
+<span class="fc" id="L310">        final var parameter = parameters[rank];</span>
+
+<span class="fc bfc" id="L312" title="All 4 branches covered.">        if (!keepsNormals(p, q) || !keepsMaximumError(p, q)) {</span>
+<span class="fc" id="L313">            push(p, q, rank + 1);</span>
+<span class="fc" id="L314">            return;</span>
+        }
+
+<span class="fc" id="L317">        mesh.collapse(p, q, position, parameter);</span>
+<span class="fc" id="L318">        quadrics.add(p, q);</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">        if (tracker != null) {</span>
+<span class="fc" id="L320">            tracker.commit();</span>
+<span class="fc" id="L321">            boundaryTracker.commit(p, q);</span>
+        }
+<span class="fc" id="L323">        requeueAfterCollapse(p);</span>
+<span class="fc" id="L324">    }</span>
+
+    /**
+     * Checks that moving both ends of an edge to {@link #position} keeps the original vertices within the maximum error
+     * of the surface, and the original boundary vertices within the maximum error of the boundary.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return {@code true} if there is no maximum error or it is not exceeded.
+     */
+    private boolean keepsMaximumError(final int p, final int q) {
+<span class="fc bfc" id="L335" title="All 4 branches covered.">        return tracker == null || (boundaryTracker.test(p, q, position)</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">                &amp;&amp; tracker.test(triangles, triangleCount, survivors, corners, survivorCount));</span>
+    }
+
+    /**
+     * Indicates whether collapsing an edge would leave a seam edge with the triangles of only one of its sides. This
+     * happens when the edge next to the seam edge, within a removed triangle, is on a boundary, so that no other
+     * triangle takes the place of the removed one.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return {@code true} if a side of a seam edge would be lost.
+     */
+    private boolean removesSeamSide(final int p, final int q) {
+<span class="fc bfc" id="L349" title="All 2 branches covered.">        for (var i = 0; i &lt; mesh.valence(p); i++) {</span>
+<span class="fc" id="L350">            final var t = mesh.vertexTriangle(p, i);</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">            if (!mesh.hasVertex(t, q)) {</span>
+<span class="fc" id="L352">                continue;</span>
+            }
+<span class="fc" id="L354">            final var opposite = mesh.vertex(t, 0) + mesh.vertex(t, 1) + mesh.vertex(t, 2) - p - q;</span>
+<span class="pc bpc" id="L355" title="1 of 4 branches missed.">            if (mesh.isSeamEdge(p, opposite) &amp;&amp; mesh.edgeTriangleCount(q, opposite) == 1</span>
+<span class="fc bfc" id="L356" title="All 4 branches covered.">                    || mesh.isSeamEdge(q, opposite) &amp;&amp; mesh.edgeTriangleCount(p, opposite) == 1) {</span>
+<span class="fc" id="L357">                return true;</span>
+            }
+        }
+<span class="fc" id="L360">        return false;</span>
+    }
+
+    /**
+     * Gathers the triangles affected by moving both ends of an edge to {@link #position}, and checks that the
+     * surviving ones neither become degenerate nor turn too much.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return {@code true} if all surviving triangles are acceptable.
+     */
+    private boolean keepsNormals(final int p, final int q) {
+<span class="fc" id="L372">        final var size = mesh.valence(p) + mesh.valence(q);</span>
+<span class="fc" id="L373">        ensureCapacity(size);</span>
+<span class="fc" id="L374">        triangleCount = 0;</span>
+<span class="fc" id="L375">        survivorCount = 0;</span>
+<span class="fc bfc" id="L376" title="All 2 branches covered.">        for (var i = 0; i &lt; mesh.valence(p); i++) {</span>
+<span class="fc" id="L377">            final var t = mesh.vertexTriangle(p, i);</span>
+<span class="fc" id="L378">            triangles[triangleCount++] = t;</span>
+<span class="fc bfc" id="L379" title="All 4 branches covered.">            if (!mesh.hasVertex(t, q) &amp;&amp; !addSurvivor(t, p)) {</span>
+<span class="fc" id="L380">                return false;</span>
+            }
+        }
+<span class="fc bfc" id="L383" title="All 2 branches covered.">        for (var i = 0; i &lt; mesh.valence(q); i++) {</span>
+<span class="fc" id="L384">            final var t = mesh.vertexTriangle(q, i);</span>
+<span class="fc bfc" id="L385" title="All 2 branches covered.">            if (!mesh.hasVertex(t, p)) {</span>
+<span class="fc" id="L386">                triangles[triangleCount++] = t;</span>
+<span class="fc bfc" id="L387" title="All 2 branches covered.">                if (!addSurvivor(t, q)) {</span>
+<span class="fc" id="L388">                    return false;</span>
+                }
+            }
+        }
+<span class="fc" id="L392">        return true;</span>
+    }
+
+    /**
+     * Adds a surviving triangle whose given vertex moves to {@link #position}. A triangle which is already degenerate
+     * must remain so, because it has no normal to tell which side it should face.
+     *
+     * @param t           triangle.
+     * @param movedVertex vertex of the triangle that moves.
+     * @return {@code false} if the triangle would become degenerate, stop being so or turn too much.
+     */
+    private boolean addSurvivor(final int t, final int movedVertex) {
+<span class="fc" id="L404">        final var previousArea = mesh.normal(t, -1, null, previousNormal);</span>
+<span class="fc" id="L405">        final var area = mesh.normal(t, movedVertex, position, newNormal);</span>
+<span class="pc bpc" id="L406" title="1 of 8 branches missed.">        if (previousArea &gt; 0.0 ? area &lt;= 0.0 || cosine() &lt; minimumCosine : area &gt; 0.0) {</span>
+<span class="fc" id="L407">            return false;</span>
+        }
+<span class="fc" id="L409">        store(t, movedVertex, position);</span>
+<span class="fc" id="L410">        return true;</span>
+    }
+
+    /**
+     * Stores a surviving triangle and its new corners.
+     *
+     * @param t           triangle.
+     * @param movedVertex vertex of the triangle that is replaced.
+     * @param newPosition new position of that corner.
+     */
+    private void store(final int t, final int movedVertex, final double[] newPosition) {
+<span class="fc" id="L421">        mesh.triangleCoordinates(t, movedVertex, newPosition, triangleCorners);</span>
+<span class="fc" id="L422">        System.arraycopy(triangleCorners, 0, corners, survivorCount * TriangleDistance.VALUES_PER_TRIANGLE,</span>
+                TriangleDistance.VALUES_PER_TRIANGLE);
+<span class="fc" id="L424">        survivors[survivorCount++] = t;</span>
+<span class="fc" id="L425">    }</span>
+
+    /**
+     * Makes room in the buffers of affected triangles.
+     *
+     * @param size number of triangles.
+     */
+    private void ensureCapacity(final int size) {
+<span class="fc bfc" id="L433" title="All 2 branches covered.">        if (size &gt; triangles.length) {</span>
+<span class="fc" id="L434">            triangles = new int[2 * size];</span>
+<span class="fc" id="L435">            survivors = new int[2 * size];</span>
+<span class="fc" id="L436">            corners = new double[2 * size * TriangleDistance.VALUES_PER_TRIANGLE];</span>
+        }
+<span class="fc" id="L438">    }</span>
+
+    /**
+     * Gets the cosine of the angle between the previous and the new normal.
+     *
+     * @return dot product of both normals.
+     */
+    private double cosine() {
+<span class="fc" id="L446">        return previousNormal[0] * newNormal[0] + previousNormal[1] * newNormal[1]</span>
+                + previousNormal[2] * newNormal[2];
+    }
+
+    /**
+     * Queues the edges of the vertex resulting from a collapse, and the rejected edges of its neighbors.
+     *
+     * @param p vertex resulting from the collapse.
+     */
+    private void requeueAfterCollapse(final int p) {
+<span class="fc" id="L456">        final var ring = mesh.neighbors(p);</span>
+<span class="fc bfc" id="L457" title="All 2 branches covered.">        for (final var u : ring) {</span>
+<span class="fc" id="L458">            rejected.remove(key(p, u));</span>
+<span class="fc" id="L459">            push(p, u, 0);</span>
+        }
+<span class="fc bfc" id="L461" title="All 2 branches covered.">        for (final var u : ring) {</span>
+<span class="fc" id="L462">            requeueRejected(u);</span>
+        }
+<span class="fc" id="L464">    }</span>
+
+    /**
+     * Queues again the rejected edges of a vertex.
+     *
+     * @param v vertex.
+     */
+    private void requeueRejected(final int v) {
+<span class="fc bfc" id="L472" title="All 2 branches covered.">        if (rejected.isEmpty()) {</span>
+<span class="fc" id="L473">            return;</span>
+        }
+<span class="fc bfc" id="L475" title="All 2 branches covered.">        for (final var u : mesh.neighbors(v)) {</span>
+<span class="fc bfc" id="L476" title="All 2 branches covered.">            if (rejected.remove(key(v, u))) {</span>
+<span class="fc" id="L477">                push(v, u, 0);</span>
+            }
+        }
+<span class="fc" id="L480">    }</span>
+
+    /**
+     * Queues an edge with one of its placements.
+     *
+     * @param first  one end of the edge.
+     * @param second other end of the edge.
+     * @param rank   placement, from the one with the lowest cost.
+     */
+    private void push(final int first, final int second, final int rank) {
+<span class="fc" id="L490">        final var p = Math.min(first, second);</span>
+<span class="fc" id="L491">        final var q = Math.max(first, second);</span>
+<span class="fc" id="L492">        computePlacements(p, q);</span>
+<span class="fc bfc" id="L493" title="All 2 branches covered.">        if (rank &gt;= placementCount) {</span>
+<span class="fc" id="L494">            rejected.add(key(p, q));</span>
+<span class="fc" id="L495">            return;</span>
+        }
+<span class="fc" id="L497">        final var x = end[0] - start[0];</span>
+<span class="fc" id="L498">        final var y = end[1] - start[1];</span>
+<span class="fc" id="L499">        final var z = end[2] - start[2];</span>
+<span class="fc" id="L500">        queue.add(new Candidate(costs[rank], x * x + y * y + z * z, p, q, mesh.version(p), mesh.version(q), rank));</span>
+<span class="fc" id="L501">    }</span>
+
+    /**
+     * Computes the placements of an edge, sorted by cost. There are none when the edge must not be collapsed.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     */
+    private void computePlacements(final int p, final int q) {
+<span class="fc" id="L510">        placementCount = 0;</span>
+<span class="fc" id="L511">        mesh.position(p, start);</span>
+<span class="fc" id="L512">        mesh.position(q, end);</span>
+<span class="fc" id="L513">        final var seamP = mesh.isSeam(p);</span>
+<span class="fc" id="L514">        final var seamQ = mesh.isSeam(q);</span>
+<span class="fc bfc" id="L515" title="All 6 branches covered.">        if (seamP &amp;&amp; seamQ &amp;&amp; !mesh.isSeamEdge(p, q)) {</span>
+<span class="fc" id="L516">            return;</span>
+        }
+<span class="fc bfc" id="L518" title="All 6 branches covered.">        final var fixedP = mesh.isFixed(p) || (seamP &amp;&amp; !seamQ);</span>
+<span class="fc bfc" id="L519" title="All 6 branches covered.">        final var fixedQ = mesh.isFixed(q) || (seamQ &amp;&amp; !seamP);</span>
+<span class="fc bfc" id="L520" title="All 4 branches covered.">        if (fixedP &amp;&amp; fixedQ) {</span>
+<span class="fc" id="L521">            return;</span>
+        }
+
+<span class="fc" id="L524">        final var noise = quadrics.noiseThreshold(p, q, diagonal);</span>
+<span class="fc bfc" id="L525" title="All 2 branches covered.">        if (fixedP) {</span>
+<span class="fc" id="L526">            addPlacement(p, q, noise, start[0], start[1], start[2], 0.0);</span>
+<span class="fc bfc" id="L527" title="All 2 branches covered.">        } else if (fixedQ) {</span>
+<span class="fc" id="L528">            addPlacement(p, q, noise, end[0], end[1], end[2], 1.0);</span>
+        } else {
+<span class="fc" id="L530">            addOptimalPlacement(p, q, noise);</span>
+<span class="fc" id="L531">            addPlacement(p, q, noise, start[0], start[1], start[2], 0.0);</span>
+<span class="fc" id="L532">            addPlacement(p, q, noise, end[0], end[1], end[2], 1.0);</span>
+<span class="fc" id="L533">            addPlacement(p, q, noise, 0.5 * (start[0] + end[0]), 0.5 * (start[1] + end[1]),</span>
+                    0.5 * (start[2] + end[2]), 0.5);
+        }
+<span class="fc" id="L536">    }</span>
+
+    /**
+     * Adds the optimal position of an edge, when it is defined and close enough to the edge.
+     *
+     * @param p     one end of the edge.
+     * @param q     other end of the edge.
+     * @param noise cost below which a cost is zero.
+     */
+    private void addOptimalPlacement(final int p, final int q, final double noise) {
+<span class="fc" id="L546">        final var optimal = new double[3];</span>
+<span class="fc bfc" id="L547" title="All 2 branches covered.">        if (!quadrics.optimalPosition(p, q, optimal)) {</span>
+<span class="fc" id="L548">            return;</span>
+        }
+<span class="fc" id="L550">        var squaredLength = 0.0;</span>
+<span class="fc" id="L551">        var squaredDistance = 0.0;</span>
+<span class="fc" id="L552">        var projection = 0.0;</span>
+<span class="fc bfc" id="L553" title="All 2 branches covered.">        for (var axis = 0; axis &lt; 3; axis++) {</span>
+<span class="fc" id="L554">            final var edge = end[axis] - start[axis];</span>
+<span class="fc" id="L555">            final var offset = optimal[axis] - 0.5 * (start[axis] + end[axis]);</span>
+<span class="fc" id="L556">            squaredLength += edge * edge;</span>
+<span class="fc" id="L557">            squaredDistance += offset * offset;</span>
+<span class="fc" id="L558">            projection += (optimal[axis] - start[axis]) * edge;</span>
+        }
+<span class="fc bfc" id="L560" title="All 2 branches covered.">        if (squaredDistance &lt;= MAXIMUM_SQUARED_OPTIMAL_DISTANCE * squaredLength) {</span>
+<span class="fc" id="L561">            addPlacement(p, q, noise, optimal[0], optimal[1], optimal[2],</span>
+<span class="fc" id="L562">                    Math.max(0.0, Math.min(1.0, projection / squaredLength)));</span>
+        }
+<span class="fc" id="L564">    }</span>
+
+    /**
+     * Inserts a placement after those with a lower or equal cost.
+     *
+     * @param p         one end of the edge.
+     * @param q         other end of the edge.
+     * @param noise     cost below which a cost is zero.
+     * @param x         x coordinate of the placement.
+     * @param y         y coordinate of the placement.
+     * @param z         z coordinate of the placement.
+     * @param parameter interpolation parameter of the placement along the edge.
+     */
+    private void addPlacement(final int p, final int q, final double noise, final double x, final double y,
+                              final double z, final double parameter) {
+<span class="fc" id="L579">        var cost = quadrics.cost(p, q, x, y, z);</span>
+<span class="fc bfc" id="L580" title="All 2 branches covered.">        if (cost &lt;= noise) {</span>
+<span class="fc" id="L581">            cost = 0.0;</span>
+        }
+<span class="fc" id="L583">        var i = placementCount;</span>
+<span class="fc bfc" id="L584" title="All 4 branches covered.">        while (i &gt; 0 &amp;&amp; costs[i - 1] &gt; cost) {</span>
+<span class="fc" id="L585">            costs[i] = costs[i - 1];</span>
+<span class="fc" id="L586">            parameters[i] = parameters[i - 1];</span>
+<span class="fc" id="L587">            System.arraycopy(placements, 3 * (i - 1), placements, 3 * i, 3);</span>
+<span class="fc" id="L588">            i--;</span>
+        }
+<span class="fc" id="L590">        costs[i] = cost;</span>
+<span class="fc" id="L591">        parameters[i] = parameter;</span>
+<span class="fc" id="L592">        placements[3 * i] = x;</span>
+<span class="fc" id="L593">        placements[3 * i + 1] = y;</span>
+<span class="fc" id="L594">        placements[3 * i + 2] = z;</span>
+<span class="fc" id="L595">        placementCount++;</span>
+<span class="fc" id="L596">    }</span>
+
+    /**
+     * Adds to the quadrics the planes of the triangles, weighted by their area, and the penalty planes of boundary and
+     * seam edges.
+     *
+     * @param boundaryWeight weight of the penalty planes.
+     */
+    private void addQuadrics(final double boundaryWeight) {
+<span class="fc" id="L605">        final var normal = new double[3];</span>
+<span class="fc" id="L606">        final var corner = new double[TriangleDistance.VALUES_PER_TRIANGLE];</span>
+<span class="fc bfc" id="L607" title="All 2 branches covered.">        for (var t = 0; t &lt; mesh.triangleCount(); t++) {</span>
+<span class="fc" id="L608">            final var area = 0.5 * mesh.normal(t, -1, null, normal);</span>
+<span class="fc bfc" id="L609" title="All 2 branches covered.">            if (area &lt;= 0.0) {</span>
+<span class="fc" id="L610">                continue;</span>
+            }
+<span class="fc" id="L612">            mesh.triangleCoordinates(t, -1, null, corner);</span>
+<span class="fc bfc" id="L613" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L614">                final var v = mesh.vertex(t, k);</span>
+<span class="fc" id="L615">                quadrics.addPlane(v, normal[0], normal[1], normal[2], corner[0], corner[1], corner[2], area);</span>
+            }
+<span class="fc bfc" id="L617" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L618">                final var p = mesh.vertex(t, k);</span>
+<span class="fc" id="L619">                final var q = mesh.vertex(t, (k + 1) % 3);</span>
+<span class="fc bfc" id="L620" title="All 4 branches covered.">                if (mesh.edgeTriangleCount(p, q) == 1 || mesh.isSeamEdge(p, q)) {</span>
+<span class="fc" id="L621">                    addPenalty(p, q, normal, boundaryWeight);</span>
+                }
+            }
+        }
+<span class="fc" id="L625">    }</span>
+
+    /**
+     * Adds to both ends of an edge the plane containing it which is perpendicular to one of its triangles, weighted by
+     * the squared length of the edge.
+     *
+     * @param p      one end of the edge.
+     * @param q      other end of the edge.
+     * @param normal unit normal of the triangle.
+     * @param weight weight of the penalty.
+     */
+    private void addPenalty(final int p, final int q, final double[] normal, final double weight) {
+<span class="fc" id="L637">        mesh.position(p, start);</span>
+<span class="fc" id="L638">        mesh.position(q, end);</span>
+<span class="fc" id="L639">        final var ex = end[0] - start[0];</span>
+<span class="fc" id="L640">        final var ey = end[1] - start[1];</span>
+<span class="fc" id="L641">        final var ez = end[2] - start[2];</span>
+<span class="fc" id="L642">        final var x = ey * normal[2] - ez * normal[1];</span>
+<span class="fc" id="L643">        final var y = ez * normal[0] - ex * normal[2];</span>
+<span class="fc" id="L644">        final var z = ex * normal[1] - ey * normal[0];</span>
+<span class="fc" id="L645">        final var length = Math.sqrt(x * x + y * y + z * z);</span>
+<span class="fc" id="L646">        final var penalty = weight * (ex * ex + ey * ey + ez * ez);</span>
+<span class="fc" id="L647">        quadrics.addPlane(p, x / length, y / length, z / length, start[0], start[1], start[2], penalty);</span>
+<span class="fc" id="L648">        quadrics.addPlane(q, x / length, y / length, z / length, start[0], start[1], start[2], penalty);</span>
+<span class="fc" id="L649">    }</span>
+
+    /**
+     * Flips edges of the vertices that are inside flat areas and have many triangles, and queues the affected edges.
+     *
+     * @return {@code true} if any edge has been flipped.
+     * @throws MeshSimplifierCancelledException if the run is cancelled.
+     */
+    private boolean flipStuckVertices() throws MeshSimplifierCancelledException {
+<span class="fc" id="L658">        final var changed = new boolean[mesh.vertexCount()];</span>
+<span class="fc" id="L659">        var result = false;</span>
+<span class="fc bfc" id="L660" title="All 2 branches covered.">        for (var u = 0; u &lt; mesh.vertexCount(); u++) {</span>
+<span class="fc" id="L661">            reportProgress();</span>
+<span class="fc bfc" id="L662" title="All 2 branches covered.">            if (isStuck(u)) {</span>
+<span class="fc" id="L663">                result |= flipEdges(u, changed);</span>
+            }
+        }
+
+<span class="fc bfc" id="L667" title="All 2 branches covered.">        for (var v = 0; v &lt; changed.length; v++) {</span>
+<span class="fc bfc" id="L668" title="All 2 branches covered.">            if (changed[v]) {</span>
+<span class="fc" id="L669">                requeueAfterFlips(v, changed);</span>
+            }
+        }
+<span class="fc" id="L672">        return result;</span>
+    }
+
+    /**
+     * Indicates whether a vertex can be helped by flipping its edges.
+     *
+     * @param u vertex.
+     * @return {@code true} if the vertex is free, inside a flat area and has more than three triangles.
+     */
+    private boolean isStuck(final int u) {
+<span class="pc bpc" id="L682" title="1 of 8 branches missed.">        if (mesh.valence(u) &lt;= UNSTUCK_VALENCE || mesh.isFixed(u) || mesh.isBoundary(u) || mesh.isSeam(u)) {</span>
+<span class="fc" id="L683">            return false;</span>
+        }
+<span class="fc" id="L685">        mesh.normal(mesh.vertexTriangle(u, 0), -1, null, previousNormal);</span>
+<span class="fc bfc" id="L686" title="All 2 branches covered.">        for (var i = 1; i &lt; mesh.valence(u); i++) {</span>
+<span class="fc" id="L687">            mesh.normal(mesh.vertexTriangle(u, i), -1, null, newNormal);</span>
+<span class="fc bfc" id="L688" title="All 2 branches covered.">            if (cosine() &lt; 1.0 - ANGLE_TOLERANCE) {</span>
+<span class="fc" id="L689">                return false;</span>
+            }
+        }
+<span class="fc" id="L692">        return true;</span>
+    }
+
+    /**
+     * Flips edges of a vertex while it has more than three triangles and any flip is acceptable.
+     *
+     * @param u       vertex.
+     * @param changed where the vertices of the flipped edges are marked.
+     * @return {@code true} if any edge has been flipped.
+     */
+    private boolean flipEdges(final int u, final boolean[] changed) {
+<span class="fc" id="L703">        var result = false;</span>
+<span class="fc" id="L704">        var flipped = true;</span>
+<span class="fc bfc" id="L705" title="All 4 branches covered.">        while (flipped &amp;&amp; mesh.valence(u) &gt; UNSTUCK_VALENCE) {</span>
+<span class="fc" id="L706">            flipped = false;</span>
+<span class="fc bfc" id="L707" title="All 2 branches covered.">            for (final var r : mesh.neighbors(u)) {</span>
+<span class="fc bfc" id="L708" title="All 4 branches covered.">                if (mesh.valence(u) &gt; UNSTUCK_VALENCE &amp;&amp; tryFlip(u, r, changed)) {</span>
+<span class="fc" id="L709">                    flipped = true;</span>
+<span class="fc" id="L710">                    result = true;</span>
+                }
+            }
+        }
+<span class="fc" id="L714">        return result;</span>
+    }
+
+    /**
+     * Flips an edge if it keeps a valid surface within the maximum error.
+     *
+     * @param u       one end of the edge.
+     * @param r       other end of the edge.
+     * @param changed where the vertices of a flipped edge are marked.
+     * @return {@code true} if the edge has been flipped.
+     */
+    private boolean tryFlip(final int u, final int r, final boolean[] changed) {
+<span class="pc bpc" id="L726" title="1 of 2 branches missed.">        if (!mesh.canFlip(u, r)) {</span>
+<span class="nc" id="L727">            return false;</span>
+        }
+<span class="fc" id="L729">        final var flip = new int[4];</span>
+<span class="fc" id="L730">        mesh.flipTriangles(u, r, flip);</span>
+<span class="fc" id="L731">        final var a = flip[2];</span>
+<span class="fc" id="L732">        final var b = flip[3];</span>
+<span class="fc" id="L733">        survivorCount = 0;</span>
+<span class="fc" id="L734">        mesh.position(b, position);</span>
+<span class="fc bfc" id="L735" title="All 2 branches covered.">        if (!addFlipped(flip[0], r)) {</span>
+<span class="fc" id="L736">            return false;</span>
+        }
+<span class="fc" id="L738">        mesh.position(a, position);</span>
+<span class="fc bfc" id="L739" title="All 2 branches covered.">        if (!addFlipped(flip[1], u)) {</span>
+<span class="fc" id="L740">            return false;</span>
+        }
+<span class="fc" id="L742">        triangles[0] = flip[0];</span>
+<span class="fc" id="L743">        triangles[1] = flip[1];</span>
+<span class="fc" id="L744">        triangleCount = 2;</span>
+<span class="pc bpc" id="L745" title="2 of 4 branches missed.">        if (tracker != null &amp;&amp; !tracker.test(triangles, triangleCount, survivors, corners, survivorCount)) {</span>
+<span class="nc" id="L746">            return false;</span>
+        }
+
+<span class="fc" id="L749">        mesh.flip(u, r);</span>
+<span class="pc bpc" id="L750" title="1 of 2 branches missed.">        if (tracker != null) {</span>
+<span class="fc" id="L751">            tracker.commit();</span>
+        }
+<span class="fc" id="L753">        changed[u] = true;</span>
+<span class="fc" id="L754">        changed[r] = true;</span>
+<span class="fc" id="L755">        changed[a] = true;</span>
+<span class="fc" id="L756">        changed[b] = true;</span>
+<span class="fc" id="L757">        return true;</span>
+    }
+
+    /**
+     * Adds one of the triangles resulting from a flip, whose replaced vertex goes to {@link #position}.
+     *
+     * @param t        triangle.
+     * @param replaced vertex of the triangle that is replaced.
+     * @return {@code false} if the new triangle would be degenerate or turned.
+     */
+    private boolean addFlipped(final int t, final int replaced) {
+<span class="fc" id="L768">        mesh.normal(t, -1, null, previousNormal);</span>
+<span class="fc" id="L769">        final var area = mesh.normal(t, replaced, position, newNormal);</span>
+<span class="pc bpc" id="L770" title="1 of 6 branches missed.">        if (area &lt;= 0.0 || cosine() &lt;= 0.0 || cosine() &lt; minimumCosine) {</span>
+<span class="fc" id="L771">            return false;</span>
+        }
+<span class="fc" id="L773">        store(t, replaced, position);</span>
+<span class="fc" id="L774">        return true;</span>
+    }
+
+    /**
+     * Queues the edges of a vertex changed by flips, and the rejected edges of its neighbors.
+     *
+     * @param v       changed vertex.
+     * @param changed changed vertices, whose common edges are queued only once.
+     */
+    private void requeueAfterFlips(final int v, final boolean[] changed) {
+<span class="fc" id="L784">        final var ring = mesh.neighbors(v);</span>
+<span class="fc bfc" id="L785" title="All 2 branches covered.">        for (final var u : ring) {</span>
+<span class="fc bfc" id="L786" title="All 4 branches covered.">            if (!changed[u] || v &lt; u) {</span>
+<span class="fc" id="L787">                rejected.remove(key(v, u));</span>
+<span class="fc" id="L788">                push(v, u, 0);</span>
+            }
+        }
+<span class="fc bfc" id="L791" title="All 2 branches covered.">        for (final var u : ring) {</span>
+<span class="fc bfc" id="L792" title="All 2 branches covered.">            if (!changed[u]) {</span>
+<span class="fc" id="L793">                requeueRejected(u);</span>
+            }
+        }
+<span class="fc" id="L796">    }</span>
+
+    /**
+     * Notifies the fraction of triangles removed towards the target, and stops the run if it has been cancelled.
+     *
+     * @throws MeshSimplifierCancelledException if the run has been cancelled.
+     */
+    private void reportProgress() throws MeshSimplifierCancelledException {
+<span class="fc" id="L804">        final var removable = initialTriangles - target;</span>
+<span class="fc bfc" id="L805" title="All 2 branches covered.">        simplifier.notifyProgress(removable &gt; 0</span>
+<span class="fc" id="L806">                ? (double) (initialTriangles - mesh.liveTriangleCount()) / removable : 0.0);</span>
+<span class="fc" id="L807">    }</span>
+
+    /**
+     * Gets the key of an edge.
+     *
+     * @param p one end of the edge.
+     * @param q other end of the edge.
+     * @return a value identifying the edge regardless of the order of its ends.
+     */
+    private static long key(final int p, final int q) {
+<span class="fc" id="L817">        return ((long) Math.min(p, q) &lt;&lt; Integer.SIZE) | Math.max(p, q);</span>
+    }
+
+    /**
+     * A queued edge.
+     *
+     * @param cost          cost of the placement.
+     * @param squaredLength squared length of the edge.
+     * @param p             lower vertex of the edge.
+     * @param q             higher vertex of the edge.
+     * @param versionP      version of {@code p} when queued.
+     * @param versionQ      version of {@code q} when queued.
+     * @param rank          rank of the placement.
+     */
+<span class="fc" id="L831">    private record Candidate(double cost, double squaredLength, int p, int q, int versionP, int versionQ,</span>
+                             int rank) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

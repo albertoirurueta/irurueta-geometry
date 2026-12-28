@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 360" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="700" height="360" fill="#ffffff"/>
+  <text x="350" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">Intersection of a plane with a quadric</text>
+
+  <!-- secant plane -->
+  <ellipse cx="170" cy="160" rx="100" ry="85" fill="#f8fafc" stroke="#2563eb" stroke-width="2.5"/>
+  <polygon points="40,185 245,185 305,125 100,125" fill="#16a34a" fill-opacity="0.12" stroke="#16a34a" stroke-width="2"/>
+  <ellipse cx="170" cy="155" rx="88" ry="30" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+  <text x="170" y="262" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">Secant plane</text>
+  <text x="170" y="282" text-anchor="middle" font-size="13" fill="#334155">section = conic C = M^T Q M</text>
+  <text x="170" y="302" text-anchor="middle" font-size="13" fill="#334155">det C != 0, pi^T Q* pi != 0</text>
+
+  <!-- tangent plane -->
+  <ellipse cx="530" cy="160" rx="100" ry="85" fill="#f8fafc" stroke="#2563eb" stroke-width="2.5"/>
+  <polygon points="420,92 640,92 690,58 470,58" fill="#16a34a" fill-opacity="0.12" stroke="#16a34a" stroke-width="2"/>
+  <circle cx="530" cy="75" r="5" fill="#dc2626"/>
+  <text x="530" y="262" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">Tangent plane</text>
+  <text x="530" y="282" text-anchor="middle" font-size="13" fill="#334155">section = degenerate conic (one point)</text>
+  <text x="530" y="302" text-anchor="middle" font-size="13" fill="#334155">det C = 0, pi^T Q* pi = 0</text>
+
+  <!-- legend -->
+  <line x1="190" y1="50" x2="216" y2="50" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="222" y="55" font-size="13" fill="#2563eb">quadric</text>
+  <line x1="300" y1="50" x2="326" y2="50" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="332" y="55" font-size="13" fill="#16a34a">plane</text>
+  <line x1="395" y1="50" x2="421" y2="50" stroke="#dc2626" stroke-width="2.5"/>
+  <text x="427" y="55" font-size="13" fill="#dc2626">section</text>
+
+  <text x="350" y="340" text-anchor="middle" font-size="12.5" fill="#334155">M: 4x3 basis of the plane (pi^T M = 0). Tangency is equivalent to a singular section.</text>
+</svg>

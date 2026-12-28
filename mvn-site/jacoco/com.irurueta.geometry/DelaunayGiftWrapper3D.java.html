@@ -1,0 +1,474 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DelaunayGiftWrapper3D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">DelaunayGiftWrapper3D.java</span></div><h1>DelaunayGiftWrapper3D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.RobustPredicates;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+
+/**
+ * Computes the Delaunay tetrahedralization of a set of distinct 3D points by gift wrapping, using exact predicates.
+ * &lt;p&gt;
+ * {@link DelaunayEngine3D} cannot be used for nearly coplanar points: it needs a finite super-tetrahedron, and
+ * the circumsphere of every nearly flat tetrahedron is so large that it contains the vertices of the
+ * super-tetrahedron, so all of the tetrahedra can be lost. This class needs no super-tetrahedron: it finds a single
+ * Delaunay tetrahedron (the seed) and grows from it, completing each boundary face with the point whose circumsphere
+ * with the face contains no other point (gift wrapping), until every boundary face is on the convex hull.
+ * &lt;p&gt;
+ * Orientations and in-sphere tests are exact ({@link RobustPredicates}), so thin tetrahedra do not fail. Cospherical
+ * points have several valid tetrahedralizations; a consistent rule is needed to choose one of them, otherwise
+ * neighbouring tetrahedra may overlap and the wrapping does not end. That rule is a symbolic perturbation that
+ * raises the lift of the point with the lowest index first, so that all the decisions refer to the same perturbed
+ * (and hence non-degenerate) point set.
+ * &lt;p&gt;
+ * The cost is the number of tetrahedra times the number of points, so it is only meant as a fallback for the cases
+ * the engine cannot solve. As every test runs on all the points, the signs that plain {@code double} arithmetic can
+ * certify are obtained without calling {@link RobustPredicates}, whose own filter is valid for any number of
+ * dimensions, but is much slower and certifies fewer signs because it works with the raw coordinates instead of their
+ * differences.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bowyer&quot;&gt;bib-bowyer&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-watson&quot;&gt;bib-watson&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-shewchuk&quot;&gt;bib-shewchuk&lt;/a&gt;.
+ * &lt;/p&gt;
+ */
+final class DelaunayGiftWrapper3D {
+
+    /**
+     * Number of coordinates of a point.
+     */
+    private static final int DIM = 3;
+
+    /**
+     * Number of vertices (and faces) of a tetrahedron.
+     */
+    private static final int N = 4;
+
+    /**
+     * Maximum number of tetrahedra per point before giving up.
+     */
+    private static final int MAX_STEPS_PER_POINT = 1000;
+
+    /**
+     * Unit roundoff of {@code double} arithmetic.
+     */
+    private static final double ROUNDOFF = 0x1p-53;
+
+    /**
+     * Error bound of the orientation determinant, relative to its permanent. Shewchuk (&lt;i&gt;Adaptive Precision
+     * Floating-Point Arithmetic and Fast Robust Geometric Predicates&lt;/i&gt;, 1997) proves slightly more than 7 times the
+     * roundoff, which is doubled here for safety.
+     */
+    private static final double ORIENT_BOUND = 14.0 * ROUNDOFF;
+
+    /**
+     * Error bound of the in-sphere determinant, relative to its permanent. Shewchuk proves slightly more than 16
+     * times the roundoff, which is doubled here for safety.
+     */
+    private static final double IN_SPHERE_BOUND = 32.0 * ROUNDOFF;
+
+    /**
+     * Smallest permanent accepted by the filters, as the error bounds are not valid if products underflow.
+     */
+    private static final double MIN_PERMANENT = 1e-200;
+
+    /**
+     * X coordinates of the points.
+     */
+    private final double[] x;
+
+    /**
+     * Y coordinates of the points.
+     */
+    private final double[] y;
+
+    /**
+     * Z coordinates of the points.
+     */
+    private final double[] z;
+
+    /**
+     * Buffer with the coordinates of four points, reused by the orientation test.
+     */
+<span class="fc" id="L114">    private final double[] orientBuffer = new double[N * DIM];</span>
+
+    /**
+     * Buffer with the coordinates of the four vertices of a tetrahedron, reused by the in-sphere test.
+     */
+<span class="fc" id="L119">    private final double[] sphereBuffer = new double[N * DIM];</span>
+
+    /**
+     * Buffer with the coordinates of the point tested by the in-sphere test.
+     */
+<span class="fc" id="L124">    private final double[] queryBuffer = new double[DIM];</span>
+
+    /**
+     * Constructor.
+     *
+     * @param x X coordinates of the distinct points.
+     * @param y Y coordinates of the distinct points.
+     * @param z Z coordinates of the distinct points.
+     */
+<span class="fc" id="L133">    DelaunayGiftWrapper3D(final double[] x, final double[] y, final double[] z) {</span>
+<span class="fc" id="L134">        this.x = x;</span>
+<span class="fc" id="L135">        this.y = y;</span>
+<span class="fc" id="L136">        this.z = z;</span>
+<span class="fc" id="L137">    }</span>
+
+    /**
+     * Computes the Delaunay tetrahedralization of the points.
+     *
+     * @return positively oriented tetrahedra (indices of the points).
+     * @throws TriangulatorException if the points do not enclose any volume (they are coplanar, colinear or there
+     *                               are less than four), or the wrapping does not end.
+     */
+    List&lt;int[]&gt; tetrahedralize() throws TriangulatorException {
+<span class="fc" id="L147">        final var tetrahedra = new ArrayList&lt;int[]&gt;();</span>
+<span class="fc" id="L148">        final var boundary = new HashMap&lt;DelaunayTetrahedralizer3D.FaceKey, int[]&gt;();</span>
+<span class="fc" id="L149">        final var pending = new ArrayDeque&lt;DelaunayTetrahedralizer3D.FaceKey&gt;();</span>
+
+<span class="fc" id="L151">        tetrahedra.add(seed());</span>
+<span class="fc" id="L152">        DelaunayTetrahedralizer3D.toggleFaces(tetrahedra.get(0), 0, boundary, pending);</span>
+
+<span class="fc" id="L154">        var steps = 0L;</span>
+<span class="fc" id="L155">        final var maxSteps = (long) MAX_STEPS_PER_POINT * x.length;</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        while (!pending.isEmpty()) {</span>
+<span class="fc" id="L157">            final var key = pending.poll();</span>
+<span class="fc" id="L158">            final var owner = boundary.get(key);</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">            if (owner == null) {</span>
+<span class="fc" id="L160">                continue;</span>
+            }
+<span class="fc" id="L162">            final var a = key.a();</span>
+<span class="fc" id="L163">            final var b = key.b();</span>
+<span class="fc" id="L164">            final var c = key.c();</span>
+<span class="fc" id="L165">            final var side = -orientSign(a, b, c, tetrahedra.get(owner[0])[owner[1]]);</span>
+<span class="fc" id="L166">            final var p = wrap(a, b, c, side);</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">            if (p &lt; 0) {</span>
+                // convex hull face
+<span class="fc" id="L169">                continue;</span>
+            }
+<span class="fc" id="L171">            steps++;</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">            if (steps &gt; maxSteps) {</span>
+<span class="nc" id="L173">                throw new TriangulatorException(&quot;tetrahedralization cannot be completed&quot;);</span>
+            }
+<span class="fc" id="L175">            tetrahedra.add(create(a, b, c, p, side));</span>
+<span class="fc" id="L176">            DelaunayTetrahedralizer3D.toggleFaces(tetrahedra.get(tetrahedra.size() - 1), tetrahedra.size() - 1,</span>
+                    boundary, pending);
+<span class="fc" id="L178">        }</span>
+<span class="fc" id="L179">        return tetrahedra;</span>
+    }
+
+    /**
+     * Creates a positively oriented tetrahedron.
+     *
+     * @param a    first vertex of the face.
+     * @param b    second vertex of the face.
+     * @param c    third vertex of the face.
+     * @param d    fourth vertex.
+     * @param side sign of the orientation of (a, b, c, d).
+     * @return vertices of the tetrahedron.
+     */
+    private static int[] create(final int a, final int b, final int c, final int d, final int side) {
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        return side &gt; 0 ? new int[]{a, b, c, d} : new int[]{b, a, c, d};</span>
+    }
+
+    /**
+     * Finds a first Delaunay tetrahedron. The nearest point to point 0 forms with it an edge of the Delaunay
+     * tetrahedralization (the sphere having that edge as diameter contains no other point). Third points are
+     * tried by ascending circumradius, and the first tetrahedron whose circumsphere is empty is accepted.
+     *
+     * @return positively oriented tetrahedron.
+     * @throws TriangulatorException if there is no such tetrahedron, that is, the points enclose no volume.
+     */
+    private int[] seed() throws TriangulatorException {
+<span class="fc" id="L205">        final var n = x.length;</span>
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        if (n &lt; DelaunayTetrahedralizer3D.MIN_POINTS) {</span>
+<span class="fc" id="L207">            throw new TriangulatorException(&quot;not enough points&quot;);</span>
+        }
+<span class="fc" id="L209">        final var a = 0;</span>
+<span class="fc" id="L210">        var b = 1;</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">        for (var i = 2; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">            if (squaredDistance(a, i) &lt; squaredDistance(a, b)) {</span>
+<span class="fc" id="L213">                b = i;</span>
+            }
+        }
+
+<span class="fc" id="L217">        final var radii = new double[n];</span>
+<span class="fc" id="L218">        final var candidates = new ArrayList&lt;Integer&gt;(n);</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        for (var i = 1; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L220" title="All 2 branches covered.">            if (i != b) {</span>
+<span class="fc" id="L221">                radii[i] = circumradius(a, b, i);</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">                if (Double.isFinite(radii[i])) {</span>
+<span class="fc" id="L223">                    candidates.add(i);</span>
+                }
+            }
+        }
+<span class="fc" id="L227">        candidates.sort(Comparator.comparingDouble(i -&gt; radii[i]));</span>
+
+<span class="fc bfc" id="L229" title="All 2 branches covered.">        for (final var c : candidates) {</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">            for (var side = 1; side &gt;= -1; side -= 2) {</span>
+<span class="fc" id="L231">                final var d = wrap(a, b, c, side);</span>
+<span class="fc bfc" id="L232" title="All 4 branches covered.">                if (d &gt;= 0 &amp;&amp; isEmptySphere(a, b, c, d, side)) {</span>
+<span class="fc" id="L233">                    return create(a, b, c, d, side);</span>
+                }
+            }
+<span class="fc" id="L236">        }</span>
+<span class="fc" id="L237">        throw new TriangulatorException(&quot;points do not enclose a volume&quot;);</span>
+    }
+
+    /**
+     * Checks whether the circumsphere of a tetrahedron contains no other point.
+     *
+     * @param a           first vertex.
+     * @param b           second vertex.
+     * @param c           third vertex.
+     * @param d           fourth vertex.
+     * @param orientation sign of the orientation of the tetrahedron.
+     * @return true if no point is inside the circumsphere.
+     */
+    private boolean isEmptySphere(final int a, final int b, final int c, final int d, final int orientation) {
+<span class="fc bfc" id="L251" title="All 2 branches covered.">        for (var p = 0; p &lt; x.length; p++) {</span>
+<span class="fc bfc" id="L252" title="All 10 branches covered.">            if (p != a &amp;&amp; p != b &amp;&amp; p != c &amp;&amp; p != d &amp;&amp; isInside(a, b, c, d, orientation, p) &gt; 0) {</span>
+<span class="fc" id="L253">                return false;</span>
+            }
+        }
+<span class="fc" id="L256">        return true;</span>
+    }
+
+    /**
+     * Finds the point on one side of a face whose circumsphere with the face contains none of the other points
+     * on that side.
+     *
+     * @param a    first vertex of the face.
+     * @param b    second vertex of the face.
+     * @param c    third vertex of the face.
+     * @param side sign of the orientation of (a, b, c, p) of the points to consider.
+     * @return index of the point, or -1 if there are no points on that side (the face is on the convex hull).
+     */
+    private int wrap(final int a, final int b, final int c, final int side) {
+<span class="fc" id="L270">        var best = -1;</span>
+<span class="fc bfc" id="L271" title="All 2 branches covered.">        for (var p = 0; p &lt; x.length; p++) {</span>
+<span class="fc bfc" id="L272" title="All 10 branches covered.">            if (p != a &amp;&amp; p != b &amp;&amp; p != c &amp;&amp; orientSign(a, b, c, p) == side</span>
+<span class="fc bfc" id="L273" title="All 2 branches covered.">                    &amp;&amp; (best &lt; 0 || isInside(a, b, c, best, side, p) &gt; 0)) {</span>
+<span class="fc" id="L274">                best = p;</span>
+            }
+        }
+<span class="fc" id="L277">        return best;</span>
+    }
+
+    /**
+     * Sign of the orientation of four points.
+     *
+     * @param a first point.
+     * @param b second point.
+     * @param c third point.
+     * @param d fourth point.
+     * @return positive if (a, b, c, d) is positively oriented, negative if negatively oriented, zero if coplanar.
+     */
+    private int orientSign(final int a, final int b, final int c, final int d) {
+<span class="fc" id="L290">        final var adx = x[a] - x[d];</span>
+<span class="fc" id="L291">        final var ady = y[a] - y[d];</span>
+<span class="fc" id="L292">        final var adz = z[a] - z[d];</span>
+<span class="fc" id="L293">        final var bdx = x[b] - x[d];</span>
+<span class="fc" id="L294">        final var bdy = y[b] - y[d];</span>
+<span class="fc" id="L295">        final var bdz = z[b] - z[d];</span>
+<span class="fc" id="L296">        final var cdx = x[c] - x[d];</span>
+<span class="fc" id="L297">        final var cdy = y[c] - y[d];</span>
+<span class="fc" id="L298">        final var cdz = z[c] - z[d];</span>
+<span class="fc" id="L299">        final var determinant = adx * (bdy * cdz - bdz * cdy) + ady * (bdz * cdx - bdx * cdz)</span>
+                + adz * (bdx * cdy - bdy * cdx);
+<span class="fc" id="L301">        final var permanent = Math.abs(adx) * (Math.abs(bdy * cdz) + Math.abs(bdz * cdy))</span>
+<span class="fc" id="L302">                + Math.abs(ady) * (Math.abs(bdz * cdx) + Math.abs(bdx * cdz))</span>
+<span class="fc" id="L303">                + Math.abs(adz) * (Math.abs(bdx * cdy) + Math.abs(bdy * cdx));</span>
+<span class="fc bfc" id="L304" title="All 2 branches covered.">        if (isCertain(determinant, permanent, ORIENT_BOUND)) {</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">            return determinant &gt; 0.0 ? 1 : -1;</span>
+        }
+
+<span class="fc" id="L308">        fill(orientBuffer, a, b, c, d);</span>
+<span class="fc" id="L309">        return RobustPredicates.orientSign(orientBuffer, DIM);</span>
+    }
+
+    /**
+     * Sign telling whether a point is inside the circumsphere of a tetrahedron. Cospherical points are decided
+     * with a symbolic perturbation that raises the lift of the point with the lowest index first: the five points
+     * are visited by ascending index; the point itself is &quot;outside&quot;; for a vertex of the tetrahedron, the
+     * orientation of the tetrahedron with that vertex replaced by the point decides (positive is &quot;inside&quot;,
+     * negative is &quot;outside&quot;) and zero continues with the next index. The rule is the same for every tetrahedron,
+     * so the result never depends on which tetrahedron asks.
+     *
+     * @param a           first vertex.
+     * @param b           second vertex.
+     * @param c           third vertex.
+     * @param d           fourth vertex.
+     * @param orientation sign of the orientation of (a, b, c, d).
+     * @param p           point to test.
+     * @return positive if inside, negative if outside. It is never zero.
+     */
+    private int isInside(final int a, final int b, final int c, final int d, final int orientation, final int p) {
+<span class="fc" id="L329">        final var fast = filteredInSphereSign(a, b, c, d, p);</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">        if (fast != 0) {</span>
+<span class="fc" id="L331">            return orientation * fast;</span>
+        }
+
+<span class="fc" id="L334">        fill(sphereBuffer, a, b, c, d);</span>
+<span class="fc" id="L335">        queryBuffer[0] = x[p];</span>
+<span class="fc" id="L336">        queryBuffer[1] = y[p];</span>
+<span class="fc" id="L337">        queryBuffer[2] = z[p];</span>
+<span class="fc" id="L338">        final var sign = orientation * RobustPredicates.inSphereSign(sphereBuffer, queryBuffer, DIM);</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">        if (sign != 0) {</span>
+<span class="fc" id="L340">            return sign;</span>
+        }
+
+<span class="fc" id="L343">        final var vertices = new int[]{a, b, c, d};</span>
+<span class="fc" id="L344">        final var order = new int[]{0, 1, 2, 3};</span>
+        // visit the vertices by ascending index (insertion sort of four elements)
+<span class="fc bfc" id="L346" title="All 2 branches covered.">        for (var i = 1; i &lt; N; i++) {</span>
+<span class="fc bfc" id="L347" title="All 4 branches covered.">            for (var j = i; j &gt; 0 &amp;&amp; vertices[order[j]] &lt; vertices[order[j - 1]]; j--) {</span>
+<span class="fc" id="L348">                final var tmp = order[j];</span>
+<span class="fc" id="L349">                order[j] = order[j - 1];</span>
+<span class="fc" id="L350">                order[j - 1] = tmp;</span>
+            }
+        }
+<span class="pc bpc" id="L353" title="1 of 2 branches missed.">        for (final var position : order) {</span>
+<span class="pc bpc" id="L354" title="1 of 2 branches missed.">            if (vertices[position] &gt; p) {</span>
+<span class="nc" id="L355">                return -1;</span>
+            }
+<span class="fc" id="L357">            final var original = vertices[position];</span>
+<span class="fc" id="L358">            vertices[position] = p;</span>
+<span class="fc" id="L359">            final var s = orientation * orientSign(vertices[0], vertices[1], vertices[2], vertices[3]);</span>
+<span class="fc" id="L360">            vertices[position] = original;</span>
+<span class="fc bfc" id="L361" title="All 2 branches covered.">            if (s != 0) {</span>
+<span class="fc" id="L362">                return s;</span>
+            }
+        }
+<span class="nc" id="L365">        return -1;</span>
+    }
+
+    /**
+     * Sign of the in-sphere determinant if {@code double} arithmetic is enough to certify it.
+     *
+     * @param a first vertex.
+     * @param b second vertex.
+     * @param c third vertex.
+     * @param d fourth vertex.
+     * @param e point to test.
+     * @return sign of {@link DelaunayEngine3D#inSphere}, or zero if it is not certain.
+     */
+    private int filteredInSphereSign(final int a, final int b, final int c, final int d, final int e) {
+<span class="fc" id="L379">        final var determinant = DelaunayEngine3D.inSphere(x[a], y[a], z[a], x[b], y[b], z[b], x[c], y[c], z[c],</span>
+                x[d], y[d], z[d], x[e], y[e], z[e]);
+
+        // permanent of the determinant: the same expansion with the absolute value of every term
+<span class="fc" id="L383">        final var ax = Math.abs(x[a] - x[e]);</span>
+<span class="fc" id="L384">        final var ay = Math.abs(y[a] - y[e]);</span>
+<span class="fc" id="L385">        final var az = Math.abs(z[a] - z[e]);</span>
+<span class="fc" id="L386">        final var bx = Math.abs(x[b] - x[e]);</span>
+<span class="fc" id="L387">        final var by = Math.abs(y[b] - y[e]);</span>
+<span class="fc" id="L388">        final var bz = Math.abs(z[b] - z[e]);</span>
+<span class="fc" id="L389">        final var cx = Math.abs(x[c] - x[e]);</span>
+<span class="fc" id="L390">        final var cy = Math.abs(y[c] - y[e]);</span>
+<span class="fc" id="L391">        final var cz = Math.abs(z[c] - z[e]);</span>
+<span class="fc" id="L392">        final var dx = Math.abs(x[d] - x[e]);</span>
+<span class="fc" id="L393">        final var dy = Math.abs(y[d] - y[e]);</span>
+<span class="fc" id="L394">        final var dz = Math.abs(z[d] - z[e]);</span>
+<span class="fc" id="L395">        final var ab = ax * by + bx * ay;</span>
+<span class="fc" id="L396">        final var bc = bx * cy + cx * by;</span>
+<span class="fc" id="L397">        final var cd = cx * dy + dx * cy;</span>
+<span class="fc" id="L398">        final var da = dx * ay + ax * dy;</span>
+<span class="fc" id="L399">        final var ac = ax * cy + cx * ay;</span>
+<span class="fc" id="L400">        final var bd = bx * dy + dx * by;</span>
+<span class="fc" id="L401">        final var permanent = (dx * dx + dy * dy + dz * dz) * (az * bc + bz * ac + cz * ab)</span>
+                + (cx * cx + cy * cy + cz * cz) * (dz * ab + az * bd + bz * da)
+                + (bx * bx + by * by + bz * bz) * (cz * da + dz * ac + az * cd)
+                + (ax * ax + ay * ay + az * az) * (bz * cd + cz * bd + dz * bc);
+<span class="fc bfc" id="L405" title="All 2 branches covered.">        if (isCertain(determinant, permanent, IN_SPHERE_BOUND)) {</span>
+<span class="fc bfc" id="L406" title="All 2 branches covered.">            return determinant &gt; 0.0 ? 1 : -1;</span>
+        }
+<span class="fc" id="L408">        return 0;</span>
+    }
+
+    /**
+     * Checks whether the sign of a determinant computed with {@code double} arithmetic is certain.
+     *
+     * @param determinant computed determinant.
+     * @param permanent   sum of the absolute values of the terms of the determinant.
+     * @param bound       error bound relative to the permanent.
+     * @return true if the sign is certain, false otherwise (also if there has been any overflow or underflow).
+     */
+    private static boolean isCertain(final double determinant, final double permanent, final double bound) {
+<span class="pc bpc" id="L420" title="1 of 4 branches missed.">        return permanent &gt; MIN_PERMANENT &amp;&amp; permanent &lt; Double.POSITIVE_INFINITY</span>
+<span class="fc bfc" id="L421" title="All 2 branches covered.">                &amp;&amp; Math.abs(determinant) &gt; bound * permanent;</span>
+    }
+
+    /**
+     * Copies the coordinates of points into a buffer.
+     *
+     * @param buffer buffer to be filled.
+     * @param points indices of the points.
+     */
+    private void fill(final double[] buffer, final int... points) {
+<span class="fc" id="L431">        var k = 0;</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">        for (final var point : points) {</span>
+<span class="fc" id="L433">            buffer[k++] = x[point];</span>
+<span class="fc" id="L434">            buffer[k++] = y[point];</span>
+<span class="fc" id="L435">            buffer[k++] = z[point];</span>
+        }
+<span class="fc" id="L437">    }</span>
+
+    /**
+     * Computes the squared distance between two points.
+     *
+     * @param i first point.
+     * @param j second point.
+     * @return squared distance.
+     */
+    private double squaredDistance(final int i, final int j) {
+<span class="fc" id="L447">        final var dx = x[i] - x[j];</span>
+<span class="fc" id="L448">        final var dy = y[i] - y[j];</span>
+<span class="fc" id="L449">        final var dz = z[i] - z[j];</span>
+<span class="fc" id="L450">        return dx * dx + dy * dy + dz * dz;</span>
+    }
+
+    /**
+     * Computes the squared circumradius of the triangle of three points.
+     *
+     * @param a first point.
+     * @param b second point.
+     * @param c third point.
+     * @return squared circumradius, infinite or NaN for colinear points.
+     */
+    private double circumradius(final int a, final int b, final int c) {
+<span class="fc" id="L462">        final var ux = x[b] - x[a];</span>
+<span class="fc" id="L463">        final var uy = y[b] - y[a];</span>
+<span class="fc" id="L464">        final var uz = z[b] - z[a];</span>
+<span class="fc" id="L465">        final var vx = x[c] - x[a];</span>
+<span class="fc" id="L466">        final var vy = y[c] - y[a];</span>
+<span class="fc" id="L467">        final var vz = z[c] - z[a];</span>
+<span class="fc" id="L468">        final var cx = uy * vz - uz * vy;</span>
+<span class="fc" id="L469">        final var cy = uz * vx - ux * vz;</span>
+<span class="fc" id="L470">        final var cz = ux * vy - uy * vx;</span>
+<span class="fc" id="L471">        return squaredDistance(a, b) * squaredDistance(b, c) * squaredDistance(a, c) / (cx * cx + cy * cy + cz * cz);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

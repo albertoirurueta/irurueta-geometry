@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 420" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect x="0" y="0" width="900" height="420" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" fill="#111827" font-weight="600">Geometry of a camera with lens distortion: one 3D point, its ideal pixel and its distorted pixel</text>
+  <rect x="20" y="50" width="540" height="350" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="290" y="74" text-anchor="middle" font-size="13" fill="#111827" font-weight="600">Side view: section through the optical axis and the point</text>
+  <line x1="99.6" y1="314.4" x2="549.6" y2="314.4" stroke="#334155" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="549.6" y="330.4" text-anchor="end" font-size="12.5" fill="#334155">optical axis</text>
+  <line x1="298.7" y1="401" x2="298.7" y2="124" stroke="#2563eb" stroke-width="3.5"/>
+  <text x="306.7" y="380.2" font-size="12.5" fill="#2563eb" font-weight="600">image plane</text>
+  <text x="306.7" y="396.2" font-size="12.5" fill="#2563eb">(normalised, z = 1)</text>
+  <line x1="125.6" y1="314.4" x2="402.5" y2="97.7" stroke="#dc2626" stroke-width="2"/>
+  <line x1="125.6" y1="314.4" x2="402.5" y2="127.5" stroke="#16a34a" stroke-width="2" stroke-dasharray="7 4"/>
+  <circle cx="125.6" cy="314.4" r="5" fill="#111827"/>
+  <text x="127.6" y="336.4" text-anchor="middle" font-size="14" fill="#111827" font-weight="600">C</text>
+  <text x="119.6" y="354.4" text-anchor="start" font-size="12.5" fill="#111827">camera center</text>
+  <circle cx="402.5" cy="97.7" r="5.5" fill="#111827"/>
+  <text x="412.5" y="101.7" font-size="13" fill="#111827" font-weight="600">3D point X</text>
+  <text x="412.5" y="117.7" font-size="12.5" fill="#111827">(1.12, -0.56, 1.6)</text>
+  <circle cx="298.7" cy="179" r="5" fill="#dc2626" stroke="#111827" stroke-width="1.5"/>
+  <text x="290.7" y="155" text-anchor="end" font-size="13" fill="#dc2626" font-weight="600">ideal (x, y)</text>
+  <text x="290.7" y="170" text-anchor="end" font-size="12.5" fill="#dc2626">r = 0.7826</text>
+  <circle cx="298.7" cy="197.6" r="5" fill="#16a34a" stroke="#111827" stroke-width="1.5"/>
+  <text x="308.7" y="223.6" font-size="13" fill="#16a34a" font-weight="600">distorted (x_d, y_d)</text>
+  <text x="308.7" y="239.6" font-size="12.5" fill="#16a34a">r_d = 0.6748</text>
+  <text x="309" y="192.3" font-size="12" fill="#334155"></text>
+  <text x="308.7" y="255.6" font-size="12.5" fill="#16a34a">(dashed: direction of the distorted pixel)</text>
+  <text x="385.2" y="95.2" text-anchor="end" font-size="12.5" fill="#dc2626">ray of X</text>
+  <rect x="580" y="50" width="300" height="350" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="730" y="72" text-anchor="middle" font-size="13" fill="#111827" font-weight="600">Image (640 x 480 pixels)</text>
+  <rect x="600" y="105" width="260" height="195" fill="#ffffff" stroke="#334155"/>
+  <line x1="730" y1="105" x2="730" y2="300" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <line x1="600" y1="202.5" x2="860" y2="202.5" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="730" cy="202.5" r="3.5" fill="#334155"/>
+  <text x="737" y="216.5" font-size="12.5" fill="#334155">(c_x, c_y)</text>
+  <line x1="730" y1="202.5" x2="843.8" y2="145.6" stroke="#dc2626" stroke-width="1.3" stroke-dasharray="3 3"/>
+  <circle cx="843.8" cy="145.6" r="5" fill="#dc2626" stroke="#111827" stroke-width="1.5"/>
+  <circle cx="828.1" cy="153.5" r="5" fill="#16a34a" stroke="#111827" stroke-width="1.5"/>
+  <text x="835.8" y="133.6" text-anchor="end" font-size="12.5" fill="#dc2626" font-weight="600">ideal (u, v)</text>
+  <text x="818.1" y="154.5" text-anchor="end" font-size="12.5" fill="#16a34a" font-weight="600">distorted (u_d, v_d)</text>
+  <text x="730" y="325" text-anchor="middle" font-size="13" fill="#dc2626">ideal (u, v) = (600.0, 100.0)</text>
+  <text x="730" y="345" text-anchor="middle" font-size="13" fill="#16a34a">distorted (u_d, v_d) = (561.43, 119.28)</text>
+  <text x="730" y="368" text-anchor="middle" font-size="12.5" fill="#111827">barrel: k1 = -0.28, k2 = 0.09, p1 = p2 = k3 = 0</text>
+  <text x="730" y="386" text-anchor="middle" font-size="12.5" fill="#111827">f = 400, principal point (320, 240)</text>
+</svg>

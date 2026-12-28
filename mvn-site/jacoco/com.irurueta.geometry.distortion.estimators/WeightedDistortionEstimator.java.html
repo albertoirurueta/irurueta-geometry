@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WeightedDistortionEstimator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.distortion.estimators</a> &gt; <span class="el_source">WeightedDistortionEstimator.java</span></div><h1>WeightedDistortionEstimator.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.distortion.estimators;
+
+import com.irurueta.geometry.Point2D;
+import com.irurueta.geometry.distortion.DistortionKind;
+import com.irurueta.geometry.distortion.NormalizedDistortion;
+import com.irurueta.geometry.estimators.LockedException;
+import com.irurueta.geometry.estimators.NotReadyException;
+import com.irurueta.numerical.robust.WeightSelection;
+import com.irurueta.sorting.SortingException;
+
+import java.util.List;
+
+/**
+ * Estimates a lens distortion using weighted points, so that points assumed to have a better quality are more
+ * relevant.
+ * &lt;p&gt;
+ * Weights multiply the residuals (the difference between the measured and the predicted distorted point), so each
+ * squared distance is multiplied by the squared weight. If the noise of a measured point has standard deviation
+ * {@code sigma}, the optimal weight is {@code 1 / sigma}. Only relative weights matter: scaling all of them does
+ * not change the result. Only the {@code maxPoints} points selected by the weights are used (see
+ * {@link #getMaxPoints()} and {@link #isSortWeightsEnabled()}).
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/distortion-estimators.html&quot;&gt;Distortion estimators: overview&lt;/a&gt;.
+ */
+public class WeightedDistortionEstimator extends DistortionEstimator {
+
+    /**
+     * Default number of points to be weighted and taken into account.
+     */
+    public static final int DEFAULT_MAX_POINTS = 50;
+
+    /**
+     * Indicates if weights are sorted by default so that largest weighted points are used first.
+     */
+    public static final boolean DEFAULT_SORT_WEIGHTS = true;
+
+    /**
+     * Maximum number of points to be weighted and taken into account.
+     */
+<span class="fc" id="L59">    private int maxPoints = DEFAULT_MAX_POINTS;</span>
+
+    /**
+     * Indicates if weights are sorted so that largest weighted points are used first.
+     */
+<span class="fc" id="L64">    private boolean sortWeights = DEFAULT_SORT_WEIGHTS;</span>
+
+    /**
+     * Weights of each pair of points.
+     */
+    private double[] weights;
+
+    /**
+     * Constructor.
+     *
+     * @param kind kind of distortion to be estimated.
+     * @throws IllegalArgumentException if kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, which
+     *                                  must be estimated with {@link RadialDistortionEstimator}.
+     */
+    public WeightedDistortionEstimator(final DistortionKind kind) {
+<span class="fc" id="L79">        super(kind);</span>
+<span class="fc" id="L80">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind     kind of distortion to be estimated.
+     * @param listener listener to be notified of events.
+     * @throws IllegalArgumentException if kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}, which
+     *                                  must be estimated with {@link RadialDistortionEstimator}.
+     */
+    public WeightedDistortionEstimator(final DistortionKind kind, final DistortionEstimatorListener listener) {
+<span class="fc" id="L91">        super(kind, listener);</span>
+<span class="fc" id="L92">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param distortedPoints   distorted points.
+     * @param undistortedPoints undistorted points.
+     * @param weights           weight of each pair of points. The larger, the more relevant.
+     * @throws IllegalArgumentException if kind is not valid, or points or weights are null, have different sizes
+     *                                  or fewer points than the minimum of the kind.
+     */
+    public WeightedDistortionEstimator(final DistortionKind kind, final List&lt;Point2D&gt; distortedPoints,
+                                       final List&lt;Point2D&gt; undistortedPoints, final double[] weights) {
+<span class="fc" id="L106">        super(kind);</span>
+<span class="fc" id="L107">        internalSetPointsAndWeights(distortedPoints, undistortedPoints, weights);</span>
+<span class="fc" id="L108">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param kind              kind of distortion to be estimated.
+     * @param distortedPoints   distorted points.
+     * @param undistortedPoints undistorted points.
+     * @param weights           weight of each pair of points. The larger, the more relevant.
+     * @param listener          listener to be notified of events.
+     * @throws IllegalArgumentException if kind is not valid, or points or weights are null, have different sizes
+     *                                  or fewer points than the minimum of the kind.
+     */
+    public WeightedDistortionEstimator(final DistortionKind kind, final List&lt;Point2D&gt; distortedPoints,
+                                       final List&lt;Point2D&gt; undistortedPoints, final double[] weights,
+                                       final DistortionEstimatorListener listener) {
+<span class="fc" id="L124">        super(kind, listener);</span>
+<span class="fc" id="L125">        internalSetPointsAndWeights(distortedPoints, undistortedPoints, weights);</span>
+<span class="fc" id="L126">    }</span>
+
+    /**
+     * Sets the points and their weights.
+     *
+     * @param distortedPoints   distorted points.
+     * @param undistortedPoints undistorted points.
+     * @param weights           weight of each pair of points. The larger, the more relevant.
+     * @throws LockedException          if this estimator is locked.
+     * @throws IllegalArgumentException if points or weights are null, have different sizes or fewer points than the
+     *                                  minimum of the kind.
+     */
+    public void setPointsAndWeights(final List&lt;Point2D&gt; distortedPoints, final List&lt;Point2D&gt; undistortedPoints,
+                                    final double[] weights) throws LockedException {
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L141">            throw new LockedException();</span>
+        }
+<span class="fc" id="L143">        internalSetPointsAndWeights(distortedPoints, undistortedPoints, weights);</span>
+<span class="fc" id="L144">    }</span>
+
+    /**
+     * Indicates whether points and weights are valid.
+     *
+     * @param distortedPoints   distorted points.
+     * @param undistortedPoints undistorted points.
+     * @param weights           weights.
+     * @return true if valid, false otherwise.
+     */
+    public boolean areValidPointsAndWeights(final List&lt;Point2D&gt; distortedPoints,
+                                            final List&lt;Point2D&gt; undistortedPoints, final double[] weights) {
+<span class="fc bfc" id="L156" title="All 4 branches covered.">        return weights != null &amp;&amp; areValidPoints(distortedPoints, undistortedPoints)</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">                &amp;&amp; weights.length == distortedPoints.size();</span>
+    }
+
+    /**
+     * Gets the weights.
+     *
+     * @return weights.
+     */
+    public double[] getWeights() {
+<span class="fc" id="L166">        return weights;</span>
+    }
+
+    /**
+     * Indicates whether weights are available.
+     *
+     * @return true if available, false otherwise.
+     */
+    public boolean areWeightsAvailable() {
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        return weights != null;</span>
+    }
+
+    /**
+     * Gets the maximum number of points to be weighted and taken into account.
+     *
+     * @return maximum number of points.
+     */
+    public int getMaxPoints() {
+<span class="fc" id="L184">        return maxPoints;</span>
+    }
+
+    /**
+     * Sets the maximum number of points to be weighted and taken into account.
+     *
+     * @param maxPoints maximum number of points.
+     * @throws LockedException          if this estimator is locked.
+     * @throws IllegalArgumentException if the value is smaller than the minimum number of points of the kind.
+     */
+    public void setMaxPoints(final int maxPoints) throws LockedException {
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L196">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L198" title="All 2 branches covered.">        if (maxPoints &lt; getMinNumberOfPoints()) {</span>
+<span class="fc" id="L199">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L201">        this.maxPoints = maxPoints;</span>
+<span class="fc" id="L202">    }</span>
+
+    /**
+     * Indicates whether weights are sorted so that largest weighted points are used first.
+     *
+     * @return true if sorted, false otherwise.
+     */
+    public boolean isSortWeightsEnabled() {
+<span class="fc" id="L210">        return sortWeights;</span>
+    }
+
+    /**
+     * Specifies whether weights are sorted so that largest weighted points are used first.
+     *
+     * @param sortWeights true to sort weights.
+     * @throws LockedException if this estimator is locked.
+     */
+    public void setSortWeightsEnabled(final boolean sortWeights) throws LockedException {
+<span class="fc bfc" id="L220" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L221">            throw new LockedException();</span>
+        }
+<span class="fc" id="L223">        this.sortWeights = sortWeights;</span>
+<span class="fc" id="L224">    }</span>
+
+    /**
+     * Sets the kind of distortion. Points and weights are kept, and the maximum number of points is increased to
+     * the minimum of the new kind when it is smaller.
+     *
+     * @param kind kind of distortion.
+     * @throws LockedException          if this estimator is locked.
+     * @throws IllegalArgumentException if kind is null or {@link DistortionKind#BROWN_RADIAL_DISTORTION}.
+     */
+    @Override
+    public void setKind(final DistortionKind kind) throws LockedException {
+<span class="fc" id="L236">        super.setKind(kind);</span>
+<span class="fc" id="L237">        maxPoints = Math.max(maxPoints, getMinNumberOfPoints());</span>
+<span class="fc" id="L238">    }</span>
+
+    /**
+     * Indicates whether this estimator is ready: points valid for the kind and weights of the same size.
+     *
+     * @return true if ready, false otherwise.
+     */
+    @Override
+    public boolean isReady() {
+<span class="pc bpc" id="L247" title="1 of 6 branches missed.">        return super.isReady() &amp;&amp; areWeightsAvailable() &amp;&amp; weights.length == distortedPoints.size();</span>
+    }
+
+    /**
+     * Estimates the distortion.
+     *
+     * @return estimated distortion, of the class that corresponds to the kind.
+     * @throws LockedException              if this estimator is locked.
+     * @throws NotReadyException            if input has not been provided.
+     * @throws DistortionEstimatorException if a numerical error occurs (for instance, degenerate points).
+     */
+    @Override
+    public NormalizedDistortion estimate() throws LockedException, NotReadyException, DistortionEstimatorException {
+<span class="fc bfc" id="L260" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L261">            throw new LockedException();</span>
+        }
+<span class="fc bfc" id="L263" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L264">            throw new NotReadyException();</span>
+        }
+
+        try {
+<span class="fc" id="L268">            locked = true;</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L270">                listener.onEstimateStart(this);</span>
+            }
+
+<span class="fc" id="L273">            final var selection = WeightSelection.selectWeights(weights, sortWeights, maxPoints);</span>
+<span class="fc" id="L274">            final var result = fit(weights, selection.getSelected());</span>
+
+<span class="fc bfc" id="L276" title="All 2 branches covered.">            if (listener != null) {</span>
+<span class="fc" id="L277">                listener.onEstimateEnd(this);</span>
+            }
+<span class="fc" id="L279">            return result;</span>
+<span class="nc" id="L280">        } catch (final SortingException e) {</span>
+<span class="nc" id="L281">            throw new DistortionEstimatorException(e);</span>
+        } finally {
+<span class="fc" id="L283">            locked = false;</span>
+        }
+    }
+
+    /**
+     * Gets the type of estimator.
+     *
+     * @return type of estimator.
+     */
+    @Override
+    public DistortionEstimatorType getType() {
+<span class="fc" id="L294">        return DistortionEstimatorType.WEIGHTED_DISTORTION_ESTIMATOR;</span>
+    }
+
+    /**
+     * Sets the points and weights without checking whether this estimator is locked.
+     *
+     * @param distortedPoints   distorted points.
+     * @param undistortedPoints undistorted points.
+     * @param weights           weights.
+     * @throws IllegalArgumentException if they are not valid.
+     */
+    private void internalSetPointsAndWeights(final List&lt;Point2D&gt; distortedPoints,
+                                             final List&lt;Point2D&gt; undistortedPoints, final double[] weights) {
+<span class="fc bfc" id="L307" title="All 2 branches covered.">        if (!areValidPointsAndWeights(distortedPoints, undistortedPoints, weights)) {</span>
+<span class="fc" id="L308">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L310">        this.distortedPoints = distortedPoints;</span>
+<span class="fc" id="L311">        this.undistortedPoints = undistortedPoints;</span>
+<span class="fc" id="L312">        this.weights = weights;</span>
+<span class="fc" id="L313">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>QuadricEdgeCollapseMeshSimplifier.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry.mesh</a> &gt; <span class="el_source">QuadricEdgeCollapseMeshSimplifier.java</span></div><h1>QuadricEdgeCollapseMeshSimplifier.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry.mesh;
+
+import com.irurueta.geometry.estimators.LockedException;
+
+import java.util.Arrays;
+
+/**
+ * Simplifies meshes by collapsing edges, ordered by the quadric error metric described by Garland and Heckbert in
+ * &quot;Surface Simplification Using Quadric Error Metrics&quot;.
+ * &lt;p&gt;
+ * Vertices of the input at the same position are a single vertex for the geometry. When their attributes differ, the
+ * edges between them are seams, whose sides are collapsed together so that no crack appears. Boundary and seam edges
+ * are preserved by penalty planes weighted by {@link #getBoundaryWeight()}, or their vertices can be locked. Vertices
+ * of non-manifold parts never move. A collapse is rejected when it would change the topology, turn a triangle more
+ * than {@link #getMaximumNormalDeviation()}, or move the surface farther than the maximum error from an original
+ * vertex. When no edge can be collapsed, edges of flat areas are flipped so that collapsing can continue.
+ * &lt;p&gt;
+ * Triangle groups and extra vertex attributes of the input are kept. Every triangle of the result has the group of the
+ * input triangle it comes from, and no vertex of the result is used by two groups: an edge between two groups is a seam,
+ * so no gap appears between them. Vertices where three or more groups meet are fixed. Groups scattered at random over
+ * the triangles make almost every edge a seam and leave few edges to collapse, and a small group can disappear. Extra
+ * attributes are interpolated like colours.
+ * &lt;p&gt;
+ * By default normals are compared exactly, so a mesh with one normal per face has a seam on every edge and cannot be
+ * simplified. With a crease angle set through {@link #setCreaseAngle(Double)}, normals at the same position forming an
+ * angle not larger than it are averaged, weighted by the area of their triangles, before seams are found, also across
+ * texture and group seams. Angles chain: with a crease angle of 30 degrees, normals at 0, 25 and 50 degrees at one
+ * position are all averaged together, even though the first and the last are farther apart.
+ * &lt;p&gt;
+ * The maximum error is a distance, not a quadric cost: it is never exceeded by the distance from any original vertex
+ * used by a triangle of non-zero area to the simplified surface, nor by the distance from any original boundary vertex
+ * to the simplified boundary, so holes and open borders keep their shape. At least one stop condition must be set.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread for
+ * performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/mesh-simplification.html&quot;&gt;
+ * Mesh simplification&lt;/a&gt;.
+ */
+public class QuadricEdgeCollapseMeshSimplifier extends MeshSimplifier {
+
+    /**
+     * By default boundary vertices are not locked.
+     */
+    public static final boolean DEFAULT_BOUNDARY_LOCKED = false;
+
+    /**
+     * Default weight of the penalty planes of boundary and seam edges.
+     */
+    public static final double DEFAULT_BOUNDARY_WEIGHT = 10.0;
+
+    /**
+     * By default seam vertices are not locked.
+     */
+    public static final boolean DEFAULT_SEAMS_LOCKED = false;
+
+    /**
+     * Default maximum angle, in radians, that the normal of a triangle can turn in a collapse (60 degrees).
+     */
+    public static final double DEFAULT_MAXIMUM_NORMAL_DEVIATION = Math.PI / 3.0;
+
+    /**
+     * Whether boundary vertices are locked.
+     */
+<span class="fc" id="L81">    private boolean boundaryLocked = DEFAULT_BOUNDARY_LOCKED;</span>
+
+    /**
+     * Weight of the penalty planes of boundary and seam edges.
+     */
+<span class="fc" id="L86">    private double boundaryWeight = DEFAULT_BOUNDARY_WEIGHT;</span>
+
+    /**
+     * Whether seam vertices are locked.
+     */
+<span class="fc" id="L91">    private boolean seamsLocked = DEFAULT_SEAMS_LOCKED;</span>
+
+    /**
+     * Maximum angle, in radians, that the normal of a triangle can turn in a collapse.
+     */
+<span class="fc" id="L96">    private double maximumNormalDeviation = DEFAULT_MAXIMUM_NORMAL_DEVIATION;</span>
+
+    /**
+     * Largest angle, in radians, between normals at one position to be averaged, or {@code null} to compare normals
+     * exactly.
+     */
+    private Double creaseAngle;
+
+    /**
+     * Constructor.
+     */
+    public QuadricEdgeCollapseMeshSimplifier() {
+<span class="fc" id="L108">        super();</span>
+<span class="fc" id="L109">    }</span>
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public MeshSimplifierMethod getMethod() {
+<span class="fc" id="L116">        return MeshSimplifierMethod.QUADRIC_EDGE_COLLAPSE;</span>
+    }
+
+    /**
+     * Indicates whether boundary vertices are locked, so that they never move nor disappear.
+     *
+     * @return {@code true} if boundary vertices are locked.
+     */
+    public boolean isBoundaryLocked() {
+<span class="fc" id="L125">        return boundaryLocked;</span>
+    }
+
+    /**
+     * Sets whether boundary vertices are locked, so that they never move nor disappear.
+     *
+     * @param boundaryLocked {@code true} to lock boundary vertices.
+     * @throws LockedException if this instance is running.
+     */
+    public void setBoundaryLocked(final boolean boundaryLocked) throws LockedException {
+<span class="fc" id="L135">        checkNotRunning();</span>
+<span class="fc" id="L136">        this.boundaryLocked = boundaryLocked;</span>
+<span class="fc" id="L137">    }</span>
+
+    /**
+     * Gets the weight of the planes that penalize moving boundary and seam edges.
+     *
+     * @return weight of the penalty planes.
+     */
+    public double getBoundaryWeight() {
+<span class="fc" id="L145">        return boundaryWeight;</span>
+    }
+
+    /**
+     * Sets the weight of the planes that penalize moving boundary and seam edges.
+     *
+     * @param boundaryWeight weight of the penalty planes, zero to add no penalty.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is negative, infinite or NaN.
+     */
+    public void setBoundaryWeight(final double boundaryWeight) throws LockedException {
+<span class="fc" id="L156">        checkNotRunning();</span>
+<span class="fc bfc" id="L157" title="All 4 branches covered.">        if (!(boundaryWeight &gt;= 0.0 &amp;&amp; boundaryWeight &lt; Double.POSITIVE_INFINITY)) {</span>
+<span class="fc" id="L158">            throw new IllegalArgumentException(&quot;Boundary weight must be finite and not negative&quot;);</span>
+        }
+<span class="fc" id="L160">        this.boundaryWeight = boundaryWeight;</span>
+<span class="fc" id="L161">    }</span>
+
+    /**
+     * Indicates whether seam vertices are locked, so that they never move nor disappear.
+     *
+     * @return {@code true} if seam vertices are locked.
+     */
+    public boolean isSeamsLocked() {
+<span class="fc" id="L169">        return seamsLocked;</span>
+    }
+
+    /**
+     * Sets whether seam vertices are locked, so that they never move nor disappear.
+     *
+     * @param seamsLocked {@code true} to lock seam vertices.
+     * @throws LockedException if this instance is running.
+     */
+    public void setSeamsLocked(final boolean seamsLocked) throws LockedException {
+<span class="fc" id="L179">        checkNotRunning();</span>
+<span class="fc" id="L180">        this.seamsLocked = seamsLocked;</span>
+<span class="fc" id="L181">    }</span>
+
+    /**
+     * Gets the maximum angle that the normal of a triangle can turn in a collapse.
+     *
+     * @return maximum angle in radians.
+     */
+    public double getMaximumNormalDeviation() {
+<span class="fc" id="L189">        return maximumNormalDeviation;</span>
+    }
+
+    /**
+     * Sets the maximum angle that the normal of a triangle can turn in a collapse.
+     *
+     * @param maximumNormalDeviation maximum angle in radians, between 0 and PI.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is not between 0 and PI.
+     */
+    public void setMaximumNormalDeviation(final double maximumNormalDeviation) throws LockedException {
+<span class="fc" id="L200">        checkNotRunning();</span>
+<span class="fc bfc" id="L201" title="All 4 branches covered.">        if (!(maximumNormalDeviation &gt;= 0.0 &amp;&amp; maximumNormalDeviation &lt;= Math.PI)) {</span>
+<span class="fc" id="L202">            throw new IllegalArgumentException(&quot;Maximum normal deviation must be between 0 and PI&quot;);</span>
+        }
+<span class="fc" id="L204">        this.maximumNormalDeviation = maximumNormalDeviation;</span>
+<span class="fc" id="L205">    }</span>
+
+    /**
+     * Gets the largest angle between normals at the same position for them to be averaged into one.
+     *
+     * @return crease angle in radians, or {@code null} if normals are compared exactly.
+     */
+    public Double getCreaseAngle() {
+<span class="fc" id="L213">        return creaseAngle;</span>
+    }
+
+    /**
+     * Sets the largest angle between normals at the same position for them to be averaged into one before seams are
+     * found. Angles chain: normals joined through a sequence of angles not larger than this one are averaged together.
+     * It has no effect on meshes without normals.
+     *
+     * @param creaseAngle crease angle in radians, between 0 and PI, or {@code null} to compare normals exactly.
+     * @throws LockedException          if this instance is running.
+     * @throws IllegalArgumentException if the value is not between 0 and PI.
+     */
+    public void setCreaseAngle(final Double creaseAngle) throws LockedException {
+<span class="fc" id="L226">        checkNotRunning();</span>
+<span class="fc bfc" id="L227" title="All 6 branches covered.">        if (creaseAngle != null &amp;&amp; !(creaseAngle &gt;= 0.0 &amp;&amp; creaseAngle &lt;= Math.PI)) {</span>
+<span class="fc" id="L228">            throw new IllegalArgumentException(&quot;Crease angle must be between 0 and PI&quot;);</span>
+        }
+<span class="fc" id="L230">        this.creaseAngle = creaseAngle;</span>
+<span class="fc" id="L231">    }</span>
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected MeshSimplificationResult doSimplify(final TriangleMesh3D mesh)
+            throws MeshSimplifierCancelledException {
+<span class="fc" id="L239">        final var collapseMesh = new CollapseMesh(mesh, boundaryLocked, seamsLocked, creaseAngle);</span>
+<span class="fc" id="L240">        final var target = effectiveTargetTriangles(mesh);</span>
+<span class="fc bfc" id="L241" title="All 2 branches covered.">        new EdgeCollapser(this, collapseMesh, target != null ? target : 0, effectiveMaximumError(mesh)).run();</span>
+
+<span class="fc" id="L243">        final var simplified = collapseMesh.toMesh();</span>
+<span class="fc" id="L244">        final var distances = new MeshSurfaceDistance(simplified.getCoordinates(), simplified.getIndices())</span>
+<span class="fc" id="L245">                .measure(surfacePoints(mesh));</span>
+<span class="fc" id="L246">        return new MeshSimplificationResult(simplified, mesh.getNumberOfVertices(), mesh.getNumberOfTriangles(),</span>
+<span class="fc" id="L247">                simplified.getNumberOfVertices(), simplified.getNumberOfTriangles(), distances.maximum(),</span>
+<span class="fc" id="L248">                distances.mean());</span>
+    }
+
+    /**
+     * Gets the coordinates of the vertices used by the triangles having a non-zero area, from which distances are
+     * measured.
+     *
+     * @param mesh input mesh.
+     * @return coordinates of those vertices.
+     */
+    private static double[] surfacePoints(final TriangleMesh3D mesh) {
+<span class="fc" id="L259">        final var coordinates = mesh.getCoordinates();</span>
+<span class="fc" id="L260">        final var indices = mesh.getIndices();</span>
+<span class="fc" id="L261">        final var used = new boolean[mesh.getNumberOfVertices()];</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">        for (var t = 0; t &lt; indices.length / 3; t++) {</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">            if (mesh.getTriangleArea(t) &gt; 0.0) {</span>
+<span class="fc" id="L264">                used[indices[3 * t]] = true;</span>
+<span class="fc" id="L265">                used[indices[3 * t + 1]] = true;</span>
+<span class="fc" id="L266">                used[indices[3 * t + 2]] = true;</span>
+            }
+        }
+
+<span class="fc" id="L270">        final var result = new double[coordinates.length];</span>
+<span class="fc" id="L271">        var length = 0;</span>
+<span class="fc bfc" id="L272" title="All 2 branches covered.">        for (var v = 0; v &lt; used.length; v++) {</span>
+<span class="fc bfc" id="L273" title="All 2 branches covered.">            if (used[v]) {</span>
+<span class="fc" id="L274">                System.arraycopy(coordinates, 3 * v, result, length, 3);</span>
+<span class="fc" id="L275">                length += 3;</span>
+            }
+        }
+<span class="fc" id="L278">        return Arrays.copyOf(result, length);</span>
+    }
+
+    /**
+     * Checks that no simplification is running.
+     *
+     * @throws LockedException if this instance is running.
+     */
+    private void checkNotRunning() throws LockedException {
+<span class="fc bfc" id="L287" title="All 2 branches covered.">        if (isLocked()) {</span>
+<span class="fc" id="L288">            throw new LockedException();</span>
+        }
+<span class="fc" id="L290">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 450" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="450" fill="#ffffff"/>
+  <text x="450" y="26" text-anchor="middle" font-size="17" font-weight="600" fill="#111827">From a minimal sample to a refined transformation</text>
+  <rect x="30" y="60" width="190" height="70" rx="6" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="125" y="82" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">1. random minimal sample</text>
+  <text x="125" y="101" text-anchor="middle" font-size="11" fill="#475569">3/4 points (affine), 4/5 (projective)</text>
+  <text x="125" y="118" text-anchor="middle" font-size="11" fill="#475569">2/3 or 3/4 (Euclidean, metric)</text>
+  <rect x="255" y="60" width="190" height="70" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="350" y="82" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">2. closed-form hypothesis</text>
+  <text x="350" y="101" text-anchor="middle" font-size="11" fill="#475569">SVD (null space / Kabsch)</text>
+  <text x="350" y="118" text-anchor="middle" font-size="11" fill="#475569">one or several solutions</text>
+  <rect x="480" y="60" width="190" height="70" rx="6" fill="#fefce8" stroke="#fde047"/>
+  <text x="575" y="82" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">3. residuals of all samples</text>
+  <text x="575" y="101" text-anchor="middle" font-size="11" fill="#475569">transfer distance (points)</text>
+  <text x="575" y="118" text-anchor="middle" font-size="11" fill="#475569">1 &#8722; |l&#8242;&#183;T(l)| (lines, planes)</text>
+  <rect x="705" y="60" width="165" height="70" rx="6" fill="#f5f3ff" stroke="#c4b5fd"/>
+  <text x="787" y="82" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">4. score</text>
+  <text x="787" y="101" text-anchor="middle" font-size="11" fill="#475569">inliers vs. threshold, or</text>
+  <text x="787" y="118" text-anchor="middle" font-size="11" fill="#475569">median of residuals (LMedS)</text>
+  <line x1="220" y1="95" x2="255" y2="95" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="445" y1="95" x2="480" y2="95" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="670" y1="95" x2="705" y2="95" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M 787 130 V 165 H 125 V 135" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="456" y="182" text-anchor="middle" font-size="11" fill="#64748b">repeat until the adaptive iteration count or maxIterations is reached (estimators.adoc)</text>
+  <rect x="30" y="215" width="260" height="86" rx="6" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="160" y="237" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">best hypothesis + inliers</text>
+  <text x="160" y="256" text-anchor="middle" font-size="11" fill="#475569">InliersData: BitSet, residuals, numInliers</text>
+  <text x="160" y="273" text-anchor="middle" font-size="11" fill="#475569">(kept when refineResult is true)</text>
+  <rect x="330" y="215" width="270" height="86" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="465" y="237" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">Refiner (Levenberg&#8211;Marquardt)</text>
+  <text x="465" y="256" text-anchor="middle" font-size="11" fill="#475569">parameters: matrix entries, &#952;/quaternion, s, t</text>
+  <text x="465" y="273" text-anchor="middle" font-size="11" fill="#475569">y&#7522; = 0, residual r&#7522;(p), &#963; = threshold</text>
+  <rect x="640" y="215" width="230" height="86" rx="6" fill="#fefce8" stroke="#fde047"/>
+  <text x="755" y="237" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">refined transformation</text>
+  <text x="755" y="256" text-anchor="middle" font-size="11" fill="#475569">+ covariance (J&#7488;WJ)&#8315;&#185;</text>
+  <text x="755" y="273" text-anchor="middle" font-size="11" fill="#475569">if keepCovariance is true</text>
+  <line x1="290" y1="258" x2="330" y2="258" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="600" y1="258" x2="640" y2="258" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="330" y="335" width="270" height="70" rx="6" fill="#fff1f2" stroke="#fda4af"/>
+  <text x="465" y="357" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">failure or no improvement</text>
+  <text x="465" y="376" text-anchor="middle" font-size="11" fill="#475569">RefinerException / RuntimeException</text>
+  <text x="465" y="393" text-anchor="middle" font-size="11" fill="#475569">&#8594; unrefined estimate returned</text>
+  <line x1="465" y1="301" x2="465" y2="335" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="476" y="323" font-size="11" fill="#64748b">catch</text>
+  <text x="450" y="432" text-anchor="middle" font-size="11" fill="#64748b">Euclidean 2D fits signed x/y differences with analytic derivatives; all other point refiners fit the distance with a forward-difference gradient.</text>
+</svg>

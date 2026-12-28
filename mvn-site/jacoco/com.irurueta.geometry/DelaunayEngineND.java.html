@@ -1,0 +1,803 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DelaunayEngineND.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">DelaunayEngineND.java</span></div><h1>DelaunayEngineND.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.RobustPredicates;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.SplittableRandom;
+
+/**
+ * Package-private engine implementing the incremental Delaunay triangulation of a {@code d}-dimensional point set
+ * ({@code 2 &lt;= d &lt;= 8}) using the Bowyer-Watson algorithm. It mirrors {@link DelaunayEngine3D} for any dimension.
+ * &lt;p&gt;
+ * A super-simplex (a regular simplex whose circumradius is {@link #BIG_SCALE} times the size of the bounding box of
+ * the points) encloses all the points. Points are translated to the centre of their bounding box before insertion
+ * so that the floating point filter of {@link RobustPredicates} stays on its fast path. Points are inserted in
+ * pseudo-random order (fixed seed, so results are deterministic). For each point the simplex containing it is
+ * located with a visibility walk starting at the last created simplex, then the cavity (the connected set of
+ * simplices whose circumsphere strictly contains the point) is collected with a breadth first search over facet
+ * adjacency, and finally the cavity is re-triangulated by connecting the point to every facet of the cavity
+ * boundary.
+ * &lt;p&gt;
+ * Predicates are exact: {@link #orient(int)} delegates to {@link RobustPredicates#orientSign(double[], int)} and
+ * {@link #inSphere(int, int)} to {@link RobustPredicates#inSphereSign(double[], double[], int)}. Both are
+ * evaluated on reusable buffers, so the (filtered) fast path allocates nothing; only the rare exact path does.
+ * Hence the cavity is star-shaped except for points lying exactly on a cavity boundary facet (duplicates or
+ * cospherical/cohyperplanar configurations), which are slightly displaced (&quot;fuzzed&quot;) up to {@link #FUZZ_ATTEMPTS}
+ * times as a last resort before failing with a {@link TriangulatorException}.
+ * &lt;p&gt;
+ * Simplices are stored in dynamic arrays: {@code d + 1} vertex ids per simplex (positively oriented according to
+ * {@link #orient(int)}), {@code d + 1} neighbour ids per simplex (the neighbour at position {@code i} shares the
+ * facet opposite to the vertex at position {@code i}, and is -1 on the boundary of the super-simplex) and a
+ * status. Slots of simplices removed from a cavity are reused by the simplices created to fill it.
+ * &lt;p&gt;
+ * As the super-simplex is finite, thin simplices along the convex hull (whose circumsphere encloses a super-simplex
+ * vertex) may be missing from the result. Callers are responsible for restoring them.
+ * &lt;p&gt;
+ * The dimension is limited to {@code 8} because {@link RobustPredicates#inSphereSign(double[], double[], int)}
+ * supports at most {@code RobustPredicates.MAX_SIZE - 2} dimensions.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be used from a single thread for performance
+ * reasons.
+ * &lt;p&gt;
+ * See &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/voronoi-diagrams.html&quot;&gt;
+ * Voronoi diagrams&lt;/a&gt; for an explanation of the algorithm.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bowyer&quot;&gt;bib-bowyer&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-watson&quot;&gt;bib-watson&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-shewchuk&quot;&gt;bib-shewchuk&lt;/a&gt;.
+ * &lt;/p&gt;
+ */
+final class DelaunayEngineND {
+
+    /**
+     * Minimum supported dimension.
+     */
+    static final int MIN_DIMENSIONS = 2;
+
+    /**
+     * Maximum supported dimension (limit of the exact in-sphere predicate).
+     */
+    static final int MAX_DIMENSIONS = 8;
+
+    /**
+     * Relative displacement used to fuzz degenerate points.
+     */
+    static final double FUZZ = 1.0e-6;
+
+    /**
+     * Scale of the super-simplex circumradius relative to the size of the bounding box of the points.
+     */
+    static final double BIG_SCALE = 1000.0;
+
+    /**
+     * Number of attempts to insert a degenerate point before failing.
+     */
+    static final int FUZZ_ATTEMPTS = 5;
+
+    /**
+     * Fixed seed so that results are deterministic.
+     */
+    private static final long SEED = 14921620L;
+
+    /**
+     * Initial capacity of simplex arrays.
+     */
+    private static final int INITIAL_CAPACITY = 64;
+
+    /**
+     * Number of dimensions.
+     */
+    private final int dimensions;
+
+    /**
+     * Number of vertices (and facets) of a simplex, that is, dimensions plus one.
+     */
+    private final int stride;
+
+    /**
+     * Number of points (excluding the super-simplex vertices).
+     */
+    private final int npts;
+
+    /**
+     * Coordinates (row-major, translated to the bounding box centre) of points followed by the super-simplex
+     * vertices.
+     */
+    private final double[] coords;
+
+    /**
+     * Size of the bounding box along each dimension.
+     */
+    private final double[] extent;
+
+    /**
+     * Pseudo-random generator.
+     */
+<span class="fc" id="L135">    private final SplittableRandom random = new SplittableRandom(SEED);</span>
+
+    /**
+     * Scratch coordinates (row-major, {@code (d + 1) * d} values) of the simplex being tested.
+     */
+    private final double[] simplexBuffer;
+
+    /**
+     * Scratch coordinates ({@code d} values) of the query point.
+     */
+    private final double[] queryBuffer;
+
+    /**
+     * Scratch vertex ids of a ridge ({@code d - 1} values).
+     */
+    private final int[] ridgeBuffer;
+
+    /**
+     * Maps boundary ridges (sorted {@code d - 1} vertices) of a cavity to the new simplex (times {@code d + 1}
+     * plus facet position) that contains it and still waits for its sibling.
+     */
+<span class="fc" id="L156">    private final Map&lt;RidgeKey, Integer&gt; pendingRidges = new HashMap&lt;&gt;();</span>
+
+    /**
+     * Vertex ids of each simplex ({@code d + 1} per simplex, positively oriented).
+     */
+    private int[] vertices;
+
+    /**
+     * Neighbour ids of each simplex ({@code d + 1} per simplex, -1 when none).
+     */
+    private int[] neighbours;
+
+    /**
+     * Status of each simplex: 1 alive, 0 removed.
+     */
+<span class="fc" id="L171">    private int[] status = new int[INITIAL_CAPACITY];</span>
+
+    /**
+     * Marks used to flag simplices visited by the cavity search.
+     */
+<span class="fc" id="L176">    private int[] marks = new int[INITIAL_CAPACITY];</span>
+
+    /**
+     * Number of stored simplices (tree size).
+     */
+    private int ntree;
+
+    /**
+     * Last created simplex, where visibility walks start.
+     */
+    private int last;
+
+    /**
+     * Current mark value. A simplex marked with it belongs to the cavity, with it plus one it was rejected.
+     */
+    private int stamp;
+
+    /**
+     * Cavity simplices.
+     */
+<span class="fc" id="L196">    private int[] cavity = new int[INITIAL_CAPACITY];</span>
+
+    /**
+     * Cavity boundary: vertices ({@code d + 1} per facet) of the simplex to create.
+     */
+    private int[] boundaryVertices;
+
+    /**
+     * Cavity boundary: simplex outside the cavity adjacent to each facet.
+     */
+<span class="fc" id="L206">    private int[] boundaryOutside = new int[INITIAL_CAPACITY];</span>
+
+    /**
+     * Cavity boundary: position, within the outside simplex, of the facet shared with the cavity.
+     */
+<span class="fc" id="L211">    private int[] boundaryOutsideFacet = new int[INITIAL_CAPACITY];</span>
+
+    /**
+     * Cavity boundary: position of the replaced vertex within the new simplex (position of its outer facet).
+     */
+<span class="fc" id="L216">    private int[] boundaryFacet = new int[INITIAL_CAPACITY];</span>
+
+    /**
+     * Constructor. Computes the triangulation.
+     * &lt;p&gt;
+     * All coordinates must be finite (otherwise {@link IllegalArgumentException} is raised by the predicates).
+     *
+     * @param coordinates row-major coordinates of the points ({@code npts * dimensions} values).
+     * @param npts        number of points.
+     * @param dimensions  number of dimensions, between {@link #MIN_DIMENSIONS} and {@link #MAX_DIMENSIONS}.
+     * @throws IllegalArgumentException if dimensions are out of range, the length of coordinates does not match
+     *                                  the number of points or any coordinate is not finite.
+     * @throws TriangulatorException    if there are no points or points are degenerate even after fuzzing.
+     */
+    DelaunayEngineND(final double[] coordinates, final int npts, final int dimensions)
+<span class="fc" id="L231">            throws TriangulatorException {</span>
+<span class="fc bfc" id="L232" title="All 4 branches covered.">        if (dimensions &lt; MIN_DIMENSIONS || dimensions &gt; MAX_DIMENSIONS) {</span>
+<span class="fc" id="L233">            throw new IllegalArgumentException(&quot;dimensions must be between &quot; + MIN_DIMENSIONS + &quot; and &quot;</span>
+                    + MAX_DIMENSIONS);
+        }
+<span class="fc bfc" id="L236" title="All 4 branches covered.">        if (npts &lt; 0 || coordinates.length != npts * dimensions) {</span>
+<span class="fc" id="L237">            throw new IllegalArgumentException(&quot;coordinates length must be the number of points times dimensions&quot;);</span>
+        }
+<span class="fc bfc" id="L239" title="All 2 branches covered.">        if (npts == 0) {</span>
+<span class="fc" id="L240">            throw new TriangulatorException(&quot;no points&quot;);</span>
+        }
+<span class="fc" id="L242">        this.dimensions = dimensions;</span>
+<span class="fc" id="L243">        this.stride = dimensions + 1;</span>
+<span class="fc" id="L244">        this.npts = npts;</span>
+<span class="fc" id="L245">        coords = new double[(npts + stride) * dimensions];</span>
+<span class="fc" id="L246">        extent = new double[dimensions];</span>
+<span class="fc" id="L247">        simplexBuffer = new double[stride * dimensions];</span>
+<span class="fc" id="L248">        queryBuffer = new double[dimensions];</span>
+<span class="fc" id="L249">        ridgeBuffer = new int[dimensions - 1];</span>
+<span class="fc" id="L250">        vertices = new int[stride * INITIAL_CAPACITY];</span>
+<span class="fc" id="L251">        neighbours = new int[stride * INITIAL_CAPACITY];</span>
+<span class="fc" id="L252">        boundaryVertices = new int[stride * INITIAL_CAPACITY];</span>
+
+<span class="fc" id="L254">        final var size = translateToCentre(coordinates);</span>
+<span class="fc bfc" id="L255" title="All 2 branches covered.">        final var radius = BIG_SCALE * (size &gt; 0.0 ? size : 1.0);</span>
+<span class="fc" id="L256">        setSuperSimplex(radius);</span>
+
+<span class="fc" id="L258">        final var perm = new int[npts];</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">        for (var j = 0; j &lt; npts; j++) {</span>
+<span class="fc" id="L260">            perm[j] = j;</span>
+        }
+<span class="fc bfc" id="L262" title="All 2 branches covered.">        for (var j = npts; j &gt; 0; j--) {</span>
+<span class="fc" id="L263">            final var k = random.nextInt(j);</span>
+<span class="fc" id="L264">            final var tmp = perm[j - 1];</span>
+<span class="fc" id="L265">            perm[j - 1] = perm[k];</span>
+<span class="fc" id="L266">            perm[k] = tmp;</span>
+        }
+<span class="fc bfc" id="L268" title="All 2 branches covered.">        for (var j = 0; j &lt; npts; j++) {</span>
+<span class="fc" id="L269">            insertPoint(perm[j]);</span>
+        }
+<span class="fc" id="L271">    }</span>
+
+    /**
+     * Gets number of dimensions.
+     *
+     * @return number of dimensions.
+     */
+    int getDimensions() {
+<span class="fc" id="L279">        return dimensions;</span>
+    }
+
+    /**
+     * Gets number of simplices stored (alive or not). Valid simplex ids go from 0 to this value minus one.
+     *
+     * @return number of stored simplices.
+     */
+    int getTreeSize() {
+<span class="fc" id="L288">        return ntree;</span>
+    }
+
+    /**
+     * Indicates whether a stored simplex is alive (it belongs to the current triangulation, including the ones
+     * using super-simplex vertices).
+     *
+     * @param s simplex id.
+     * @return true if alive.
+     */
+    boolean isAlive(final int s) {
+<span class="pc bpc" id="L299" title="1 of 2 branches missed.">        return status[s] &gt; 0;</span>
+    }
+
+    /**
+     * Indicates whether a stored simplex is alive and only uses input points (not super-simplex vertices).
+     *
+     * @param s simplex id.
+     * @return true if it belongs to the final triangulation.
+     */
+    boolean isResultSimplex(final int s) {
+<span class="fc bfc" id="L309" title="All 2 branches covered.">        if (status[s] &lt;= 0) {</span>
+<span class="fc" id="L310">            return false;</span>
+        }
+<span class="fc bfc" id="L312" title="All 2 branches covered.">        for (var i = 0; i &lt; stride; i++) {</span>
+<span class="fc bfc" id="L313" title="All 2 branches covered.">            if (vertices[stride * s + i] &gt;= npts) {</span>
+<span class="fc" id="L314">                return false;</span>
+            }
+        }
+<span class="fc" id="L317">        return true;</span>
+    }
+
+    /**
+     * Gets a vertex id of a simplex. Vertices are positively oriented, that is, {@link #orient(int)} is positive.
+     *
+     * @param s simplex id.
+     * @param i vertex position (0 to d).
+     * @return point index (values not lower than the number of points belong to the super-simplex).
+     */
+    int getVertex(final int s, final int i) {
+<span class="fc" id="L328">        return vertices[stride * s + i];</span>
+    }
+
+    /**
+     * Gets the neighbour of a simplex through one of its facets.
+     *
+     * @param s     simplex id.
+     * @param facet facet position (0 to d), that is, the facet opposite to the vertex at the same position.
+     * @return neighbour simplex id or -1 if the facet lies on the super-simplex boundary.
+     */
+    int getNeighbor(final int s, final int facet) {
+<span class="fc" id="L339">        return neighbours[stride * s + facet];</span>
+    }
+
+    /**
+     * Orientation predicate of a stored simplex: exact sign of the {@code (d + 1) x (d + 1)} determinant whose
+     * row {@code i} is {@code [p_i, 1]}, where {@code p_i} are the vertices of the simplex in order. It equals the
+     * sign of {@code det[p_i - p_d]}, that is, of {@code d!} times the signed volume of the simplex (for
+     * {@code d = 3} it is the sign of {@link DelaunayEngine3D#orient3D}). Swapping two vertices flips the sign.
+     * Stored simplices are always positively oriented, so this returns +1 for alive simplices.
+     * &lt;p&gt;
+     * It delegates to {@link RobustPredicates#orientSign(double[], int)} on a reusable buffer.
+     *
+     * @param s simplex id.
+     * @return -1, 0 or +1.
+     */
+    int orient(final int s) {
+<span class="fc" id="L355">        loadSimplex(s, -1, -1);</span>
+<span class="fc" id="L356">        return RobustPredicates.orientSign(simplexBuffer, dimensions);</span>
+    }
+
+    /**
+     * In-sphere predicate of a point against the circumsphere of a stored simplex: exact sign of the
+     * {@code (d + 2) x (d + 2)} determinant whose rows are {@code [p, |p|^2, 1]} for the simplex vertices and the
+     * query point, multiplied so that for a positively oriented simplex (see {@link #orient(int)}) a positive value
+     * means that the point lies strictly inside the circumsphere, negative strictly outside and zero on it.
+     * &lt;p&gt;
+     * It delegates to {@link RobustPredicates#inSphereSign(double[], double[], int)} on reusable buffers.
+     *
+     * @param s     simplex id.
+     * @param point point index (input points followed by the super-simplex vertices).
+     * @return -1, 0 or +1.
+     */
+    int inSphere(final int s, final int point) {
+<span class="fc" id="L372">        System.arraycopy(coords, point * dimensions, queryBuffer, 0, dimensions);</span>
+<span class="fc" id="L373">        return inSphereOfQuery(s);</span>
+    }
+
+    /**
+     * Translates the points to the centre of their bounding box, storing them, and computes the extents.
+     *
+     * @param coordinates original coordinates.
+     * @return size of the bounding box (largest extent).
+     */
+    private double translateToCentre(final double[] coordinates) {
+<span class="fc" id="L383">        var size = 0.0;</span>
+<span class="fc bfc" id="L384" title="All 2 branches covered.">        for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L385">            var lo = coordinates[j];</span>
+<span class="fc" id="L386">            var hi = lo;</span>
+<span class="fc bfc" id="L387" title="All 2 branches covered.">            for (var i = 1; i &lt; npts; i++) {</span>
+<span class="fc" id="L388">                final var v = coordinates[i * dimensions + j];</span>
+<span class="fc" id="L389">                lo = Math.min(lo, v);</span>
+<span class="fc" id="L390">                hi = Math.max(hi, v);</span>
+            }
+<span class="fc" id="L392">            extent[j] = hi - lo;</span>
+<span class="fc" id="L393">            size = Math.max(size, extent[j]);</span>
+<span class="fc" id="L394">            final var centre = 0.5 * (lo + hi);</span>
+<span class="fc bfc" id="L395" title="All 2 branches covered.">            for (var i = 0; i &lt; npts; i++) {</span>
+<span class="fc" id="L396">                coords[i * dimensions + j] = coordinates[i * dimensions + j] - centre;</span>
+            }
+        }
+<span class="fc" id="L399">        return size;</span>
+    }
+
+    /**
+     * Builds the regular super-simplex centred at the origin with the given circumradius and stores it as the
+     * first (positively oriented) simplex.
+     *
+     * @param radius circumradius.
+     */
+    private void setSuperSimplex(final double radius) {
+        // unit regular simplex: |v_i| = 1 and v_i . v_k = -1/d for i != k
+<span class="fc" id="L410">        final var unit = new double[stride][dimensions];</span>
+<span class="fc bfc" id="L411" title="All 2 branches covered.">        for (var i = 0; i &lt; dimensions; i++) {</span>
+<span class="fc" id="L412">            var sum = 0.0;</span>
+<span class="fc bfc" id="L413" title="All 2 branches covered.">            for (var j = 0; j &lt; i; j++) {</span>
+<span class="fc" id="L414">                sum += unit[i][j] * unit[i][j];</span>
+            }
+<span class="fc" id="L416">            unit[i][i] = Math.sqrt(1.0 - sum);</span>
+<span class="fc bfc" id="L417" title="All 2 branches covered.">            for (var k = i + 1; k &lt; stride; k++) {</span>
+<span class="fc" id="L418">                var dot = 0.0;</span>
+<span class="fc bfc" id="L419" title="All 2 branches covered.">                for (var j = 0; j &lt; i; j++) {</span>
+<span class="fc" id="L420">                    dot += unit[i][j] * unit[k][j];</span>
+                }
+<span class="fc" id="L422">                unit[k][i] = (-1.0 / dimensions - dot) / unit[i][i];</span>
+            }
+        }
+<span class="fc bfc" id="L425" title="All 2 branches covered.">        for (var i = 0; i &lt; stride; i++) {</span>
+<span class="fc bfc" id="L426" title="All 2 branches covered.">            for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L427">                coords[(npts + i) * dimensions + j] = radius * unit[i][j];</span>
+            }
+<span class="fc" id="L429">            vertices[i] = npts + i;</span>
+<span class="fc" id="L430">            neighbours[i] = -1;</span>
+        }
+<span class="fc" id="L432">        status[0] = 1;</span>
+<span class="fc" id="L433">        ntree = 1;</span>
+<span class="pc bpc" id="L434" title="1 of 2 branches missed.">        if (orient(0) &lt; 0) {</span>
+<span class="nc" id="L435">            vertices[0] = npts + 1;</span>
+<span class="nc" id="L436">            vertices[1] = npts;</span>
+        }
+<span class="fc" id="L438">    }</span>
+
+    /**
+     * Loads into the simplex buffer the coordinates of a simplex, replacing one of its vertices by a point.
+     *
+     * @param s       simplex id.
+     * @param replace position of the vertex to replace (-1 to replace none).
+     * @param point   index of the replacement point (ignored when nothing is replaced).
+     */
+    private void loadSimplex(final int s, final int replace, final int point) {
+<span class="fc bfc" id="L448" title="All 2 branches covered.">        for (var i = 0; i &lt; stride; i++) {</span>
+<span class="fc bfc" id="L449" title="All 2 branches covered.">            final var v = i == replace ? point : vertices[stride * s + i];</span>
+<span class="fc" id="L450">            System.arraycopy(coords, v * dimensions, simplexBuffer, i * dimensions, dimensions);</span>
+        }
+<span class="fc" id="L452">    }</span>
+
+    /**
+     * Orientation sign of a simplex after replacing one of its vertices by a point. Positive when the point lies
+     * on the same side of the opposite facet as the replaced vertex.
+     *
+     * @param s       simplex id.
+     * @param replace position of the vertex to replace.
+     * @param point   index of the point.
+     * @return -1, 0 or +1.
+     */
+    private int orientReplaced(final int s, final int replace, final int point) {
+<span class="fc" id="L464">        loadSimplex(s, replace, point);</span>
+<span class="fc" id="L465">        return RobustPredicates.orientSign(simplexBuffer, dimensions);</span>
+    }
+
+    /**
+     * In-sphere sign of the point stored in the query buffer against the circumsphere of a stored simplex.
+     *
+     * @param s simplex id.
+     * @return -1, 0 or +1 (positive when inside).
+     */
+    private int inSphereOfQuery(final int s) {
+<span class="fc" id="L475">        loadSimplex(s, -1, -1);</span>
+<span class="fc" id="L476">        return RobustPredicates.inSphereSign(simplexBuffer, queryBuffer, dimensions);</span>
+    }
+
+    /**
+     * Finds an alive simplex containing a point (possibly on its boundary) with a visibility walk starting at the
+     * last created simplex. Returns -1 if none is found.
+     *
+     * @param point point index.
+     * @return simplex id or -1.
+     */
+    private int locate(final int point) {
+<span class="fc" id="L487">        var s = last;</span>
+<span class="fc" id="L488">        final var limit = ntree + stride;</span>
+<span class="pc bpc" id="L489" title="1 of 2 branches missed.">        for (var step = 0; step &lt; limit; step++) {</span>
+<span class="fc" id="L490">            var next = -1;</span>
+<span class="fc" id="L491">            var outside = false;</span>
+<span class="fc" id="L492">            final var offset = random.nextInt(stride);</span>
+<span class="fc bfc" id="L493" title="All 2 branches covered.">            for (var k = 0; k &lt; stride; k++) {</span>
+<span class="fc" id="L494">                final var i = (k + offset) % stride;</span>
+<span class="fc bfc" id="L495" title="All 2 branches covered.">                if (orientReplaced(s, i, point) &lt; 0) {</span>
+<span class="fc" id="L496">                    outside = true;</span>
+<span class="fc" id="L497">                    next = neighbours[stride * s + i];</span>
+<span class="fc" id="L498">                    break;</span>
+                }
+            }
+<span class="fc bfc" id="L501" title="All 2 branches covered.">            if (!outside) {</span>
+<span class="fc" id="L502">                return s;</span>
+            }
+<span class="pc bpc" id="L504" title="1 of 2 branches missed.">            if (next &lt; 0) {</span>
+<span class="nc" id="L505">                return -1;</span>
+            }
+<span class="fc" id="L507">            s = next;</span>
+        }
+
+        // walk did not converge (degenerate cycling): exhaustive search
+<span class="nc bnc" id="L511" title="All 2 branches missed.">        for (var t = 0; t &lt; ntree; t++) {</span>
+<span class="nc bnc" id="L512" title="All 2 branches missed.">            if (status[t] &lt;= 0) {</span>
+<span class="nc" id="L513">                continue;</span>
+            }
+<span class="nc" id="L515">            var inside = true;</span>
+<span class="nc bnc" id="L516" title="All 4 branches missed.">            for (var i = 0; i &lt; stride &amp;&amp; inside; i++) {</span>
+<span class="nc bnc" id="L517" title="All 2 branches missed.">                inside = orientReplaced(t, i, point) &gt;= 0;</span>
+            }
+<span class="nc bnc" id="L519" title="All 2 branches missed.">            if (inside) {</span>
+<span class="nc" id="L520">                return t;</span>
+            }
+        }
+<span class="nc" id="L523">        return -1;</span>
+    }
+
+    /**
+     * Inserts a point into the triangulation.
+     *
+     * @param r point index.
+     * @throws TriangulatorException if the point is degenerate even after fuzzing.
+     */
+    private void insertPoint(final int r) throws TriangulatorException {
+<span class="pc bpc" id="L533" title="1 of 2 branches missed.">        for (var attempt = 0; attempt &lt; FUZZ_ATTEMPTS; attempt++) {</span>
+<span class="fc bfc" id="L534" title="All 2 branches covered.">            if (tryInsert(r)) {</span>
+<span class="fc" id="L535">                return;</span>
+            }
+<span class="fc bfc" id="L537" title="All 2 branches covered.">            for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L538">                coords[r * dimensions + j] += FUZZ * extent[j] * (random.nextDouble() - 0.5);</span>
+            }
+        }
+<span class="nc bnc" id="L541" title="All 2 branches missed.">        if (tryInsert(r)) {</span>
+<span class="nc" id="L542">            return;</span>
+        }
+<span class="nc" id="L544">        throw new TriangulatorException(&quot;points degenerate even after fuzzing&quot;);</span>
+    }
+
+    /**
+     * Attempts to insert a point. Nothing is modified if the point is degenerate.
+     *
+     * @param r point index.
+     * @return true if inserted, false if degenerate.
+     */
+    private boolean tryInsert(final int r) {
+<span class="fc" id="L554">        System.arraycopy(coords, r * dimensions, queryBuffer, 0, dimensions);</span>
+<span class="fc" id="L555">        final var start = locate(r);</span>
+<span class="pc bpc" id="L556" title="1 of 4 branches missed.">        if (start &lt; 0 || inSphereOfQuery(start) &lt;= 0) {</span>
+<span class="fc" id="L557">            return false;</span>
+        }
+
+<span class="fc" id="L560">        final var ncavity = collectCavity(start);</span>
+<span class="fc" id="L561">        final var nboundary = collectBoundary(ncavity, r);</span>
+<span class="pc bpc" id="L562" title="1 of 2 branches missed.">        if (nboundary &lt; 0) {</span>
+<span class="nc" id="L563">            return false;</span>
+        }
+<span class="fc" id="L565">        fillCavity(r, ncavity, nboundary);</span>
+<span class="fc" id="L566">        return true;</span>
+    }
+
+    /**
+     * Collects with a breadth first search over facet adjacency the simplices whose circumsphere strictly
+     * contains the point stored in the query buffer.
+     *
+     * @param start simplex containing the point.
+     * @return number of simplices in {@link #cavity}.
+     */
+    private int collectCavity(final int start) {
+<span class="fc" id="L577">        stamp += 2;</span>
+<span class="fc" id="L578">        var ncavity = 0;</span>
+<span class="fc" id="L579">        cavity = ensureCapacity(cavity, 1);</span>
+<span class="fc" id="L580">        cavity[ncavity++] = start;</span>
+<span class="fc" id="L581">        marks[start] = stamp;</span>
+<span class="fc" id="L582">        var head = 0;</span>
+<span class="fc bfc" id="L583" title="All 2 branches covered.">        while (head &lt; ncavity) {</span>
+<span class="fc" id="L584">            final var s = cavity[head++];</span>
+<span class="fc bfc" id="L585" title="All 2 branches covered.">            for (var i = 0; i &lt; stride; i++) {</span>
+<span class="fc" id="L586">                final var n = neighbours[stride * s + i];</span>
+<span class="fc bfc" id="L587" title="All 4 branches covered.">                if (n &lt; 0 || marks[n] &gt;= stamp) {</span>
+<span class="fc" id="L588">                    continue;</span>
+                }
+<span class="fc bfc" id="L590" title="All 2 branches covered.">                if (inSphereOfQuery(n) &gt; 0) {</span>
+<span class="fc" id="L591">                    marks[n] = stamp;</span>
+<span class="fc" id="L592">                    cavity = ensureCapacity(cavity, ncavity + 1);</span>
+<span class="fc" id="L593">                    cavity[ncavity++] = n;</span>
+                } else {
+<span class="fc" id="L595">                    marks[n] = stamp + 1;</span>
+                }
+            }
+<span class="fc" id="L598">        }</span>
+<span class="fc" id="L599">        return ncavity;</span>
+    }
+
+    /**
+     * Collects the facets of the cavity boundary and checks that the cavity is star-shaped with respect to the
+     * point.
+     *
+     * @param ncavity number of simplices in the cavity.
+     * @param point   index of the point being inserted.
+     * @return number of boundary facets, or -1 if the point sees some boundary facet from its wrong side or
+     * coplanar (degenerate).
+     */
+    private int collectBoundary(final int ncavity, final int point) {
+<span class="fc" id="L612">        var nboundary = 0;</span>
+<span class="fc bfc" id="L613" title="All 2 branches covered.">        for (var c = 0; c &lt; ncavity; c++) {</span>
+<span class="fc" id="L614">            final var s = cavity[c];</span>
+<span class="fc bfc" id="L615" title="All 2 branches covered.">            for (var i = 0; i &lt; stride; i++) {</span>
+<span class="fc" id="L616">                final var n = neighbours[stride * s + i];</span>
+<span class="fc bfc" id="L617" title="All 4 branches covered.">                if (n &gt;= 0 &amp;&amp; marks[n] == stamp) {</span>
+<span class="fc" id="L618">                    continue;</span>
+                }
+<span class="pc bpc" id="L620" title="1 of 2 branches missed.">                if (orientReplaced(s, i, point) &lt;= 0) {</span>
+<span class="nc" id="L621">                    return -1;</span>
+                }
+<span class="fc" id="L623">                nboundary++;</span>
+            }
+        }
+
+<span class="fc" id="L627">        ensureBoundaryCapacity(nboundary);</span>
+<span class="fc" id="L628">        var b = 0;</span>
+<span class="fc bfc" id="L629" title="All 2 branches covered.">        for (var c = 0; c &lt; ncavity; c++) {</span>
+<span class="fc" id="L630">            final var s = cavity[c];</span>
+<span class="fc bfc" id="L631" title="All 2 branches covered.">            for (var i = 0; i &lt; stride; i++) {</span>
+<span class="fc" id="L632">                final var n = neighbours[stride * s + i];</span>
+<span class="fc bfc" id="L633" title="All 4 branches covered.">                if (n &gt;= 0 &amp;&amp; marks[n] == stamp) {</span>
+<span class="fc" id="L634">                    continue;</span>
+                }
+<span class="fc" id="L636">                boundaryFacet[b] = i;</span>
+<span class="fc" id="L637">                boundaryOutside[b] = n;</span>
+<span class="fc" id="L638">                var outsideFacet = -1;</span>
+<span class="fc bfc" id="L639" title="All 2 branches covered.">                if (n &gt;= 0) {</span>
+<span class="pc bpc" id="L640" title="1 of 2 branches missed.">                    for (var k = 0; k &lt; stride; k++) {</span>
+<span class="fc bfc" id="L641" title="All 2 branches covered.">                        if (neighbours[stride * n + k] == s) {</span>
+<span class="fc" id="L642">                            outsideFacet = k;</span>
+<span class="fc" id="L643">                            break;</span>
+                        }
+                    }
+                }
+<span class="fc" id="L647">                boundaryOutsideFacet[b] = outsideFacet;</span>
+<span class="fc bfc" id="L648" title="All 2 branches covered.">                for (var k = 0; k &lt; stride; k++) {</span>
+<span class="fc" id="L649">                    boundaryVertices[stride * b + k] = vertices[stride * s + k];</span>
+                }
+<span class="fc" id="L651">                b++;</span>
+            }
+        }
+<span class="fc" id="L654">        return nboundary;</span>
+    }
+
+    /**
+     * Replaces the cavity by the simplices connecting the new point to each boundary facet, and links them.
+     *
+     * @param r         new point index.
+     * @param ncavity   number of simplices in the cavity.
+     * @param nboundary number of boundary facets.
+     */
+    private void fillCavity(final int r, final int ncavity, final int nboundary) {
+<span class="fc bfc" id="L665" title="All 2 branches covered.">        for (var c = 0; c &lt; ncavity; c++) {</span>
+<span class="fc" id="L666">            status[cavity[c]] = 0;</span>
+        }
+
+<span class="fc" id="L669">        pendingRidges.clear();</span>
+<span class="fc bfc" id="L670" title="All 2 branches covered.">        for (var b = 0; b &lt; nboundary; b++) {</span>
+<span class="fc" id="L671">            final var facet = boundaryFacet[b];</span>
+<span class="fc" id="L672">            boundaryVertices[stride * b + facet] = r;</span>
+
+            final int s;
+<span class="fc bfc" id="L675" title="All 2 branches covered.">            if (b &lt; ncavity) {</span>
+<span class="fc" id="L676">                s = cavity[b];</span>
+            } else {
+<span class="fc" id="L678">                ensureSimplexCapacity();</span>
+<span class="fc" id="L679">                s = ntree++;</span>
+            }
+<span class="fc bfc" id="L681" title="All 2 branches covered.">            for (var k = 0; k &lt; stride; k++) {</span>
+<span class="fc" id="L682">                vertices[stride * s + k] = boundaryVertices[stride * b + k];</span>
+            }
+<span class="fc" id="L684">            status[s] = 1;</span>
+<span class="fc" id="L685">            last = s;</span>
+
+            // facet opposite to the new point is shared with the simplex outside the cavity
+<span class="fc" id="L688">            final var out = boundaryOutside[b];</span>
+<span class="fc" id="L689">            neighbours[stride * s + facet] = out;</span>
+<span class="fc bfc" id="L690" title="All 2 branches covered.">            if (out &gt;= 0) {</span>
+<span class="fc" id="L691">                neighbours[stride * out + boundaryOutsideFacet[b]] = s;</span>
+            }
+
+            // remaining facets contain the new point and are shared with sibling new simplices
+<span class="fc bfc" id="L695" title="All 2 branches covered.">            for (var k = 0; k &lt; stride; k++) {</span>
+<span class="fc bfc" id="L696" title="All 2 branches covered.">                if (k == facet) {</span>
+<span class="fc" id="L697">                    continue;</span>
+                }
+<span class="fc" id="L699">                neighbours[stride * s + k] = -1;</span>
+                // ridge of the cavity boundary facet opposite to vertex k: the remaining non-new vertices
+<span class="fc" id="L701">                var n = 0;</span>
+<span class="fc bfc" id="L702" title="All 2 branches covered.">                for (var m = 0; m &lt; stride; m++) {</span>
+<span class="fc bfc" id="L703" title="All 4 branches covered.">                    if (m != facet &amp;&amp; m != k) {</span>
+<span class="fc" id="L704">                        ridgeBuffer[n++] = vertices[stride * s + m];</span>
+                    }
+                }
+<span class="fc" id="L707">                Arrays.sort(ridgeBuffer);</span>
+<span class="fc" id="L708">                final var ridgeKey = new RidgeKey(ridgeBuffer);</span>
+<span class="fc" id="L709">                final var other = pendingRidges.remove(ridgeKey);</span>
+<span class="fc bfc" id="L710" title="All 2 branches covered.">                if (other == null) {</span>
+<span class="fc" id="L711">                    pendingRidges.put(ridgeKey, stride * s + k);</span>
+                } else {
+<span class="fc" id="L713">                    neighbours[stride * s + k] = other / stride;</span>
+<span class="fc" id="L714">                    neighbours[other] = s;</span>
+                }
+            }
+        }
+<span class="fc" id="L718">    }</span>
+
+    /**
+     * Ensures capacity of an int array to hold the given number of elements.
+     *
+     * @param array array.
+     * @param size  required number of elements.
+     * @return same array or a bigger copy.
+     */
+    private static int[] ensureCapacity(final int[] array, final int size) {
+<span class="fc bfc" id="L728" title="All 2 branches covered.">        return size &gt; array.length ? Arrays.copyOf(array, Math.max(size, array.length * 2)) : array;</span>
+    }
+
+    /**
+     * Ensures capacity of the cavity boundary arrays.
+     *
+     * @param size required number of facets.
+     */
+    private void ensureBoundaryCapacity(final int size) {
+<span class="fc" id="L737">        boundaryVertices = ensureCapacity(boundaryVertices, stride * size);</span>
+<span class="fc" id="L738">        boundaryOutside = ensureCapacity(boundaryOutside, size);</span>
+<span class="fc" id="L739">        boundaryOutsideFacet = ensureCapacity(boundaryOutsideFacet, size);</span>
+<span class="fc" id="L740">        boundaryFacet = ensureCapacity(boundaryFacet, size);</span>
+<span class="fc" id="L741">    }</span>
+
+    /**
+     * Ensures there is room to store one more simplex.
+     */
+    private void ensureSimplexCapacity() {
+<span class="fc bfc" id="L747" title="All 2 branches covered.">        if (ntree == status.length) {</span>
+<span class="fc" id="L748">            final var capacity = status.length * 2;</span>
+<span class="fc" id="L749">            status = Arrays.copyOf(status, capacity);</span>
+<span class="fc" id="L750">            marks = Arrays.copyOf(marks, capacity);</span>
+<span class="fc" id="L751">            vertices = Arrays.copyOf(vertices, stride * capacity);</span>
+<span class="fc" id="L752">            neighbours = Arrays.copyOf(neighbours, stride * capacity);</span>
+        }
+<span class="fc" id="L754">    }</span>
+
+    /**
+     * Key of a ridge (a face of dimension {@code d - 2}) made of its sorted vertex ids.
+     */
+    private static final class RidgeKey {
+
+        /**
+         * Sorted vertex ids.
+         */
+        private final int[] ids;
+
+        /**
+         * Hash code of the ids.
+         */
+        private final int hash;
+
+        /**
+         * Constructor.
+         *
+         * @param sorted sorted vertex ids (copied).
+         */
+<span class="fc" id="L776">        private RidgeKey(final int[] sorted) {</span>
+<span class="fc" id="L777">            ids = sorted.clone();</span>
+<span class="fc" id="L778">            hash = Arrays.hashCode(ids);</span>
+<span class="fc" id="L779">        }</span>
+
+        /**
+         * Computes the hash code.
+         *
+         * @return hash code.
+         */
+        @Override
+        public int hashCode() {
+<span class="fc" id="L788">            return hash;</span>
+        }
+
+        /**
+         * Checks equality of the sorted vertex ids.
+         *
+         * @param obj other object.
+         * @return true if equal.
+         */
+        @Override
+        public boolean equals(final Object obj) {
+<span class="pc bpc" id="L799" title="1 of 4 branches missed.">            return obj instanceof RidgeKey other &amp;&amp; Arrays.equals(ids, other.ids);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

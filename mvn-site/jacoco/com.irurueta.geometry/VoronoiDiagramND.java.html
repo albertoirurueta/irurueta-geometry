@@ -1,0 +1,580 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VoronoiDiagramND.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">VoronoiDiagramND.java</span></div><h1>VoronoiDiagramND.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.InPlaceLU;
+import com.irurueta.algebra.SingularMatrixException;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Voronoi diagram of a set of points (sites) in any number of dimensions {@code d}, between
+ * {@link DelaunayTriangulatorND#MIN_DIMENSIONS} and {@link DelaunayTriangulatorND#MAX_DIMENSIONS}.
+ * &lt;p&gt;
+ * The Voronoi diagram partitions the space into cells, one for each site, made of the points that are closer to
+ * that site than to any other one. It is the dual of the Delaunay triangulation of the sites: Voronoi vertices are
+ * the circumcentres of the Delaunay simplices and Voronoi cells ({@link VoronoiCellND}) are dual to the sites.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * This class generalizes {@link VoronoiDiagram2D} and {@link VoronoiDiagram3D} with the following differences:
+ * &lt;/p&gt;
+ * &lt;ul&gt;
+ *     &lt;li&gt;The diagram is built from the triangulation of {@link DelaunayTriangulatorND}, which covers the whole
+ *     convex hull of the sites.&lt;/li&gt;
+ *     &lt;li&gt;Voronoi vertices are the circumcentres of the Delaunay simplices, obtained by solving a {@code d x d}
+ *     linear system with {@link InPlaceLU} on reusable buffers. Vertices closer than a tolerance relative to the
+ *     size of the sites (cospherical sites, such as the corners of a hypercube, share the circumsphere of several
+ *     simplices) are merged.&lt;/li&gt;
+ *     &lt;li&gt;No ordered edge or face structures are exposed: a cell is described by its site, its neighbour sites,
+ *     its vertices and whether it is bounded.&lt;/li&gt;
+ *     &lt;li&gt;Nearest site queries use a {@link KDTreeND} built over copies of the distinct sites.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * &lt;p&gt;
+ * Limits: the number of Delaunay simplices (and thus of Voronoi vertices) can grow as {@code O(n^ceil(d/2))} for
+ * {@code n} sites, and the robustness of the floating point computations of circumcentres degrades as the
+ * dimension grows. For nearest site queries in more than about 6 to 8 dimensions a {@link KDTreeND} on the sites
+ * is usually preferable to building a full diagram.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be built and queried from a single thread for
+ * performance reasons.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * See &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/voronoi-diagrams.html&quot;&gt;
+ * the Voronoi diagrams documentation&lt;/a&gt; for further details.
+ * &lt;/p&gt;
+ * &lt;p&gt;
+ * Bibliography:
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-de-berg&quot;&gt;bib-de-berg&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-bowyer&quot;&gt;bib-bowyer&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-watson&quot;&gt;bib-watson&lt;/a&gt;,
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/reference.html#bib-shewchuk&quot;&gt;bib-shewchuk&lt;/a&gt;.
+ * &lt;/p&gt;
+ *
+ * @param &lt;P&gt; type of the sites.
+ */
+public final class VoronoiDiagramND&lt;P extends Point&lt;P&gt;&gt; {
+
+    /**
+     * Relative tolerance (to the size of the bounding box of the sites) below which Voronoi vertices are merged.
+     * It is looser than the tolerance used for degeneracy tests on purpose: circumcentres of cospherical sites are
+     * computed from different simplices and differ by round-off error that grows with the circumradius.
+     */
+    private static final double MERGE_TOLERANCE = 1e-9;
+
+    /**
+     * Sites, as provided.
+     */
+    private final List&lt;P&gt; sites;
+
+    /**
+     * Number of dimensions.
+     */
+    private final int dimensions;
+
+    /**
+     * Indices (in {@link #sites}) of the first occurrence of each distinct site.
+     */
+    private final List&lt;Integer&gt; distinctSites;
+
+    /**
+     * For each site, index of its first occurrence.
+     */
+    private final int[] firstOccurrence;
+
+    /**
+     * Delaunay simplices, using indices of {@link #sites} (positively oriented).
+     */
+    private final List&lt;int[]&gt; simplices;
+
+    /**
+     * Voronoi vertices.
+     */
+    private final List&lt;double[]&gt; vertices;
+
+    /**
+     * Cells, one for each site (duplicates share the instance of their first occurrence).
+     */
+    private final List&lt;VoronoiCellND&lt;P&gt;&gt; cells;
+
+    /**
+     * Tree to find the nearest site.
+     */
+    private final KDTreeND tree;
+
+    /**
+     * Constructor.
+     *
+     * @param sites sites of the diagram. Duplicated sites are merged (they share the cell of their first
+     *              occurrence).
+     * @throws IllegalArgumentException if sites are null or empty, contain null elements, do not share the same
+     *                                  number of dimensions, or their dimension is not between
+     *                                  {@link DelaunayTriangulatorND#MIN_DIMENSIONS} and
+     *                                  {@link DelaunayTriangulatorND#MAX_DIMENSIONS}.
+     * @throws VoronoiException         if there are less than {@code d + 1} distinct sites, they lie in an affine
+     *                                  subspace of dimension lower than {@code d}, have non-finite coordinates or
+     *                                  the diagram cannot be computed (e.g. non-finite circumcentres).
+     */
+<span class="fc" id="L136">    public VoronoiDiagramND(final List&lt;P&gt; sites) throws VoronoiException {</span>
+        final DelaunayTriangulatorND.Triangulation triangulation;
+        try {
+<span class="fc" id="L139">            triangulation = new DelaunayTriangulatorND&lt;P&gt;().triangulate(sites);</span>
+<span class="fc" id="L140">        } catch (final TriangulatorException e) {</span>
+<span class="fc" id="L141">            throw new VoronoiException(&quot;unable to triangulate the sites&quot;, e);</span>
+<span class="fc" id="L142">        }</span>
+
+<span class="fc" id="L144">        this.sites = List.copyOf(sites);</span>
+<span class="fc" id="L145">        final var n = this.sites.size();</span>
+<span class="fc" id="L146">        final var d = this.sites.getFirst().getDimensions();</span>
+<span class="fc" id="L147">        dimensions = d;</span>
+<span class="fc" id="L148">        distinctSites = triangulation.uniqueToOriginal();</span>
+<span class="fc" id="L149">        simplices = triangulation.simplices();</span>
+
+<span class="fc" id="L151">        firstOccurrence = new int[n];</span>
+<span class="fc" id="L152">        final var seen = new HashMap&lt;List&lt;Double&gt;, Integer&gt;();</span>
+<span class="fc" id="L153">        final var coordinates = new double[n * d];</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L155">            final var point = this.sites.get(i);</span>
+<span class="fc" id="L156">            final var key = new ArrayList&lt;Double&gt;(d);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L158">                final var value = point.getInhomogeneousCoordinate(j);</span>
+<span class="fc" id="L159">                coordinates[i * d + j] = value;</span>
+                // adding zero converts negative zeros to positive ones, so that they compare as equal
+<span class="fc" id="L161">                key.add(value + 0.0);</span>
+            }
+<span class="fc" id="L163">            final var first = seen.putIfAbsent(key, i);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">            firstOccurrence[i] = first == null ? i : first;</span>
+        }
+
+<span class="fc" id="L167">        final var tolerance = MERGE_TOLERANCE * size(coordinates, distinctSites, d);</span>
+<span class="fc" id="L168">        final var vertexOf = new int[simplices.size()];</span>
+<span class="fc" id="L169">        final var computed = new ArrayList&lt;double[]&gt;();</span>
+<span class="fc" id="L170">        buildVertices(coordinates, d, tolerance, vertexOf, computed);</span>
+<span class="fc" id="L171">        vertices = List.copyOf(computed);</span>
+
+<span class="fc" id="L173">        cells = buildCells(triangulation, vertexOf);</span>
+<span class="fc" id="L174">        tree = buildTree(coordinates, d);</span>
+<span class="fc" id="L175">    }</span>
+
+    /**
+     * Gets the sites of this diagram.
+     *
+     * @return unmodifiable list of sites, in the order they were provided.
+     */
+    public List&lt;P&gt; getSites() {
+<span class="fc" id="L183">        return sites;</span>
+    }
+
+    /**
+     * Gets the number of sites, duplicates included.
+     *
+     * @return number of sites.
+     */
+    public int getNumSites() {
+<span class="fc" id="L192">        return sites.size();</span>
+    }
+
+    /**
+     * Gets the number of distinct sites (duplicates are counted once).
+     *
+     * @return number of distinct sites.
+     */
+    public int getNumDistinctSites() {
+<span class="fc" id="L201">        return distinctSites.size();</span>
+    }
+
+    /**
+     * Gets the number of dimensions of the diagram.
+     *
+     * @return number of dimensions.
+     */
+    public int getDimensions() {
+<span class="fc" id="L210">        return dimensions;</span>
+    }
+
+    /**
+     * Gets the Voronoi vertices, which are the (merged) circumcentres of the Delaunay simplices.
+     *
+     * @return copies of the vertices, as coordinate arrays of {@code d} values.
+     */
+    public List&lt;double[]&gt; getVertices() {
+<span class="fc" id="L219">        return copyOf(vertices);</span>
+    }
+
+    /**
+     * Gets the Voronoi cells.
+     *
+     * @return unmodifiable list with one cell for each site. Duplicated sites share the cell of their first
+     * occurrence.
+     */
+    public List&lt;VoronoiCellND&lt;P&gt;&gt; getCells() {
+<span class="fc" id="L229">        return cells;</span>
+    }
+
+    /**
+     * Gets the cell of a site.
+     *
+     * @param index index of the site.
+     * @return cell of the site (the cell of the first occurrence for duplicated sites).
+     * @throws IndexOutOfBoundsException if the index is out of range.
+     */
+    public VoronoiCellND&lt;P&gt; getCell(final int index) {
+<span class="fc" id="L240">        return cells.get(index);</span>
+    }
+
+    /**
+     * Gets the Delaunay simplices the diagram is built from.
+     *
+     * @return copies of the simplices, each one with {@code d + 1} indices of {@link #getSites()} (first
+     * occurrence of each site), positively oriented.
+     */
+    public List&lt;int[]&gt; getDelaunaySimplices() {
+<span class="fc" id="L250">        final var result = new ArrayList&lt;int[]&gt;(simplices.size());</span>
+<span class="fc bfc" id="L251" title="All 2 branches covered.">        for (final var simplex : simplices) {</span>
+<span class="fc" id="L252">            result.add(simplex.clone());</span>
+<span class="fc" id="L253">        }</span>
+<span class="fc" id="L254">        return result;</span>
+    }
+
+    /**
+     * Clips every cell of this diagram with a box.
+     *
+     * @param box box to clip the cells with.
+     * @return one clipped cell for each site, in the order of {@link #getCells()} (duplicated sites share the
+     * clipped cell of their first occurrence). Cells that do not intersect the box have an empty clipped cell
+     * (see {@link VoronoiCellND.ClippedCell#isEmpty()}).
+     * @throws IllegalArgumentException if the box is invalid or a cell exceeds
+     *                                  {@link VoronoiCellND#MAX_CLIP_SUBSETS} (see
+     *                                  {@link VoronoiCellND#clip(Box)}).
+     */
+    public List&lt;VoronoiCellND.ClippedCell&gt; getClippedCells(final Box&lt;P&gt; box) {
+<span class="fc" id="L269">        final var result = new ArrayList&lt;VoronoiCellND.ClippedCell&gt;(cells.size());</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        for (var i = 0; i &lt; cells.size(); i++) {</span>
+<span class="fc bfc" id="L271" title="All 2 branches covered.">            if (firstOccurrence[i] == i) {</span>
+<span class="fc" id="L272">                result.add(cells.get(i).clip(box));</span>
+            } else {
+<span class="fc" id="L274">                result.add(result.get(firstOccurrence[i]));</span>
+            }
+        }
+<span class="fc" id="L277">        return List.copyOf(result);</span>
+    }
+
+    /**
+     * Finds the index of the site that is nearest to a point.
+     *
+     * @param point point to be checked.
+     * @return index of the nearest site (the first occurrence if it is duplicated).
+     * @throws IllegalArgumentException if the point is null, has a different number of dimensions or non-finite
+     *                                  coordinates.
+     */
+    public int findNearestSiteIndex(final P point) {
+<span class="fc" id="L289">        final var query = new InhomogeneousPointND(readQuery(point, dimensions));</span>
+<span class="fc" id="L290">        return distinctSites.get(tree.nearestIndex(query));</span>
+    }
+
+    /**
+     * Finds the site that is nearest to a point.
+     *
+     * @param point point to be checked.
+     * @return nearest site.
+     * @throws IllegalArgumentException if the point is null, has a different number of dimensions or non-finite
+     *                                  coordinates.
+     */
+    public P findNearestSite(final P point) {
+<span class="fc" id="L302">        return sites.get(findNearestSiteIndex(point));</span>
+    }
+
+    /**
+     * Makes a deep copy of a list of coordinate arrays.
+     *
+     * @param arrays arrays to be copied.
+     * @return new list with copies of the arrays.
+     */
+    static List&lt;double[]&gt; copyOf(final List&lt;double[]&gt; arrays) {
+<span class="fc" id="L312">        final var result = new ArrayList&lt;double[]&gt;(arrays.size());</span>
+<span class="fc bfc" id="L313" title="All 2 branches covered.">        for (final var array : arrays) {</span>
+<span class="fc" id="L314">            result.add(array.clone());</span>
+<span class="fc" id="L315">        }</span>
+<span class="fc" id="L316">        return result;</span>
+    }
+
+    /**
+     * Reads and validates the coordinates of a query point.
+     *
+     * @param point      point to be read.
+     * @param dimensions expected number of dimensions.
+     * @param &lt;P&gt;        type of the point.
+     * @return coordinates of the point.
+     * @throws IllegalArgumentException if the point is null, has a different number of dimensions or non-finite
+     *                                  coordinates.
+     */
+    static &lt;P extends Point&lt;P&gt;&gt; double[] readQuery(final P point, final int dimensions) {
+<span class="fc bfc" id="L330" title="All 2 branches covered.">        if (point == null) {</span>
+<span class="fc" id="L331">            throw new IllegalArgumentException(&quot;point must not be null&quot;);</span>
+        }
+<span class="fc bfc" id="L333" title="All 2 branches covered.">        if (point.getDimensions() != dimensions) {</span>
+<span class="fc" id="L334">            throw new IllegalArgumentException(&quot;point must have &quot; + dimensions + &quot; dimensions&quot;);</span>
+        }
+<span class="fc" id="L336">        final var result = new double[dimensions];</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">        for (var j = 0; j &lt; dimensions; j++) {</span>
+<span class="fc" id="L338">            result[j] = point.getInhomogeneousCoordinate(j);</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">            if (!Double.isFinite(result[j])) {</span>
+<span class="fc" id="L340">                throw new IllegalArgumentException(&quot;point must have finite coordinates&quot;);</span>
+            }
+        }
+<span class="fc" id="L343">        return result;</span>
+    }
+
+    /**
+     * Computes the largest extent of the bounding box of the distinct sites.
+     *
+     * @param coordinates row-major coordinates of all the sites.
+     * @param distinct    indices of the distinct sites.
+     * @param d           number of dimensions.
+     * @return largest extent.
+     */
+    private static double size(final double[] coordinates, final List&lt;Integer&gt; distinct, final int d) {
+<span class="fc" id="L355">        var size = 0.0;</span>
+<span class="fc bfc" id="L356" title="All 2 branches covered.">        for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L357">            var min = Double.POSITIVE_INFINITY;</span>
+<span class="fc" id="L358">            var max = Double.NEGATIVE_INFINITY;</span>
+<span class="fc bfc" id="L359" title="All 2 branches covered.">            for (final var index : distinct) {</span>
+<span class="fc" id="L360">                final var value = coordinates[index * d + j];</span>
+<span class="fc" id="L361">                min = Math.min(min, value);</span>
+<span class="fc" id="L362">                max = Math.max(max, value);</span>
+<span class="fc" id="L363">            }</span>
+<span class="fc" id="L364">            size = Math.max(size, max - min);</span>
+        }
+<span class="fc" id="L366">        return size;</span>
+    }
+
+    /**
+     * Computes the circumcentre of every Delaunay simplex and merges the ones closer than a tolerance.
+     *
+     * @param coordinates row-major coordinates of all the sites.
+     * @param d           number of dimensions.
+     * @param tolerance   distance below which vertices are merged.
+     * @param vertexOf    array where the vertex index of each simplex is stored.
+     * @param result      list where distinct vertices are stored.
+     * @throws VoronoiException if a circumcentre cannot be computed or is not finite.
+     */
+    private void buildVertices(final double[] coordinates, final int d, final double tolerance,
+                               final int[] vertexOf, final List&lt;double[]&gt; result) throws VoronoiException {
+<span class="fc" id="L381">        final var a = new double[d * d];</span>
+<span class="fc" id="L382">        final var pivot = new int[d];</span>
+<span class="fc" id="L383">        final var grid = new HashMap&lt;GridKey, List&lt;Integer&gt;&gt;();</span>
+<span class="fc" id="L384">        final var cell = new long[d];</span>
+<span class="fc" id="L385">        final var base = new long[d];</span>
+<span class="fc" id="L386">        final var other = new long[d];</span>
+<span class="fc" id="L387">        final var step = 2.0 * tolerance;</span>
+<span class="fc bfc" id="L388" title="All 2 branches covered.">        for (var s = 0; s &lt; simplices.size(); s++) {</span>
+<span class="fc" id="L389">            final var centre = circumcentre(simplices.get(s), coordinates, d, a, pivot);</span>
+
+<span class="fc bfc" id="L391" title="All 2 branches covered.">            for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L392">                final var scaled = Math.floor(centre[j] / step);</span>
+<span class="fc" id="L393">                base[j] = (long) scaled;</span>
+                // position within the grid cell: neighbours closer than the tolerance can only lie in the
+                // adjacent cell at the nearest side
+<span class="fc bfc" id="L396" title="All 2 branches covered.">                other[j] = centre[j] - scaled * step &lt; tolerance ? base[j] - 1 : base[j] + 1;</span>
+            }
+
+<span class="fc" id="L399">            var found = -1;</span>
+<span class="fc bfc" id="L400" title="All 4 branches covered.">            for (var mask = 0; mask &lt; (1 &lt;&lt; d) &amp;&amp; found &lt; 0; mask++) {</span>
+<span class="fc bfc" id="L401" title="All 2 branches covered.">                for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc bfc" id="L402" title="All 2 branches covered.">                    cell[j] = (mask &gt;&gt; j &amp; 1) == 0 ? base[j] : other[j];</span>
+                }
+<span class="fc" id="L404">                final var candidates = grid.get(new GridKey(cell));</span>
+<span class="fc bfc" id="L405" title="All 2 branches covered.">                if (candidates != null) {</span>
+<span class="fc" id="L406">                    found = findClose(candidates, result, centre, tolerance);</span>
+                }
+            }
+
+<span class="fc bfc" id="L410" title="All 2 branches covered.">            if (found &lt; 0) {</span>
+<span class="fc" id="L411">                found = result.size();</span>
+<span class="fc" id="L412">                result.add(centre);</span>
+<span class="fc" id="L413">                grid.computeIfAbsent(new GridKey(base.clone()), k -&gt; new ArrayList&lt;&gt;()).add(found);</span>
+            }
+<span class="fc" id="L415">            vertexOf[s] = found;</span>
+        }
+<span class="fc" id="L417">    }</span>
+
+    /**
+     * Finds a vertex closer than a tolerance to a point.
+     *
+     * @param candidates indices of the vertices to be checked.
+     * @param vertices   all vertices.
+     * @param point      point to be checked.
+     * @param tolerance  maximum difference in any coordinate.
+     * @return index of the vertex or -1 if none is close enough.
+     */
+    private static int findClose(final List&lt;Integer&gt; candidates, final List&lt;double[]&gt; vertices,
+                                 final double[] point, final double tolerance) {
+<span class="pc bpc" id="L430" title="1 of 2 branches missed.">        for (final var candidate : candidates) {</span>
+<span class="fc" id="L431">            final var vertex = vertices.get(candidate);</span>
+<span class="fc" id="L432">            var close = true;</span>
+<span class="pc bpc" id="L433" title="1 of 4 branches missed.">            for (var j = 0; j &lt; point.length &amp;&amp; close; j++) {</span>
+<span class="pc bpc" id="L434" title="1 of 2 branches missed.">                close = Math.abs(vertex[j] - point[j]) &lt;= tolerance;</span>
+            }
+<span class="pc bpc" id="L436" title="1 of 2 branches missed.">            if (close) {</span>
+<span class="fc" id="L437">                return candidate;</span>
+            }
+<span class="nc" id="L439">        }</span>
+<span class="nc" id="L440">        return -1;</span>
+    }
+
+    /**
+     * Computes the circumcentre of a simplex by solving {@code 2 (p_i - p_0) . x = |p_i - p_0|^2} for the
+     * circumcentre {@code x} relative to the first vertex.
+     *
+     * @param simplex     indices of the {@code d + 1} vertices of the simplex.
+     * @param coordinates row-major coordinates of all the sites.
+     * @param d           number of dimensions.
+     * @param a           reusable column-major {@code d x d} buffer.
+     * @param pivot       reusable pivot buffer of {@code d} values.
+     * @return circumcentre.
+     * @throws VoronoiException if the simplex is degenerate or the circumcentre is not finite.
+     */
+    private static double[] circumcentre(final int[] simplex, final double[] coordinates, final int d,
+                                         final double[] a, final int[] pivot) throws VoronoiException {
+<span class="fc" id="L457">        final var origin = simplex[0] * d;</span>
+<span class="fc" id="L458">        final var b = new double[d];</span>
+<span class="fc bfc" id="L459" title="All 2 branches covered.">        for (var i = 1; i &lt;= d; i++) {</span>
+<span class="fc" id="L460">            final var offset = simplex[i] * d;</span>
+<span class="fc" id="L461">            var sqrNorm = 0.0;</span>
+<span class="fc bfc" id="L462" title="All 2 branches covered.">            for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L463">                final var diff = coordinates[offset + j] - coordinates[origin + j];</span>
+<span class="fc" id="L464">                a[i - 1 + j * d] = 2.0 * diff;</span>
+<span class="fc" id="L465">                sqrNorm += diff * diff;</span>
+            }
+<span class="fc" id="L467">            b[i - 1] = sqrNorm;</span>
+        }
+        try {
+<span class="fc" id="L470">            InPlaceLU.solveInPlace(a, d, pivot, b);</span>
+<span class="nc" id="L471">        } catch (final SingularMatrixException e) {</span>
+<span class="nc" id="L472">            throw new VoronoiException(&quot;degenerate simplex: circumcentre cannot be computed&quot;, e);</span>
+<span class="fc" id="L473">        }</span>
+<span class="fc bfc" id="L474" title="All 2 branches covered.">        for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L475">            b[j] += coordinates[origin + j];</span>
+<span class="pc bpc" id="L476" title="1 of 2 branches missed.">            if (!Double.isFinite(b[j])) {</span>
+<span class="nc" id="L477">                throw new VoronoiException(&quot;circumcentre is not finite&quot;);</span>
+            }
+        }
+<span class="fc" id="L480">        return b;</span>
+    }
+
+    /**
+     * Builds the cells of all sites.
+     *
+     * @param triangulation triangulation of the sites.
+     * @param vertexOf      vertex index of each simplex.
+     * @return unmodifiable list of cells.
+     */
+    private List&lt;VoronoiCellND&lt;P&gt;&gt; buildCells(final DelaunayTriangulatorND.Triangulation triangulation,
+                                              final int[] vertexOf) {
+<span class="fc" id="L492">        final var n = sites.size();</span>
+<span class="fc" id="L493">        final var vertexSets = new ArrayList&lt;Set&lt;Integer&gt;&gt;(n);</span>
+<span class="fc" id="L494">        final var neighborSets = new ArrayList&lt;Set&lt;Integer&gt;&gt;(n);</span>
+<span class="fc bfc" id="L495" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L496" title="All 2 branches covered.">            final var distinct = firstOccurrence[i] == i;</span>
+<span class="fc bfc" id="L497" title="All 2 branches covered.">            vertexSets.add(distinct ? new TreeSet&lt;&gt;() : null);</span>
+<span class="fc bfc" id="L498" title="All 2 branches covered.">            neighborSets.add(distinct ? new TreeSet&lt;&gt;() : null);</span>
+        }
+
+<span class="fc" id="L501">        final var onHull = new boolean[n];</span>
+<span class="fc" id="L502">        final var neighbours = triangulation.neighbours();</span>
+<span class="fc bfc" id="L503" title="All 2 branches covered.">        for (var s = 0; s &lt; simplices.size(); s++) {</span>
+<span class="fc" id="L504">            final var simplex = simplices.get(s);</span>
+<span class="fc bfc" id="L505" title="All 2 branches covered.">            for (var i = 0; i &lt;= dimensions; i++) {</span>
+<span class="fc" id="L506">                vertexSets.get(simplex[i]).add(vertexOf[s]);</span>
+<span class="fc bfc" id="L507" title="All 2 branches covered.">                for (var k = 0; k &lt;= dimensions; k++) {</span>
+<span class="fc bfc" id="L508" title="All 2 branches covered.">                    if (k != i) {</span>
+<span class="fc" id="L509">                        neighborSets.get(simplex[i]).add(simplex[k]);</span>
+                    }
+                }
+<span class="fc bfc" id="L512" title="All 2 branches covered.">                if (neighbours.get(s)[i] &lt; 0) {</span>
+                    // the facet opposite to vertex i belongs to the convex hull
+<span class="fc bfc" id="L514" title="All 2 branches covered.">                    for (var k = 0; k &lt;= dimensions; k++) {</span>
+<span class="fc bfc" id="L515" title="All 2 branches covered.">                        if (k != i) {</span>
+<span class="fc" id="L516">                            onHull[simplex[k]] = true;</span>
+                        }
+                    }
+                }
+            }
+        }
+
+<span class="fc" id="L523">        final var result = new ArrayList&lt;VoronoiCellND&lt;P&gt;&gt;(n);</span>
+<span class="fc bfc" id="L524" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L525" title="All 2 branches covered.">            if (firstOccurrence[i] != i) {</span>
+<span class="fc" id="L526">                result.add(result.get(firstOccurrence[i]));</span>
+<span class="fc" id="L527">                continue;</span>
+            }
+<span class="fc" id="L529">            final var vertexIndices = new ArrayList&lt;&gt;(vertexSets.get(i));</span>
+<span class="fc" id="L530">            final var cellVertices = new ArrayList&lt;double[]&gt;(vertexIndices.size());</span>
+<span class="fc bfc" id="L531" title="All 2 branches covered.">            for (final var index : vertexIndices) {</span>
+<span class="fc" id="L532">                cellVertices.add(vertices.get(index));</span>
+<span class="fc" id="L533">            }</span>
+<span class="fc" id="L534">            final var neighborIndices = new ArrayList&lt;&gt;(neighborSets.get(i));</span>
+<span class="fc" id="L535">            final var neighborSites = new ArrayList&lt;P&gt;(neighborIndices.size());</span>
+<span class="fc bfc" id="L536" title="All 2 branches covered.">            for (final var index : neighborIndices) {</span>
+<span class="fc" id="L537">                neighborSites.add(sites.get(index));</span>
+<span class="fc" id="L538">            }</span>
+<span class="fc bfc" id="L539" title="All 2 branches covered.">            result.add(new VoronoiCellND&lt;&gt;(i, sites.get(i), !onHull[i], vertexIndices, cellVertices,</span>
+                    neighborIndices, neighborSites));
+        }
+<span class="fc" id="L542">        return List.copyOf(result);</span>
+    }
+
+    /**
+     * Builds the tree used to find the nearest site. There are always at least {@code d + 1 &gt;=}
+     * {@link KDTree#MIN_PTS} distinct sites, so a brute force search is never needed.
+     *
+     * @param coordinates row-major coordinates of all the sites.
+     * @param d           number of dimensions.
+     * @return tree over the distinct sites.
+     */
+    private KDTreeND buildTree(final double[] coordinates, final int d) {
+<span class="fc" id="L554">        final var points = new ArrayList&lt;InhomogeneousPointND&gt;(distinctSites.size());</span>
+<span class="fc bfc" id="L555" title="All 2 branches covered.">        for (final var index : distinctSites) {</span>
+<span class="fc" id="L556">            points.add(new InhomogeneousPointND(Arrays.copyOfRange(coordinates, index * d,</span>
+<span class="fc" id="L557">                    (index + 1) * d)));</span>
+<span class="fc" id="L558">        }</span>
+<span class="fc" id="L559">        return new KDTreeND(points);</span>
+    }
+
+    /**
+     * Key of a grid cell used to merge vertices.
+     *
+     * @param cell indices of the grid cell along each dimension.
+     */
+<span class="fc" id="L567">    private record GridKey(long[] cell) {</span>
+
+        @Override
+        public boolean equals(final Object obj) {
+<span class="pc bpc" id="L571" title="1 of 4 branches missed.">            return obj instanceof GridKey other &amp;&amp; Arrays.equals(cell, other.cell);</span>
+        }
+
+        @Override
+        public int hashCode() {
+<span class="fc" id="L576">            return Arrays.hashCode(cell);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

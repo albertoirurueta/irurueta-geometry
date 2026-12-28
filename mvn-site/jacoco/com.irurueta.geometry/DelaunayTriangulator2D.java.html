@@ -1,0 +1,679 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DelaunayTriangulator2D.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-geometry</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.geometry</a> &gt; <span class="el_source">DelaunayTriangulator2D.java</span></div><h1>DelaunayTriangulator2D.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.geometry;
+
+import com.irurueta.algebra.RobustPredicates;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Triangulator of 2D point sets using a Delaunay triangulation.
+ * &lt;p&gt;
+ * The implementation is a port of the algorithm described in the Delaunay triangulation section of Numerical
+ * Recipes 3rd edition (Press et al., 2007, {@code delaunay.h}): a super-triangle, random order insertion,
+ * a triangle tree with daughters and edge flips using an in-circle test, with fuzzing of degenerate points.
+ * &lt;p&gt;
+ * Semantics:
+ * &lt;ul&gt;
+ *     &lt;li&gt;The {@link #triangulate(List)} and {@link #triangulate(List, List)} overloads always treat the list as
+ *     an unordered point set. The result is the Delaunay triangulation of the convex hull of the points (triangles
+ *     are counter-clockwise and satisfy the empty circumcircle property).&lt;/li&gt;
+ *     &lt;li&gt;{@link #triangulate(Polygon2D)} first checks whether the polygon is convex. A convex polygon is
+ *     triangulated with the pure algorithm (the convex hull is the polygon itself, so its boundary is preserved).
+ *     A non-convex polygon cannot be triangulated by a pure Delaunay triangulation without altering its
+ *     boundary, so it is triangulated using a boundary preserving algorithm.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * The triangles always cover the convex hull of the distinct points: the result of the algorithm above is checked,
+ * and if it misses area (thin inputs can lose hull triangles, because the finite super-triangle is thin too and
+ * many circumcircles contain its vertices) the hull is triangulated again with a sweep followed by edge flips
+ * (see de Berg et al., Computational Geometry, 3rd ed., chapters 1 and 9, only as background). If it still cannot
+ * be covered a {@link TriangulatorException} is thrown instead of returning an incomplete result.
+ * &lt;p&gt;
+ * Instances of this class are not thread-safe: they are meant to be configured and executed from a single thread
+ * for performance reasons.
+ * &lt;p&gt;
+ * See the documentation page
+ * &lt;a href=&quot;https://albertoirurueta.github.io/irurueta-geometry/irurueta-geometry/latest/triangulation-delaunay.html&quot;&gt;Triangulation: Delaunay&lt;/a&gt;.
+ */
+public class DelaunayTriangulator2D extends Triangulator2D {
+
+    /**
+     * Relative tolerance used to detect colinear points and convex corners.
+     */
+    static final double RELATIVE_TOLERANCE = 1e-12;
+
+    /**
+     * Factor bounding the area error of a triangle caused by the rounding of its coordinates.
+     */
+    private static final double ROUNDING_FACTOR = 4.0;
+
+    /**
+     * Tolerance, relative to the area of the convex hull, of the area covered by the triangles of the Delaunay
+     * engine for them to be accepted. It is strict because the engine only loses area when it discards hull
+     * triangles, which is a defect and not a rounding effect.
+     */
+    private static final double ENGINE_COVERAGE_TOLERANCE = 1e-9;
+
+    /**
+     * Tolerance, relative to the area of the convex hull, of the area covered by the triangles of the sweep for
+     * them to be accepted. It is looser than {@link #ENGINE_COVERAGE_TOLERANCE} because the sweep only misses the
+     * triangles discarded as degenerate after the flips, and in dense inputs (e.g. a circle of 100000 points)
+     * they add up to about 4e-9 of the hull, so a single strict value would make valid inputs throw.
+     */
+    private static final double SWEEP_COVERAGE_TOLERANCE = 1e-6;
+
+    /**
+     * Triangulator used for non-convex polygons, reused between calls.
+     */
+<span class="fc" id="L85">    private final ConstrainedDelaunayTriangulator2D constrainedTriangulator =</span>
+            new ConstrainedDelaunayTriangulator2D();
+
+    /**
+     * Constructor.
+     */
+<span class="fc" id="L91">    public DelaunayTriangulator2D() {</span>
+        // no action needed
+<span class="fc" id="L93">    }</span>
+
+    /**
+     * Returns triangulator method.
+     *
+     * @return Triangulator method.
+     */
+    @Override
+    public TriangulatorMethod getMethod() {
+<span class="fc" id="L102">        return TriangulatorMethod.DELAUNAY_TRIANGULATOR;</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles.
+     * Convex polygons are triangulated using the pure Delaunay algorithm, non-convex polygons use a boundary
+     * preserving algorithm, so the polygon boundary is always preserved.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final Polygon2D polygon) throws TriangulatorException {
+<span class="fc" id="L117">        return triangulate(polygon, null);</span>
+    }
+
+    /**
+     * Triangulates provided polygon by dividing it into a set of triangles, also providing the indices of the
+     * vertices of each triangle.
+     *
+     * @param polygon Polygon to be triangulated.
+     * @param indices List where indices of original polygon vertices will be stored (cleared first, one
+     *                {@code int[3]} per returned triangle, in the same order). If null, indices won't be stored.
+     * @return List of triangles forming the polygon that has been triangulated.
+     * @throws TriangulatorException Raised if triangulation cannot be done.
+     *                               Usually this indicates numerical instability or polygon degeneracy.
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final Polygon2D polygon, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L134">        return triangulatePolygon(polygon.getVertices(), indices);</span>
+    }
+
+    /**
+     * Triangulates a set of points. The result is the Delaunay triangulation of their convex hull.
+     *
+     * @param vertices List of points.
+     * @return List of triangles.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               points, colinear or coincident points, or non-finite points).
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final List&lt;Point2D&gt; vertices) throws TriangulatorException {
+<span class="fc" id="L147">        return triangulate(vertices, null);</span>
+    }
+
+    /**
+     * Triangulates a set of points. The result is the Delaunay triangulation of their convex hull.
+     * Duplicated points are merged (triangles refer to the first occurrence of each point), degenerate triangles
+     * (zero or negative area in the original coordinates, which may appear when degenerate points are fuzzed)
+     * are discarded, and the thin triangles along the convex hull that the finite super-triangle of the
+     * Numerical Recipes algorithm can miss are restored (and made Delaunay with edge flips). If the result still
+     * does not cover the convex hull, it is rebuilt with a sweep and edge flips, so the whole convex hull is always
+     * covered or an exception is thrown.
+     *
+     * @param vertices List of points.
+     * @param indices  List where indices of original points of each triangle will be stored (cleared first),
+     *                 counter-clockwise. If null, indices won't be stored.
+     * @return List of triangles. Triangles use the original point instances.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               points, colinear or coincident points, non-finite points, or points so thin
+     *                               that the convex hull cannot be covered by non-degenerate triangles).
+     */
+    @Override
+    public List&lt;Triangle2D&gt; triangulate(final List&lt;Point2D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc" id="L170">        return buildTriangles(vertices, triangulateForVoronoi(vertices).triangles(), indices);</span>
+    }
+
+    /**
+     * Triangulates a set of points exposing the repaired triangulation together with the mapping between merged
+     * (unique) points and original points. This is the code path shared by
+     * {@link #triangulate(List, List)} and the Voronoi diagram code.
+     * Duplicated points are merged (duplicate points map to the first occurrence), degenerate triangles are
+     * discarded and thin hull triangles are restored and flipped to be Delaunay. The result is checked to cover the
+     * convex hull, and otherwise rebuilt with a sweep and edge flips.
+     *
+     * @param vertices List of points.
+     * @return counter-clockwise triangles in original point indices and unique to original index mapping.
+     * @throws TriangulatorException Raised if triangulation cannot be done (less than {@link #MIN_VERTICES}
+     *                               points, colinear or coincident points, non-finite points, or points so thin
+     *                               that the convex hull cannot be covered by non-degenerate triangles).
+     */
+    Triangulation2D triangulateForVoronoi(final List&lt;Point2D&gt; vertices) throws TriangulatorException {
+<span class="fc" id="L188">        final var n = vertices.size();</span>
+<span class="fc" id="L189">        final var coordinates = readCoordinates(vertices);</span>
+<span class="fc" id="L190">        final var x = coordinates[0];</span>
+<span class="fc" id="L191">        final var y = coordinates[1];</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        if (areColinear(x, y)) {</span>
+<span class="fc" id="L193">            throw new TriangulatorException(&quot;colinear or coincident points&quot;);</span>
+        }
+
+        // merge duplicated points so that they are not fuzzed into degenerate triangles
+<span class="fc" id="L197">        final var uniqueToOriginal = new ArrayList&lt;Integer&gt;(n);</span>
+<span class="fc" id="L198">        final var firstOccurrence = new HashMap&lt;Coordinates, Integer&gt;();</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L200" title="All 2 branches covered.">            if (firstOccurrence.putIfAbsent(new Coordinates(x[i] + 0.0, y[i] + 0.0), i) == null) {</span>
+<span class="fc" id="L201">                uniqueToOriginal.add(i);</span>
+            }
+        }
+<span class="fc" id="L204">        final var m = uniqueToOriginal.size();</span>
+<span class="fc" id="L205">        final var ux = new double[m];</span>
+<span class="fc" id="L206">        final var uy = new double[m];</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        for (var i = 0; i &lt; m; i++) {</span>
+<span class="fc" id="L208">            ux[i] = x[uniqueToOriginal.get(i)];</span>
+<span class="fc" id="L209">            uy[i] = y[uniqueToOriginal.get(i)];</span>
+        }
+
+<span class="fc" id="L212">        final var engine = new DelaunayEngine(ux, uy);</span>
+<span class="fc" id="L213">        final var minArea = minArea(x, y);</span>
+<span class="fc" id="L214">        final var tris = new ArrayList&lt;int[]&gt;();</span>
+<span class="fc" id="L215">        final var size = engine.getTreeSize();</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">        for (var t = 0; t &lt; size; t++) {</span>
+<span class="fc bfc" id="L217" title="All 2 branches covered.">            if (!engine.isResultTriangle(t)) {</span>
+<span class="fc" id="L218">                continue;</span>
+            }
+<span class="fc" id="L220">            final var a = uniqueToOriginal.get(engine.getVertex(t, 0));</span>
+<span class="fc" id="L221">            final var b = uniqueToOriginal.get(engine.getVertex(t, 1));</span>
+<span class="fc" id="L222">            final var c = uniqueToOriginal.get(engine.getVertex(t, 2));</span>
+            // fuzzed points may produce degenerate triangles in original coordinates
+<span class="fc bfc" id="L224" title="All 2 branches covered.">            if (area(x, y, a, b, c) &gt; minArea) {</span>
+<span class="fc" id="L225">                tris.add(new int[]{a, b, c});</span>
+            }
+        }
+
+<span class="fc" id="L229">        fillHullPockets(tris, x, y, minArea);</span>
+<span class="fc" id="L230">        ConstrainedDelaunayTriangulator2D.flip(tris, Set.of(), x, y, minArea);</span>
+
+<span class="fc" id="L232">        return ensureCoverage(tris, uniqueToOriginal, x, y, minArea);</span>
+    }
+
+    /**
+     * Triangulates an ordered polygon. Convex polygons use the pure Delaunay algorithm, non-convex ones use the
+     * boundary preserving algorithm.
+     *
+     * @param vertices ordered polygon vertices.
+     * @param indices  list where indices of each triangle will be stored, or null.
+     * @return list of triangles.
+     * @throws TriangulatorException if triangulation fails.
+     */
+    List&lt;Triangle2D&gt; triangulatePolygon(final List&lt;Point2D&gt; vertices, final List&lt;int[]&gt; indices)
+            throws TriangulatorException {
+<span class="fc bfc" id="L246" title="All 2 branches covered.">        if (isConvex(vertices)) {</span>
+<span class="fc" id="L247">            return triangulate(vertices, indices);</span>
+        }
+<span class="fc" id="L249">        return constrainedTriangulator.triangulate(vertices, indices);</span>
+    }
+
+    /**
+     * Checks whether a polygon is strictly convex: all corners turn to the same side (using a relative
+     * tolerance, so colinear consecutive vertices are not convex) and the boundary winds once around its
+     * interior.
+     *
+     * @param vertices ordered polygon vertices.
+     * @return true if the polygon is convex, false otherwise.
+     */
+    static boolean isConvex(final List&lt;Point2D&gt; vertices) {
+<span class="fc" id="L261">        return Polygon2D.isConvex(vertices, RELATIVE_TOLERANCE);</span>
+    }
+
+    /**
+     * Reads the inhomogeneous coordinates of provided points, checking that there are enough points and that they
+     * are finite.
+     *
+     * @param vertices points.
+     * @return array containing the X coordinates (position 0) and Y coordinates (position 1).
+     * @throws TriangulatorException if there are less than {@link #MIN_VERTICES} points, or any point is at
+     *                               infinity or has non-finite coordinates.
+     */
+    static double[][] readCoordinates(final List&lt;Point2D&gt; vertices) throws TriangulatorException {
+<span class="fc" id="L274">        final var n = vertices.size();</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">        if (n &lt; MIN_VERTICES) {</span>
+<span class="fc" id="L276">            throw new TriangulatorException();</span>
+        }
+<span class="fc" id="L278">        final var x = new double[n];</span>
+<span class="fc" id="L279">        final var y = new double[n];</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L281">            final var point = vertices.get(i);</span>
+<span class="fc bfc" id="L282" title="All 2 branches covered.">            if (point.isAtInfinity()) {</span>
+<span class="fc" id="L283">                throw new TriangulatorException(&quot;point at infinity&quot;);</span>
+            }
+<span class="fc" id="L285">            x[i] = point.getInhomX();</span>
+<span class="fc" id="L286">            y[i] = point.getInhomY();</span>
+<span class="pc bpc" id="L287" title="2 of 4 branches missed.">            if (!Double.isFinite(x[i]) || !Double.isFinite(y[i])) {</span>
+<span class="nc" id="L288">                throw new TriangulatorException(&quot;non finite point&quot;);</span>
+            }
+        }
+<span class="fc" id="L291">        return new double[][]{x, y};</span>
+    }
+
+    /**
+     * Computes the minimum area of a non-degenerate triangle relative to the size of the bounding box of the
+     * points.
+     *
+     * @param coordinates coordinates of the points, one array per axis (e.g. X and Y for 2D, or X, Y and Z for 3D).
+     * @return minimum area ({@link #RELATIVE_TOLERANCE} times the squared size of the bounding box).
+     */
+    static double minArea(final double[]... coordinates) {
+<span class="fc" id="L302">        final var size = size(coordinates);</span>
+<span class="fc" id="L303">        return RELATIVE_TOLERANCE * size * size;</span>
+    }
+
+    /**
+     * Computes the area tolerance used by ear clipping: {@link #minArea(double[]...)}, or the area error caused by
+     * the rounding of the coordinates when it is larger, which happens when points are far from the origin compared
+     * to the size of their bounding box. Rounding moves each coordinate up to half a unit in the last place, so the
+     * area error is at most {@code 4 * u * M * L}, being {@code u} the machine epsilon, {@code M} the largest
+     * absolute coordinate and {@code L} the size of the bounding box.
+     *
+     * @param coordinates coordinates of the points, one array per axis (2 or 3 axes).
+     * @return area tolerance.
+     */
+    static double areaTolerance(final double[]... coordinates) {
+<span class="fc" id="L317">        var max = 0.0;</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">        for (final var axis : coordinates) {</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">            for (final var value : axis) {</span>
+<span class="fc" id="L320">                max = Math.max(max, Math.abs(value));</span>
+            }
+        }
+<span class="fc" id="L323">        return Math.max(minArea(coordinates), ROUNDING_FACTOR * Math.ulp(1.0) * max * size(coordinates));</span>
+    }
+
+    /**
+     * Computes the size of the axis-aligned bounding box of the points, which is the length of its longest side.
+     * If any coordinate is {@code NaN} the result is {@code NaN}.
+     *
+     * @param coordinates coordinates of the points, one array per axis.
+     * @return size of the bounding box.
+     */
+    static double size(final double[]... coordinates) {
+<span class="fc" id="L334">        var size = 0.0;</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">        for (final var axis : coordinates) {</span>
+<span class="fc" id="L336">            var min = Double.MAX_VALUE;</span>
+<span class="fc" id="L337">            var max = -Double.MAX_VALUE;</span>
+<span class="fc bfc" id="L338" title="All 2 branches covered.">            for (final var value : axis) {</span>
+<span class="fc" id="L339">                min = Math.min(min, value);</span>
+<span class="fc" id="L340">                max = Math.max(max, value);</span>
+            }
+<span class="fc" id="L342">            size = Math.max(size, max - min);</span>
+        }
+<span class="fc" id="L344">        return size;</span>
+    }
+
+    /**
+     * Twice the signed area of triangle (i, j, k): positive when counter-clockwise.
+     *
+     * @param x X coordinates.
+     * @param y Y coordinates.
+     * @param i first vertex.
+     * @param j second vertex.
+     * @param k third vertex.
+     * @return twice the signed area.
+     */
+    static double area(final double[] x, final double[] y, final int i, final int j, final int k) {
+<span class="fc" id="L358">        return (x[j] - x[i]) * (y[k] - y[i]) - (x[k] - x[i]) * (y[j] - y[i]);</span>
+    }
+
+    /**
+     * Builds the key of a directed edge.
+     *
+     * @param i start vertex.
+     * @param j end vertex.
+     * @return key.
+     */
+    static long key(final int i, final int j) {
+<span class="fc" id="L369">        return ((long) i &lt;&lt; 32) | (j &amp; 0xffffffffL);</span>
+    }
+
+    /**
+     * Builds the resulting triangles from vertex index triplets.
+     *
+     * @param vertices original vertices.
+     * @param tris     vertex index triplets.
+     * @param indices  list where index triplets are stored (cleared first), or null.
+     * @return triangles using the original vertex instances.
+     */
+    static List&lt;Triangle2D&gt; buildTriangles(final List&lt;Point2D&gt; vertices, final List&lt;int[]&gt; tris,
+                                           final List&lt;int[]&gt; indices) {
+<span class="fc" id="L382">        final var result = new ArrayList&lt;Triangle2D&gt;(tris.size());</span>
+<span class="fc bfc" id="L383" title="All 2 branches covered.">        if (indices != null) {</span>
+<span class="fc" id="L384">            indices.clear();</span>
+        }
+<span class="fc bfc" id="L386" title="All 2 branches covered.">        for (final var tri : tris) {</span>
+<span class="fc" id="L387">            result.add(new Triangle2D(vertices.get(tri[0]), vertices.get(tri[1]), vertices.get(tri[2])));</span>
+<span class="fc bfc" id="L388" title="All 2 branches covered.">            if (indices != null) {</span>
+<span class="fc" id="L389">                indices.add(tri);</span>
+            }
+<span class="fc" id="L391">        }</span>
+<span class="fc" id="L392">        return result;</span>
+    }
+
+    /**
+     * Checks that the triangles cover the convex hull of the distinct points, use all of them and have a boundary
+     * that is a single simple loop (otherwise flat triangles were discarded inside the hull, and an edge can face
+     * several shorter ones instead of a single triangle). If they do not, the hull is triangulated again with a
+     * sweep followed by edge flips, which needs no super-triangle and so cannot lose hull triangles. Background: de Berg et al., Computational Geometry, 3rd ed., chapters 1 (hull by
+     * incremental sweep) and 9 (edge flips).
+     *
+     * @param tris             triangles of the Delaunay engine.
+     * @param uniqueToOriginal indices of the distinct points.
+     * @param x                X coordinates of the original points.
+     * @param y                Y coordinates of the original points.
+     * @param minArea          minimum area of a non-degenerate triangle.
+     * @return triangulation covering the convex hull.
+     * @throws TriangulatorException if the convex hull cannot be covered.
+     */
+    private static Triangulation2D ensureCoverage(
+            final List&lt;int[]&gt; tris, final List&lt;Integer&gt; uniqueToOriginal, final double[] x, final double[] y,
+            final double minArea) throws TriangulatorException {
+<span class="fc" id="L413">        final var swept = sweep(uniqueToOriginal, x, y);</span>
+<span class="fc" id="L414">        final var hullArea = totalArea(swept, x, y);</span>
+<span class="fc bfc" id="L415" title="All 4 branches covered.">        if (isCovered(tris, x, y, hullArea, ENGINE_COVERAGE_TOLERANCE) &amp;&amp; usesAllPoints(tris, uniqueToOriginal)</span>
+<span class="fc bfc" id="L416" title="All 2 branches covered.">                &amp;&amp; !boundaryLoop(tris).isEmpty()) {</span>
+<span class="fc" id="L417">            return new Triangulation2D(tris, uniqueToOriginal);</span>
+        }
+        // flat triangles take part in the flips, otherwise they would block them, and are discarded afterwards
+<span class="fc" id="L420">        ConstrainedDelaunayTriangulator2D.flip(swept, Set.of(), x, y, 0.0);</span>
+<span class="fc bfc" id="L421" title="All 2 branches covered.">        swept.removeIf(tri -&gt; area(x, y, tri[0], tri[1], tri[2]) &lt;= minArea);</span>
+<span class="fc bfc" id="L422" title="All 2 branches covered.">        if (!isCovered(swept, x, y, hullArea, SWEEP_COVERAGE_TOLERANCE)) {</span>
+<span class="fc" id="L423">            throw new TriangulatorException(&quot;convex hull cannot be covered&quot;);</span>
+        }
+<span class="fc" id="L425">        return new Triangulation2D(swept, uniqueToOriginal);</span>
+    }
+
+    /**
+     * Triangulates the convex hull of the points with a sweep in lexicographic order: each new point is joined to
+     * the hull edges that it sees. It needs no super-triangle, so it cannot lose hull triangles. Triangles can be
+     * flat when points are (almost) colinear. Orientations use exact predicates so that triangles are consistent
+     * with each other however thin the input is.
+     *
+     * @param points indices of the distinct points.
+     * @param x      X coordinates of the original points.
+     * @param y      Y coordinates of the original points.
+     * @return counter-clockwise triangles tiling the convex hull.
+     */
+    private static List&lt;int[]&gt; sweep(final List&lt;Integer&gt; points, final double[] x, final double[] y) {
+        // a comparator is needed because ties in X must be broken by Y, which the sorters of irurueta-sorting
+        // do not do
+<span class="fc" id="L442">        final var sorted = new ArrayList&lt;&gt;(points);</span>
+<span class="fc" id="L443">        sorted.sort((i, j) -&gt; {</span>
+<span class="fc" id="L444">            final var cmp = Double.compare(x[i], x[j]);</span>
+<span class="fc bfc" id="L445" title="All 2 branches covered.">            return cmp != 0 ? cmp : Double.compare(y[i], y[j]);</span>
+        });
+
+<span class="fc" id="L448">        final var result = new ArrayList&lt;int[]&gt;();</span>
+<span class="fc" id="L449">        final var lower = new int[sorted.size()];</span>
+<span class="fc" id="L450">        final var upper = new int[sorted.size()];</span>
+<span class="fc" id="L451">        var lowerSize = 0;</span>
+<span class="fc" id="L452">        var upperSize = 0;</span>
+<span class="fc" id="L453">        final var buffer = new double[6];</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">        for (final int p : sorted) {</span>
+<span class="fc bfc" id="L455" title="All 4 branches covered.">            while (lowerSize &gt;= 2 &amp;&amp; orientSign(buffer, x, y, lower[lowerSize - 2], lower[lowerSize - 1], p) &lt; 0) {</span>
+<span class="fc" id="L456">                result.add(new int[]{lower[lowerSize - 2], p, lower[lowerSize - 1]});</span>
+<span class="fc" id="L457">                lowerSize--;</span>
+            }
+<span class="fc bfc" id="L459" title="All 4 branches covered.">            while (upperSize &gt;= 2 &amp;&amp; orientSign(buffer, x, y, upper[upperSize - 2], upper[upperSize - 1], p) &gt; 0) {</span>
+<span class="fc" id="L460">                result.add(new int[]{upper[upperSize - 2], upper[upperSize - 1], p});</span>
+<span class="fc" id="L461">                upperSize--;</span>
+            }
+<span class="fc" id="L463">            lower[lowerSize++] = p;</span>
+<span class="fc" id="L464">            upper[upperSize++] = p;</span>
+<span class="fc" id="L465">        }</span>
+<span class="fc" id="L466">        return result;</span>
+    }
+
+    /**
+     * Exact orientation of three points.
+     *
+     * @param buffer reused buffer of 6 values.
+     * @param x      X coordinates.
+     * @param y      Y coordinates.
+     * @param a      first point.
+     * @param b      second point.
+     * @param c      third point.
+     * @return positive if counter-clockwise, negative if clockwise, zero if colinear.
+     */
+    private static int orientSign(final double[] buffer, final double[] x, final double[] y, final int a,
+                                  final int b, final int c) {
+<span class="fc" id="L482">        buffer[0] = x[a];</span>
+<span class="fc" id="L483">        buffer[1] = y[a];</span>
+<span class="fc" id="L484">        buffer[2] = x[b];</span>
+<span class="fc" id="L485">        buffer[3] = y[b];</span>
+<span class="fc" id="L486">        buffer[4] = x[c];</span>
+<span class="fc" id="L487">        buffer[5] = y[c];</span>
+<span class="fc" id="L488">        return RobustPredicates.orientSign(buffer, 2);</span>
+    }
+
+    /**
+     * Computes twice the total area of triangles.
+     *
+     * @param tris counter-clockwise triangles.
+     * @param x    X coordinates.
+     * @param y    Y coordinates.
+     * @return sum of {@link #area(double[], double[], int, int, int)}.
+     */
+    private static double totalArea(final List&lt;int[]&gt; tris, final double[] x, final double[] y) {
+<span class="fc" id="L500">        var sum = 0.0;</span>
+<span class="fc bfc" id="L501" title="All 2 branches covered.">        for (final var tri : tris) {</span>
+<span class="fc" id="L502">            sum += area(x, y, tri[0], tri[1], tri[2]);</span>
+<span class="fc" id="L503">        }</span>
+<span class="fc" id="L504">        return sum;</span>
+    }
+
+    /**
+     * Checks that every distinct point is a vertex of some triangle. The engine can return large triangles that
+     * add up to the area of the hull but contain other points when thin inputs make it discard triangles, and the
+     * area alone cannot detect it.
+     *
+     * @param tris             triangles.
+     * @param uniqueToOriginal indices of the distinct points.
+     * @return true if all distinct points are used.
+     */
+    private static boolean usesAllPoints(final List&lt;int[]&gt; tris, final List&lt;Integer&gt; uniqueToOriginal) {
+<span class="fc" id="L517">        final var used = new HashSet&lt;Integer&gt;();</span>
+<span class="fc bfc" id="L518" title="All 2 branches covered.">        for (final var tri : tris) {</span>
+<span class="fc" id="L519">            used.add(tri[0]);</span>
+<span class="fc" id="L520">            used.add(tri[1]);</span>
+<span class="fc" id="L521">            used.add(tri[2]);</span>
+<span class="fc" id="L522">        }</span>
+<span class="fc bfc" id="L523" title="All 2 branches covered.">        return used.size() == uniqueToOriginal.size();</span>
+    }
+
+    /**
+     * Checks that triangles cover the convex hull.
+     *
+     * @param tris      triangles.
+     * @param x         X coordinates.
+     * @param y         Y coordinates.
+     * @param hullArea  twice the area of the convex hull.
+     * @param tolerance tolerance relative to the area of the hull.
+     * @return true if the difference of areas is not larger than the tolerance (false for NaN).
+     */
+    private static boolean isCovered(final List&lt;int[]&gt; tris, final double[] x, final double[] y,
+                                     final double hullArea, final double tolerance) {
+<span class="fc bfc" id="L538" title="All 2 branches covered.">        return Math.abs(hullArea - totalArea(tris, x, y)) &lt;= tolerance * hullArea;</span>
+    }
+
+    /**
+     * Adds the triangles missing along the convex hull. The finite super-triangle of the Numerical Recipes
+     * algorithm can discard thin hull triangles (those whose circumcircle encloses a super-triangle vertex),
+     * leaving reflex vertices on the outer boundary. Each reflex boundary vertex whose ear contains no other
+     * boundary vertex is cut off until the boundary is convex.
+     * If the boundary is not a single simple loop nothing is done. Incomplete results left by this method are
+     * detected by the caller, which checks the covered area, the used points and the boundary.
+     *
+     * @param tris    counter-clockwise triangles (modified).
+     * @param x       X coordinates.
+     * @param y       Y coordinates.
+     * @param minArea minimum area of a non-degenerate triangle.
+     */
+    private static void fillHullPockets(final List&lt;int[]&gt; tris, final double[] x, final double[] y,
+                                        final double minArea) {
+<span class="fc" id="L556">        final var loop = boundaryLoop(tris);</span>
+
+<span class="fc" id="L558">        var changed = true;</span>
+<span class="fc bfc" id="L559" title="All 4 branches covered.">        while (changed &amp;&amp; loop.size() &gt; 3) {</span>
+<span class="fc" id="L560">            changed = false;</span>
+<span class="fc" id="L561">            final var size = loop.size();</span>
+<span class="fc bfc" id="L562" title="All 2 branches covered.">            for (var i = 0; i &lt; size; i++) {</span>
+<span class="fc" id="L563">                final var a = loop.get((i + size - 1) % size);</span>
+<span class="fc" id="L564">                final var b = loop.get(i);</span>
+<span class="fc" id="L565">                final var c = loop.get((i + 1) % size);</span>
+<span class="pc bpc" id="L566" title="1 of 4 branches missed.">                if (area(x, y, a, b, c) &lt; -minArea &amp;&amp; isEmptyEar(loop, x, y, a, c, b)) {</span>
+<span class="fc" id="L567">                    tris.add(new int[]{a, c, b});</span>
+<span class="fc" id="L568">                    loop.remove(i);</span>
+<span class="fc" id="L569">                    changed = true;</span>
+<span class="fc" id="L570">                    break;</span>
+                }
+            }
+<span class="fc" id="L573">        }</span>
+<span class="fc" id="L574">    }</span>
+
+    /**
+     * Finds the boundary of a triangulation, which is formed by the edges that belong to a single triangle.
+     *
+     * @param tris counter-clockwise triangles.
+     * @return boundary vertices in counter-clockwise order, or an empty list if there are no triangles, two of them
+     * overlap along an edge, or the boundary is not a single simple loop.
+     */
+    private static List&lt;Integer&gt; boundaryLoop(final List&lt;int[]&gt; tris) {
+<span class="fc" id="L584">        final var directed = new HashSet&lt;Long&gt;();</span>
+<span class="fc bfc" id="L585" title="All 2 branches covered.">        for (final var tri : tris) {</span>
+<span class="fc bfc" id="L586" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="pc bpc" id="L587" title="1 of 2 branches missed.">                if (!directed.add(key(tri[k], tri[(k + 1) % 3]))) {</span>
+                    // two triangles on the same side of an edge
+<span class="nc" id="L589">                    return new ArrayList&lt;&gt;();</span>
+                }
+            }
+<span class="fc" id="L592">        }</span>
+<span class="fc" id="L593">        final var next = new HashMap&lt;Integer, Integer&gt;();</span>
+<span class="fc bfc" id="L594" title="All 2 branches covered.">        for (final var tri : tris) {</span>
+<span class="fc bfc" id="L595" title="All 2 branches covered.">            for (var k = 0; k &lt; 3; k++) {</span>
+<span class="fc" id="L596">                final var a = tri[k];</span>
+<span class="fc" id="L597">                final var b = tri[(k + 1) % 3];</span>
+<span class="fc bfc" id="L598" title="All 4 branches covered.">                if (!directed.contains(key(b, a)) &amp;&amp; next.put(a, b) != null) {</span>
+                    // pinched boundary, not a simple loop
+<span class="fc" id="L600">                    return new ArrayList&lt;&gt;();</span>
+                }
+            }
+<span class="fc" id="L603">        }</span>
+<span class="fc" id="L604">        final var loop = new ArrayList&lt;Integer&gt;(next.size());</span>
+<span class="fc bfc" id="L605" title="All 2 branches covered.">        if (next.isEmpty()) {</span>
+<span class="fc" id="L606">            return loop;</span>
+        }
+<span class="fc" id="L608">        final var first = next.keySet().iterator().next();</span>
+<span class="fc" id="L609">        var current = first;</span>
+        do {
+<span class="fc" id="L611">            loop.add(current);</span>
+<span class="fc" id="L612">            current = next.get(current);</span>
+<span class="pc bpc" id="L613" title="2 of 6 branches missed.">        } while (current != null &amp;&amp; current.intValue() != first &amp;&amp; loop.size() &lt;= next.size());</span>
+<span class="pc bpc" id="L614" title="1 of 4 branches missed.">        return current != null &amp;&amp; loop.size() == next.size() ? loop : new ArrayList&lt;&gt;();</span>
+    }
+
+    /**
+     * Checks that no boundary vertex other than the triangle ones lies inside or on counter-clockwise triangle
+     * (a, b, c).
+     *
+     * @param loop boundary vertices.
+     * @param x    X coordinates.
+     * @param y    Y coordinates.
+     * @param a    first vertex.
+     * @param b    second vertex.
+     * @param c    third vertex.
+     * @return true if the ear is empty.
+     */
+    private static boolean isEmptyEar(final List&lt;Integer&gt; loop, final double[] x, final double[] y,
+                                      final int a, final int b, final int c) {
+<span class="fc bfc" id="L631" title="All 2 branches covered.">        for (final int p : loop) {</span>
+<span class="fc bfc" id="L632" title="All 10 branches covered.">            if (p != a &amp;&amp; p != b &amp;&amp; p != c &amp;&amp; area(x, y, a, b, p) &gt;= 0.0 &amp;&amp; area(x, y, b, c, p) &gt;= 0.0</span>
+<span class="pc bpc" id="L633" title="1 of 2 branches missed.">                    &amp;&amp; area(x, y, c, a, p) &gt;= 0.0) {</span>
+<span class="nc" id="L634">                return false;</span>
+            }
+<span class="fc" id="L636">        }</span>
+<span class="fc" id="L637">        return true;</span>
+    }
+
+    /**
+     * Checks whether all points are colinear (or coincident) using a relative tolerance.
+     *
+     * @param x X coordinates.
+     * @param y Y coordinates.
+     * @return true if colinear.
+     */
+    private static boolean areColinear(final double[] x, final double[] y) {
+<span class="fc" id="L648">        final var n = x.length;</span>
+<span class="fc" id="L649">        var far = 0;</span>
+<span class="fc" id="L650">        var maxDist = 0.0;</span>
+<span class="fc bfc" id="L651" title="All 2 branches covered.">        for (var i = 1; i &lt; n; i++) {</span>
+<span class="fc" id="L652">            final var dist = Math.hypot(x[i] - x[0], y[i] - y[0]);</span>
+<span class="fc bfc" id="L653" title="All 2 branches covered.">            if (dist &gt; maxDist) {</span>
+<span class="fc" id="L654">                maxDist = dist;</span>
+<span class="fc" id="L655">                far = i;</span>
+            }
+        }
+<span class="fc bfc" id="L658" title="All 2 branches covered.">        if (maxDist == 0.0) {</span>
+<span class="fc" id="L659">            return true;</span>
+        }
+<span class="fc" id="L661">        final var dx = x[far] - x[0];</span>
+<span class="fc" id="L662">        final var dy = y[far] - y[0];</span>
+<span class="fc" id="L663">        var maxCross = 0.0;</span>
+<span class="fc bfc" id="L664" title="All 2 branches covered.">        for (var i = 1; i &lt; n; i++) {</span>
+<span class="fc" id="L665">            maxCross = Math.max(maxCross, Math.abs(dx * (y[i] - y[0]) - dy * (x[i] - x[0])));</span>
+        }
+<span class="fc bfc" id="L667" title="All 2 branches covered.">        return maxCross &lt;= RELATIVE_TOLERANCE * maxDist * maxDist;</span>
+    }
+
+    /**
+     * Exact coordinates of a point, used to merge duplicated points.
+     *
+     * @param x X coordinate.
+     * @param y Y coordinate.
+     */
+<span class="fc" id="L676">    private record Coordinates(double x, double y) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
